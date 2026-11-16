@@ -28,7 +28,7 @@ export function DashboardShell({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-[#0f1419]">
+    <div className="flex min-h-screen bg-[#fbf6ee] dark:bg-[#1d140f]">
       {/* Global page-transition progress bar */}
       <NavigationProgress />
       <Sidebar
@@ -39,9 +39,8 @@ export function DashboardShell({
       />
       <div className="flex min-w-0 flex-1 flex-col relative">
         {/* Global ambient background glow for all pages */}
-        <div className="fixed top-[-10%] left-[10%] w-[800px] h-[800px] bg-brand-500/25 rounded-full blur-[150px] pointer-events-none -z-10 mix-blend-screen hidden dark:block animate-[pulse_8s_ease-in-out_infinite]" />
-        <div className="fixed top-[-10%] right-[-10%] w-[700px] h-[700px] bg-indigo-500/25 rounded-full blur-[150px] pointer-events-none -z-10 mix-blend-screen hidden dark:block animate-[pulse_12s_ease-in-out_infinite_reverse]" />
-        <div className="fixed bottom-[-10%] left-[30%] w-[700px] h-[700px] bg-purple-600/20 rounded-full blur-[150px] pointer-events-none -z-10 mix-blend-screen hidden dark:block animate-[pulse_10s_ease-in-out_infinite]" />
+        <div className="fixed top-[-10%] left-[10%] w-[800px] h-[800px] bg-amber-600/10 rounded-full blur-[150px] pointer-events-none -z-10 mix-blend-screen hidden dark:block" />
+        <div className="fixed bottom-[-10%] right-[10%] w-[700px] h-[700px] bg-orange-900/10 rounded-full blur-[150px] pointer-events-none -z-10 mix-blend-screen hidden dark:block" />
 
         <Topbar
           userName={userName}

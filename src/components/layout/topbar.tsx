@@ -45,12 +45,12 @@ export function Topbar({
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800/50 bg-white/80 dark:bg-[#11141c]/70 px-4 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#553a25] bg-[#382316] px-4 text-[#fff8ed] shadow-sm sm:px-6">
       {/* Left — hamburger (mobile only) */}
       <div className="flex items-center gap-3 lg:hidden">
         <button
           onClick={onMenuClick}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#f8efe2] hover:bg-white/10 transition-colors"
           aria-label="Open sidebar"
         >
           <Menu className="h-5 w-5" />
@@ -65,7 +65,7 @@ export function Topbar({
         {/* Theme toggle */}
         <button
           onClick={toggleTheme}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 transition-colors dark:text-slate-400 dark:hover:bg-[#242938] dark:hover:text-white"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[#e8c886] hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-[#382316] transition-colors"
           aria-label="Toggle Dark Mode"
         >
           {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
@@ -76,8 +76,8 @@ export function Topbar({
 
         {/* User info (desktop) */}
         <div className="hidden text-right sm:block">
-          <p className="text-sm font-medium text-slate-900 dark:text-white">{userName}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{roleLabel}</p>
+          <p className="text-sm font-medium text-[#fff8ed]">{userName}</p>
+          <p className="text-xs text-[#d0bda5]">{roleLabel}</p>
         </div>
 
         {/* Avatar / dropdown trigger */}

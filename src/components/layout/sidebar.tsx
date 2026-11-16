@@ -66,9 +66,9 @@ export function Sidebar({
   };
 
   const inner = (
-    <aside className="flex w-72 shrink-0 flex-col h-full border-r border-slate-200 dark:border-slate-800/50 bg-white dark:bg-[#11141c] overflow-y-auto z-20">
+    <aside className="flex w-72 shrink-0 flex-col h-full border-r border-[#eadcc8] dark:border-[#503823] bg-[#fffaf2] dark:bg-[#241910] overflow-y-auto z-20">
       {/* Logo */}
-      <div className="flex h-20 items-center justify-between border-b border-slate-200 dark:border-slate-800/50 px-5 shrink-0">
+      <div className="flex h-20 items-center justify-between border-b border-[#eadcc8] dark:border-[#503823] px-5 shrink-0">
         <Image
           src="/image.png"
           alt="Strategic Mind Chess"

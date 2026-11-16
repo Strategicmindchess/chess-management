@@ -9,7 +9,7 @@ const VARIANT_CLASSES = {
     "bg-rose-600 text-white hover:bg-rose-700 focus-visible:outline-rose-600",
   ghost: "text-slate-600 hover:bg-slate-100 focus-visible:outline-slate-400 dark:text-slate-300 dark:hover:bg-[#252d3d] dark:hover:text-white",
   gradient:
-    "rounded-full bg-linear-to-r from-indigo-500 to-violet-600 text-white shadow-md hover:from-indigo-600 hover:to-violet-700 focus-visible:outline-indigo-500",
+    "rounded-full bg-linear-to-r from-amber-300 to-amber-500 text-[#2b1d15] shadow-md hover:from-amber-200 hover:to-amber-400 focus-visible:outline-amber-500",
 } as const;
 
 const SIZE_CLASSES = {

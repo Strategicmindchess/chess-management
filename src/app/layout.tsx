@@ -24,7 +24,7 @@ const themeScript = `
   (function(){
     try {
       var t = localStorage.getItem('smc-theme');
-      if (t !== 'light') document.documentElement.classList.add('dark');
+      if (t === 'dark') document.documentElement.classList.add('dark');
     } catch(e){}
   })();
 `;

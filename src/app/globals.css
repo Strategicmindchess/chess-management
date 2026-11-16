@@ -5,28 +5,28 @@
 
 /* ── Light theme tokens ─────────────────────────────────────────────────────── */
 :root {
-    --background: #f8fafc;
-    --foreground: #0f172a;
-    --surface: #ffffff;
-    --surface-hover: #f1f5f9;
-    --surface-border: #e2e8f0;
-    --surface-muted: #f1f5f9;
-    --text-primary: #0f172a;
-    --text-secondary: #64748b;
-    --text-muted: #94a3b8;
+    --background: #fbf6ee;
+    --foreground: #21170f;
+    --surface: #fffdf9;
+    --surface-hover: #f7eddd;
+    --surface-border: #eadcc8;
+    --surface-muted: #f6ecdd;
+    --text-primary: #21170f;
+    --text-secondary: #51443b;
+    --text-muted: #88796c;
 }
 
 /* ── Dark theme tokens — inspired by reference images ───────────────────────── */
 .dark {
-    --background: #0f1419;
-    --foreground: #e2e8f0;
-    --surface: #1a1f2e;
-    --surface-hover: #242938;
-    --surface-border: #2a3040;
-    --surface-muted: #1e2432;
-    --text-primary: #f1f5f9;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
+    --background: #1d140f;
+    --foreground: #f8efe2;
+    --surface: #2b1d15;
+    --surface-hover: #3a281c;
+    --surface-border: #503823;
+    --surface-muted: #332319;
+    --text-primary: #fff8ed;
+    --text-secondary: #d0bda5;
+    --text-muted: #a38c73;
 }
 
 @theme inline {
@@ -42,16 +42,20 @@
     --font-sans: var(--font-geist-sans);
     --font-mono: var(--font-geist-mono);
 
-    --color-brand-50: #eef2ff;
-    --color-brand-100: #e0e7ff;
-    --color-brand-200: #c7d2fe;
-    --color-brand-300: #a5b4fc;
-    --color-brand-400: #818cf8;
-    --color-brand-500: #6366f1;
-    --color-brand-600: #4f46e5;
-    --color-brand-700: #4338ca;
-    --color-brand-800: #3730a3;
-    --color-brand-900: #312e81;
+    --color-brand-50: #fff7e8;
+    --color-brand-100: #fce9c4;
+    --color-brand-200: #f6d28e;
+    --color-brand-300: #efb950;
+    --color-brand-400: #e8a927;
+    --color-brand-500: #d99418;
+    --color-brand-600: #aa6810;
+    --color-brand-700: #754510;
+    --color-brand-800: #503018;
+    --color-brand-900: #352117;
+}
+
+h1, h2, h3, h4 {
+    font-family: Georgia, "Times New Roman", serif;
 }
 
 body {
