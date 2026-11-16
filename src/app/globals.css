@@ -58,6 +58,60 @@ h1, h2, h3, h4 {
     font-family: Georgia, "Times New Roman", serif;
 }
 
+/* Recolor shared neutral Tailwind surfaces in dark mode to match the SMC palette. */
+.dark [class*="dark:bg-slate-950"],
+.dark [class*="dark:bg-[#0f1419]"],
+.dark [class*="dark:bg-[#0B0F19]"],
+.dark [class*="dark:bg-[#0f172a]"] {
+    background-color: var(--background) !important;
+}
+
+.dark [class*="dark:bg-slate-900"],
+.dark [class*="dark:bg-[#11141c]"],
+.dark [class*="dark:bg-[#111723]"],
+.dark [class*="dark:bg-[#161a24]"],
+.dark [class*="dark:bg-[#181c26]"],
+.dark [class*="dark:bg-[#121620]"],
+.dark [class*="dark:bg-[#1a2030]"],
+.dark [class*="dark:bg-[#141521]"],
+.dark [class*="dark:bg-[#161c28]"],
+.dark [class*="dark:bg-[#1a1f2c]"],
+.dark [class*="dark:bg-[#1e2436]"],
+.dark [class*="dark:bg-[#0f1419]"],
+.dark [class*="dark:bg-[#1a1f2e]"] {
+    background-color: var(--surface) !important;
+}
+
+.dark [class*="dark:bg-slate-800"],
+.dark [class*="dark:bg-slate-700"],
+.dark [class*="dark:bg-[#242938]"],
+.dark [class*="dark:bg-[#252d3d]"],
+.dark [class*="dark:bg-[#2e3850]"] {
+    background-color: var(--surface-hover) !important;
+}
+
+.dark [class*="dark:border-slate-800"],
+.dark [class*="dark:border-slate-700"],
+.dark [class*="dark:border-slate-600"],
+.dark [class*="dark:border-[#2a3040]"] {
+    border-color: var(--surface-border) !important;
+}
+
+.dark [class*="dark:text-slate-100"],
+.dark [class*="dark:text-slate-200"] {
+    color: var(--text-primary) !important;
+}
+
+.dark [class*="dark:text-slate-300"],
+.dark [class*="dark:text-slate-400"] {
+    color: var(--text-secondary) !important;
+}
+
+.dark [class*="dark:text-slate-500"],
+.dark [class*="dark:text-slate-600"] {
+    color: var(--text-muted) !important;
+}
+
 body {
     background: var(--background);
     color: var(--foreground);

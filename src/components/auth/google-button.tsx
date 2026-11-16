@@ -2,7 +2,7 @@ export function GoogleButton() {
   return (
     <a
       href="/api/auth/google"
-      className="flex h-11 w-full items-center justify-center gap-3 rounded-full border border-slate-200 bg-white text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+      className="flex h-11 w-full items-center justify-center gap-3 rounded-full border border-slate-200 bg-white text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 dark:border-[#503823] dark:bg-[#3a281c] dark:text-[#f8efe2] dark:hover:bg-[#4a3323]"
     >
       <GoogleLogo className="h-4 w-4" />
       Continue with Google
