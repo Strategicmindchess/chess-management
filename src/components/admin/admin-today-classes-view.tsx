@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { NotifyStudentsButton } from '@/components/coach/notify-students-button';
+import { AdminSessionAttendanceButton } from '@/components/admin/admin-session-attendance-button';
 import { getAdminTodayClassesAction, AdminTodayClassItem } from '@/actions/class-reminder-actions';
 
 interface AdminTodayClassesViewProps {
@@ -369,6 +370,13 @@ export function AdminTodayClassesView({ isModal = false, onClose }: AdminTodayCl
 
                   {/* Right: Actions */}
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+                    {dayFilter === 'TODAY' && item.status !== 'CANCELLED' && (
+                      <AdminSessionAttendanceButton
+                        instanceId={item.id}
+                        students={item.students.map((student) => ({ id: student.id, name: student.name }))}
+                        marked={item.attendanceMarked}
+                      />
+                    )}
                     {/* Meet Link Button */}
                     {item.meetLink && (
                       <a
