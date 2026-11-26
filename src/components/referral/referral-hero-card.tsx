@@ -64,64 +64,74 @@ export function ReferralHeroCard({ referralCode, shareableUrl }: ReferralHeroCar
   };
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-orange-50/40 p-6 shadow-sm dark:border-amber-900/30 dark:from-[#1c1917]/70 dark:via-[#161413] dark:to-[#1a1410]">
-      {/* Background chess accent glow */}
-      <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-amber-400/10 blur-3xl" />
-      <div className="pointer-events-none absolute -left-10 -bottom-10 h-44 w-44 rounded-full bg-[#A94D0B]/10 blur-3xl" />
+    <div className="relative overflow-visible rounded-3xl border-2 border-amber-300/80 bg-gradient-to-br from-amber-50 via-white to-orange-50/50 p-6 sm:p-8 shadow-md dark:border-amber-700/60 dark:from-[#1e1b18] dark:via-[#161413] dark:to-[#1a1512]">
+      {/* Floating Top Header Pill */}
+      <div className="absolute -top-4 left-6 sm:left-8 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-wider text-amber-950 shadow-md">
+        <span>🎁</span>
+        <span>SMC VIP REWARDS PROGRAM</span>
+        <span>💸</span>
+      </div>
 
-      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      {/* Background chess accent glow */}
+      <div className="pointer-events-none absolute -right-10 -top-10 h-52 w-52 rounded-full bg-amber-400/15 blur-3xl" />
+      <div className="pointer-events-none absolute -left-10 -bottom-10 h-52 w-52 rounded-full bg-orange-500/10 blur-3xl" />
+
+      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between pt-1">
         {/* Left: Headline & Description */}
-        <div className="max-w-xl space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100/80 px-3 py-1 text-xs font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-            <Gift className="h-3.5 w-3.5 text-[#A94D0B] dark:text-amber-400" />
-            <span>Referral Program</span>
-            <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+        <div className="max-w-2xl space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/90 bg-amber-100/90 px-3.5 py-1 text-xs sm:text-sm font-black text-amber-950 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-300 shadow-xs">
+            <Gift className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+            <span>Invite Chessmates • Win Cash & Smartwatches</span>
+            <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-            Earn with SMC
+
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+            <span>Earn with SMC</span>
+            <span className="text-2xl sm:text-3xl">💰⌚</span>
           </h1>
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Invite fellow chess enthusiasts to join Strategic Mind Chess. Unlock cash rewards and smartwatches as your friends join active batches and complete their training!
+
+          <p className="text-sm sm:text-base font-medium leading-relaxed text-slate-700 dark:text-slate-300">
+            Invite fellow chess enthusiasts to join Strategic Mind Chess. Unlock lucrative cash rewards and premium smartwatches as your friends join active batches and start training!
           </p>
         </div>
 
         {/* Right: Code & Sharing CTAs */}
         <div className="flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-end">
           {/* Permanent Code Card */}
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 p-2.5 shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90">
+          <div className="flex items-center gap-3 rounded-2xl border-2 border-amber-300 bg-white/95 p-3 shadow-md backdrop-blur-sm dark:border-amber-600/70 dark:bg-slate-900/95">
             <div className="px-3 text-left">
-              <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                Your Referral Code
+              <span className="block text-xs font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">
+                Your Referral Code 🔑
               </span>
-              <span className="font-mono text-lg font-black tracking-widest text-[#A94D0B] dark:text-amber-400">
+              <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-[#A94D0B] dark:text-amber-400">
                 {referralCode}
               </span>
             </div>
             <button
               onClick={handleCopyCode}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-800 transition-all hover:bg-amber-100 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-slate-700 cursor-pointer shadow-xs"
               title="Copy Referral Code"
             >
-              {copiedCode ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+              {copiedCode ? <Check className="h-5 w-5 text-emerald-600" /> : <Copy className="h-5 w-5" />}
             </button>
           </div>
 
           {/* Share Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               onClick={handleCopyLink}
               variant="secondary"
-              size="sm"
-              className="border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+              size="md"
+              className="border-slate-300 bg-white font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 shadow-xs"
             >
               {copiedLink ? (
                 <>
-                  <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
-                  Link Copied
+                  <Check className="mr-2 h-4 w-4 text-emerald-600" />
+                  Link Copied!
                 </>
               ) : (
                 <>
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  <Copy className="mr-2 h-4 w-4 text-slate-500" />
                   Copy Link
                 </>
               )}
@@ -129,20 +139,20 @@ export function ReferralHeroCard({ referralCode, shareableUrl }: ReferralHeroCar
 
             <Button
               onClick={handleWhatsAppShare}
-              size="sm"
-              className="bg-emerald-600 font-medium text-white hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-800"
+              size="md"
+              className="bg-emerald-600 font-black text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700 shadow-sm cursor-pointer"
             >
-              <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
+              <MessageCircle className="mr-2 h-4 w-4" />
               WhatsApp
             </Button>
 
             <Button
               onClick={handleNativeShare}
               variant="gradient"
-              size="sm"
-              className="font-medium"
+              size="md"
+              className="font-black shadow-sm cursor-pointer"
             >
-              <Share2 className="mr-1.5 h-3.5 w-3.5" />
+              <Share2 className="mr-2 h-4 w-4" />
               Share
             </Button>
           </div>
@@ -151,4 +161,3 @@ export function ReferralHeroCard({ referralCode, shareableUrl }: ReferralHeroCar
     </div>
   );
 }
-

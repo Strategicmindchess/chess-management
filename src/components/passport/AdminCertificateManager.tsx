@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Award, Plus, Trash2, CheckCircle2, ShieldAlert } from "lucide-react";
+import { Award, Plus, Trash2, CheckCircle2, ShieldAlert, ExternalLink, Printer } from "lucide-react";
 
 interface CertificateItem {
   id: string;
@@ -105,13 +105,23 @@ export function AdminCertificateManager({
             Student Certificates &amp; Credentials
           </CardTitle>
         </div>
-        <Button
-          size="sm"
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="bg-amber-600 hover:bg-amber-700 text-white text-xs gap-1.5"
-        >
-          <Plus className="w-3.5 h-3.5" /> Issue Certificate
-        </Button>
+        <div className="flex items-center gap-2">
+          <a
+            href={`/certificate-generator.html?name=${encodeURIComponent(studentName)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs px-3 h-8 font-medium transition-colors"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> Certificate Studio
+          </a>
+          <Button
+            size="sm"
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="bg-amber-600 hover:bg-amber-700 text-white text-xs gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" /> Issue Certificate
+          </Button>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
@@ -234,6 +244,15 @@ export function AdminCertificateManager({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <a
+                    href={`/certificate-generator.html?name=${encodeURIComponent(studentName)}&serial=${encodeURIComponent(c.certificateNumber)}&date=${encodeURIComponent(c.issueDate)}&level=${encodeURIComponent(c.title)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 h-8 px-2 rounded-lg text-xs font-medium gap-1 transition-colors"
+                    title="View & Print Certificate"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print
+                  </a>
                   <Button
                     type="button"
                     variant="ghost"

@@ -14,6 +14,7 @@ import {
   Send,
   Shield,
   GraduationCap,
+  Award,
 } from "lucide-react";
 import { Role } from "@/lib/enums";
 
@@ -58,6 +59,7 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
           ],
         },
         { href: "/admin/courses", label: "Courses & Videos", icon: PlaySquare },
+        { href: "/admin/certificates", label: "Certificate Studio", icon: Award },
       ],
     },
     {

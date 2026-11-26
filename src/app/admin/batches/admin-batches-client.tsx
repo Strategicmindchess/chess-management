@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { CreateBatchButton } from "@/components/admin/create-batch-dialog";
+import { CoachesAvailabilityButton } from "@/components/admin/coaches-availability-dialog";
 import { BatchList } from "@/components/admin/batch-list";
 import { useAdminBatches, useAdminBatchOptions } from "@/hooks/use-admin-batches";
 import { Loader2 } from "lucide-react";
@@ -29,8 +30,9 @@ export function AdminBatchesClient() {
             Create batches, assign coaches, and enroll students.
           </p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           {isLoading && <Loader2 className="w-5 h-5 text-slate-400 animate-spin" />}
+          <CoachesAvailabilityButton />
           <CreateBatchButton coaches={optionsData?.coaches || []} />
         </div>
       </div>

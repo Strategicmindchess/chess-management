@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" fill="none">
+  <!-- Bundelkhand Active Startup Incubation Council (BASIC) -->
+  <rect x="2" y="2" width="56" height="56" rx="8" fill="#1b3a4b"/>
+  <path d="M16 16 L28 44 L40 16 Z" fill="#e0a96d" opacity="0.85"/>
+  <circle cx="28" cy="28" r="6" fill="#fdfcf7"/>
+  <text x="68" y="32" font-family="'Segoe UI', Roboto, sans-serif" font-size="24" font-weight="900" fill="#1b3a4b" letter-spacing="1.5">BASIC</text>
+  <text x="68" y="47" font-family="'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="700" fill="#8a6a22" letter-spacing="0.5">INCUBATION COUNCIL</text>
+</svg>

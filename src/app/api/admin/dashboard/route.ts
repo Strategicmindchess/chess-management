@@ -3,10 +3,10 @@ import { requireRole } from "@/lib/dal";
 import { Role } from "@/lib/enums";
 import { getAdminDashboardStats } from "@/actions/dashboard-actions";
 import { getAssignmentReport } from "@/actions/assignment-actions";
-import { withLogging } from "../../../../lib/api-logger";
+import { withLogging } from "@/lib/api-logger";
 
 export const dynamic = "force-dynamic";
-export let GET = withLogging(async function(req: NextRequest) {
+export const GET = withLogging(async function(req: NextRequest) {
     try {
       await requireRole([Role.ADMIN]);
     } catch {
