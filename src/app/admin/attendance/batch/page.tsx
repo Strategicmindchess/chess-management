@@ -4,9 +4,10 @@ import { Role } from "@/lib/enums";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { ChevronRight, CalendarDays, Users } from "lucide-react";
+import { ChevronRight, CalendarDays, Users, ClipboardCheck } from "lucide-react";
 import { Suspense } from "react";
 import { AttendanceSearchBar } from "@/components/admin/attendance/search-bar";
+import { AdminTodayClassesView } from "@/components/admin/admin-today-classes-view";
 
 export default async function AttendanceBatchListPage({
   searchParams
@@ -30,7 +31,18 @@ export default async function AttendanceBatchListPage({
   });
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-8 max-w-5xl">
+      <section className="space-y-4">
+        <div className="flex items-center gap-2">
+          <ClipboardCheck className="h-5 w-5 text-brand-500" />
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">Today’s Session Attendance</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Select a session to record student attendance, whether or not the coach joined.</p>
+          </div>
+        </div>
+        <AdminTodayClassesView isModal />
+      </section>
+      <section className="space-y-6">
       <div className="flex justify-between items-end border-b border-slate-200 dark:border-slate-800 dark:border-slate-800 pb-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white dark:text-white">Attendance by Batch</h1>
@@ -81,6 +93,7 @@ export default async function AttendanceBatchListPage({
           </Link>
         ))}
       </div>
+      </section>
     </div>
   );
 }
