@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ClipboardCheck, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AttendanceStatus } from '@/lib/enums';
@@ -22,12 +21,13 @@ export function AdminSessionAttendanceButton({
     Object.fromEntries(students.map((student) => [student.id, AttendanceStatus.PRESENT]))
   );
   const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   if (marked) return <span className="inline-flex items-center gap-1 text-xs text-emerald-400"><Check className="h-3.5 w-3.5" /> Attendance recorded</span>;
 
   async function submit() {
     if (topic.trim().length < 3 || !Number.isInteger(Number(duration)) || Number(duration) < 1) {
-      toast.error('Enter a topic and valid class duration');
+      setMessage({ text: 'Enter a topic and valid class duration', error: true });
       return;
     }
     setSaving(true);
@@ -38,8 +38,8 @@ export function AdminSessionAttendanceButton({
       attendance: students.map((student) => ({ studentId: student.id, status: attendance[student.id] })),
     });
     setSaving(false);
-    if (!result.success) { toast.error(result.error || 'Could not save attendance'); return; }
-    toast.success('Session attendance recorded');
+    if (!result.success) { setMessage({ text: result.error || 'Could not save attendance', error: true }); return; }
+    setMessage({ text: 'Session attendance recorded' });
     setOpen(false);
     router.refresh();
   }
@@ -50,6 +50,7 @@ export function AdminSessionAttendanceButton({
     </Button>
     {open && <div className="w-full min-w-72 space-y-3 rounded-lg border border-slate-700 bg-slate-950 p-3">
       <p className="text-xs text-slate-400">Admin can record the session even if the coach did not join.</p>
+      {message && <p role="status" className={`text-xs ${message.error ? 'text-rose-400' : 'text-emerald-400'}`}>{message.text}</p>}
       <Input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Topic covered" />
       <Input type="number" min="1" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="Duration (minutes)" />
       <div className="max-h-48 space-y-2 overflow-y-auto">
