@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
-import { withLogging } from "../../../../lib/api-logger";
+import { withLogging } from "@/lib/api-logger";
 
 // ─── DELETE /api/notifications/clear ──────────────────────────────────────────
 // Deletes all notifications for the authenticated user
-export let DELETE = withLogging(async function(req: NextRequest) {
+export const DELETE = withLogging(async function(req: NextRequest) {
     let user: Awaited<ReturnType<typeof requireRole>>;
     try {
     user = await requireRole([Role.ADMIN, Role.TEACHER, Role.STUDENT]);
