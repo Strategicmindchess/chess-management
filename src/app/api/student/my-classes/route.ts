@@ -38,7 +38,7 @@ export let GET = withLogging(async function (req: NextRequest) {
       todayInstances: filteredTodayInstances,
       upcomingInstances,
       assignments,
-    });
+    }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || "Failed to fetch student dashboard" },
