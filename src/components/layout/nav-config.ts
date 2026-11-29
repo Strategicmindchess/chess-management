@@ -186,6 +186,7 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       items: [
         { href: "/student/leaderboard", label: "Leaderboard", icon: Trophy },
         { href: "/student/profile", label: "Student Passport", icon: Shield },
+        { href: "/student/certificates", label: "Certificates", icon: Award },
         { href: "/student/earn", label: "Earn with SMC", icon: Gift },
       ],
     },

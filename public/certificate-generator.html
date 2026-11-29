@@ -214,6 +214,8 @@
     }
     @page{ size:210mm 297mm; margin:0; }
   }
+.student-view .panel .field,.student-view .panel-brand,.student-view .panel h1,.student-view .panel .sub,.student-view .panel-foot{display:none}
+.student-view .panel{height:auto;position:static;padding:16px}.student-view .app{display:flex;flex-direction:column;align-items:stretch}.student-view .stage{width:100%;padding:20px 16px 40px}.student-view .actions{display:flex;flex-wrap:wrap;gap:10px}
 </style>
 </head>
 <body>
@@ -430,6 +432,15 @@
         $(id).add(new Option(value, value));
       }
       $(id).value = value;
+    }
+  }
+  if(params.get('student') === '1'){
+    document.body.classList.add('student-view');
+    const award=params.get('award');
+    if(award){const title=$('outLevel'),paragraph=title.parentElement;
+      if(!Array.from($('level').options).some(option=>option.value===award)) $('level').add(new Option(award,award));
+      $('level').value=award;
+      paragraph.replaceChildren(document.createTextNode('has successfully completed '),title,document.createTextNode(' under the guidance of the Strategic Mind Chess Academy.'));
     }
   }
   $('compDate').value = params.get('date') || todayISO();
