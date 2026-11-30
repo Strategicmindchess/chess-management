@@ -4,7 +4,6 @@ import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/dal';
 import { Role } from '@/lib/enums';
 import { getISTDayBounds } from '@/lib/timezone';
-import { unstable_cache } from 'next/cache';
 
 export async function getTeacherDashboardData(coachProfileId: string) {
   await requireRole([Role.TEACHER]);
@@ -109,19 +108,13 @@ async function getStudentDashboardDataRaw(studentProfileId: string) {
   return { todayInstances, upcomingInstances };
 }
 
-const getCachedDashboardData = unstable_cache(
-  async (studentProfileId: string) => getStudentDashboardDataRaw(studentProfileId),
-  ['student-dashboard-data'],
-  { revalidate: 30 }
-);
-
-export async function getCachedStudentDashboardData(studentProfileId: string) {
-  return getCachedDashboardData(studentProfileId);
+export async function getStudentDashboardDataUncached(studentProfileId: string) {
+  return getStudentDashboardDataRaw(studentProfileId);
 }
 
 export async function getStudentDashboardData(studentProfileId: string) {
   await requireRole([Role.STUDENT]);
-  return getCachedStudentDashboardData(studentProfileId);
+  return getStudentDashboardDataUncached(studentProfileId);
 }
 
 // ─── Admin Dashboard Stats ────────────────────────────────────────────────────
