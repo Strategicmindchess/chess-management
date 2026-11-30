@@ -74,6 +74,7 @@ export function Sidebar({
           alt="Strategic Mind Chess"
           width={160}
           height={44}
+          style={{ width: "auto", height: "auto" }}
           className={cn(
             "h-11 w-auto object-contain",
             "mix-blend-multiply dark:mix-blend-lighten dark:invert"

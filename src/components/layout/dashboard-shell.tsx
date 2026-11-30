@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { NavigationProgress } from "./navigation-progress";
+import { PsychologyCoach } from "./psychology-coach";
 import type { Role } from "@/lib/enums";
 
 // `role` is a plain string, not the rendered nav items (which reference icon
@@ -29,6 +30,7 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-[#0f1419]">
+      <PsychologyCoach />
       {/* Global page-transition progress bar */}
       <NavigationProgress />
       <Sidebar
