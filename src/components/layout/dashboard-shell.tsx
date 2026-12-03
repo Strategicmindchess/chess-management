@@ -28,16 +28,10 @@ export function DashboardShell({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[#fbf6ee] dark:bg-[#1d140f]">
+    <div className="min-h-screen bg-[#faf6ee] dark:bg-[#1d140f]">
       {/* Global page-transition progress bar */}
       <NavigationProgress />
-      <Sidebar
-        role={role}
-        roleLabel={roleLabel}
-        mobileOpen={mobileSidebarOpen}
-        onClose={() => setMobileSidebarOpen(false)}
-      />
-      <div className="flex min-w-0 flex-1 flex-col relative">
+      <div className="flex min-h-screen min-w-0 flex-col relative">
         {/* Global ambient background glow for all pages */}
         <div className="fixed top-[-10%] left-[10%] w-[800px] h-[800px] bg-amber-600/10 rounded-full blur-[150px] pointer-events-none -z-10 mix-blend-screen hidden dark:block" />
         <div className="fixed bottom-[-10%] right-[10%] w-[700px] h-[700px] bg-orange-900/10 rounded-full blur-[150px] pointer-events-none -z-10 mix-blend-screen hidden dark:block" />
@@ -49,7 +43,15 @@ export function DashboardShell({
           role={role}
           onMenuClick={() => setMobileSidebarOpen(true)}
         />
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 dark:text-slate-200 z-0">{children}</main>
+       <div className="flex min-h-[calc(100vh-76px)] min-w-0 flex-1">
+          <Sidebar
+            role={role}
+            roleLabel={roleLabel}
+            mobileOpen={mobileSidebarOpen}
+            onClose={() => setMobileSidebarOpen(false)}
+          />
+          <main className="min-w-0 flex-1 px-6 py-7 sm:px-8 lg:px-10 dark:text-slate-200 z-0">{children}</main>
+        </div>
       </div>
     </div>
   );

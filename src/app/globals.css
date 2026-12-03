@@ -5,15 +5,18 @@
 
 /* ── Light theme tokens ─────────────────────────────────────────────────────── */
 :root {
-    --background: #fbf6ee;
-    --foreground: #21170f;
-    --surface: #fffdf9;
-    --surface-hover: #f7eddd;
-    --surface-border: #eadcc8;
-    --surface-muted: #f6ecdd;
-    --text-primary: #21170f;
-    --text-secondary: #51443b;
-    --text-muted: #88796c;
+  --background: #faf6ee;
+  --foreground: #1a1714;
+  --surface: #ffffff;
+  --surface-hover: #f4efe4;
+  --surface-border: #e6dec8;
+  --surface-muted: #f6e5c3;
+ --text-primary: #1a1714;
+  --text-secondary: #4a5568;
+  --text-muted: #6b7280;
+  --text-subtitle: #2b547e;
+  --header-bg: #1c1108;
+  --gold-accent: #c89b4b;
 }
 
 /* ── Dark theme tokens — inspired by reference images ───────────────────────── */
@@ -27,6 +30,9 @@
     --text-primary: #fff8ed;
     --text-secondary: #d0bda5;
     --text-muted: #a38c73;
+    --text-subtitle: #93c5fd;
+  --header-bg: #140c06;
+  --gold-accent: #e6b35a;
 }
 
 @theme inline {
@@ -39,23 +45,80 @@
     --color-text-primary: var(--text-primary);
     --color-text-secondary: var(--text-secondary);
     --color-text-muted: var(--text-muted);
+    --color-text-subtitle: var(--text-subtitle);
+  --color-header-bg: var(--header-bg);
     --font-sans: var(--font-geist-sans);
     --font-mono: var(--font-geist-mono);
 
-    --color-brand-50: #fff7e8;
-    --color-brand-100: #fce9c4;
-    --color-brand-200: #f6d28e;
-    --color-brand-300: #efb950;
-    --color-brand-400: #e8a927;
-    --color-brand-500: #d99418;
-    --color-brand-600: #aa6810;
-    --color-brand-700: #754510;
+    --color-brand-50: #fdf8ee;
+  --color-brand-100: #f6e5c3;
+  --color-brand-200: #efd397;
+  --color-brand-300: #e6b35a;
+  --color-brand-400: #d8a246;
+  --color-brand-500: #c89b4b;
+  --color-brand-600: #a67c32;
+  --color-brand-700: #7a581f;
     --color-brand-800: #503018;
     --color-brand-900: #352117;
 }
 
 h1, h2, h3, h4 {
-    font-family: Georgia, "Times New Roman", serif;
+  font-family: Georgia, "Times New Roman", serif;
+}
+ /* ── SMC Custom UI Classes ────────────────────────────────────────────────── */
+.smc-header {
+  background: linear-gradient(90deg, #1a1007 0%, #24160a 55%, #3a2310 100%);
+  border-bottom: 1px solid rgba(200, 155, 75, 0.35);
+}
+
+.smc-btn-gold {
+  background: linear-gradient(180deg, #f3d79e 0%, #e5be73 100%);
+  color: #1a1714;
+  font-weight: 600;
+  border-radius: 9999px;
+  border: 1px solid #d8ad5c;
+  box-shadow: 0 2px 6px rgba(166, 124, 50, 0.18);
+  transition: all 0.15s ease;
+}
+.smc-btn-gold:hover {
+  background: linear-gradient(180deg, #efd08d 0%, #dcb15e 100%);
+}
+
+.smc-page-title {
+  border-left: 3px solid var(--gold-accent);
+  padding-left: 14px;
+}
+
+.smc-page-subtitle {
+  color: var(--text-subtitle);
+  padding-left: 17px;
+}
+
+.smc-nav-active {
+  position: relative;
+  background-color: #f6e5c3;
+  color: #1a1714;
+  font-weight: 600;
+  border-radius: 10px;
+}
+.smc-nav-active::before {
+  content: "";
+  position: absolute;
+  left: -16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 28px;
+  background-color: #c89b4b;
+  border-radius: 0 4px 4px 0;
+}
+
+.smc-price-pill {
+  background-color: #f6e5c3;
+  color: #7a581f;
+  font-weight: 700;
+  border-radius: 8px;
+  padding: 2px 10px;
 }
 
 /* Recolor shared neutral Tailwind surfaces in dark mode to match the SMC palette. */
@@ -116,4 +179,13 @@ body {
     background: var(--background);
     color: var(--foreground);
     transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Common component defaults follow the warm SMC chess-club reference. */
+main h1, main h2, main h3 {
+    color: var(--text-primary);
+}
+
+main input:focus, main select:focus, main textarea:focus {
+    --tw-ring-color: #d99418;
 }

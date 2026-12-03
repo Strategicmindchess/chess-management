@@ -3,7 +3,8 @@
 import { useTransition, useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LogOut, User, Moon, Sun, Menu } from "lucide-react";
+import { LogOut, User, Moon, Sun, Menu, ChevronDown } from "lucide-react";
+import Image from "next/image";
 import { logout } from "@/actions/auth/logout";
 import type { Role } from "@/lib/enums";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -45,7 +46,32 @@ export function Topbar({
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#553a25] bg-[#382316] px-4 text-[#fff8ed] shadow-sm sm:px-6">
+    <header className="relative overflow-hidden sticky top-0 z-30 flex h-[76px] items-center justify-between px-6">
+      {/* Decorative Chess Header Banner */}
+<div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+  <div className="absolute inset-0 bg-gradient-to-r from-[#23140b] via-[#2b180d] to-[#1a0f08]" />
+  <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1440 64" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="goldSweep" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stopColor="#9c6b25" stopOpacity="0.2" />
+        <stop offset="45%" stopColor="#f3c669" stopOpacity="0.95" />
+        <stop offset="75%" stopColor="#c88d32" stopOpacity="0.85" />
+        <stop offset="100%" stopColor="#5e3d14" stopOpacity="0.2" />
+      </linearGradient>
+      <pattern id="chessBoard" width="44" height="32" patternUnits="userSpaceOnUse" patternTransform="skewX(-28)">
+        <rect width="22" height="16" fill="#d49b42" fillOpacity="0.14" />
+        <rect x="22" y="16" width="22" height="16" fill="#d49b42" fillOpacity="0.14" />
+        <rect x="22" width="22" height="16" fill="#0f0804" fillOpacity="0.35" />
+        <rect y="16" width="22" height="16" fill="#0f0804" fillOpacity="0.35" />
+      </pattern>
+    </defs>
+    <path d="M520,64 C740,62 860,6 1060,0 L1440,0 L1440,64 Z" fill="url(#chessBoard)" />
+    <path d="M500,64 C730,64 855,4 1065,0 L1095,0 C880,8 755,64 535,64 Z" fill="url(#goldSweep)" />
+  </svg>
+  <svg className="absolute right-44 bottom-0 h-15 w-12 text-[#eab656] drop-shadow-[0_2px_8px_rgba(234,182,86,0.45)]" viewBox="0 0 64 80" fill="currentColor">
+    <path d="M29 4h6v5h5v5h-5v4c4 1 7 4 7 8 0 3-2 6-4 7l3 25h5v6H18v-6h5l3-25c-2-1-4-4-4-7 0-4 3-7 7-8v-4h-5V9h5V4zm-13 64h32v5H16v-5z" />
+  </svg>
+</div>
       {/* Left — hamburger (mobile only) */}
       <div className="flex items-center gap-3 lg:hidden">
         <button
@@ -57,37 +83,29 @@ export function Topbar({
         </button>
       </div>
 
-      {/* Desktop spacer */}
-      <div className="hidden lg:block" />
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        <Image src="/image.png" alt="SMC — Let's Chessmate" width={160} height={44} className="h-10 w-auto shrink-0 object-contain brightness-0 invert" priority />
+        <div className="hidden h-9 w-px bg-[#d9a73f] sm:block" />
+        <p className="hidden truncate font-serif text-lg font-semibold tracking-wide text-[#fff8ed] sm:block">Strategic Mind Chess Pvt Ltd</p>
+      </div>
+
+      {/* Mobile menu */}
+      <div className="lg:hidden" />
 
       {/* Right actions */}
       <div className="flex items-center gap-2 relative" ref={dropdownRef}>
-        {/* Theme toggle */}
-        <button
-          onClick={toggleTheme}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[#e8c886] hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-[#382316] transition-colors"
-          aria-label="Toggle Dark Mode"
-        >
-          {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-        </button>
-
-        {/* Notification Bell */}
+       {/* Notification Bell */}
         <NotificationBell />
 
-        {/* User info (desktop) */}
-        <div className="hidden text-right sm:block">
-          <p className="text-sm font-medium text-[#fff8ed]">{userName}</p>
-          <p className="text-xs text-[#d0bda5]">{roleLabel}</p>
-        </div>
-
-        {/* Avatar / dropdown trigger */}
+        {/* Initials + Chevron dropdown trigger */}
         <button
+          type="button"
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 hover:bg-brand-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 transition-colors dark:bg-brand-900/40 dark:text-brand-300 dark:hover:bg-brand-900/60"
+          className="ml-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-[#f3ece1] hover:bg-white/10 transition"
         >
-          {initials}
+          <span>{initials}</span>
+          <ChevronDown className="h-4 w-4 text-[#ead9c1]" />
         </button>
-
         {/* Dropdown menu */}
         {isDropdownOpen && (
           <div className="absolute right-0 top-11 mt-1 w-56 origin-top-right rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/5 focus:outline-none z-50 dark:bg-[#1a1f2e] dark:ring-[#2a3040]">

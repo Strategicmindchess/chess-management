@@ -28,16 +28,13 @@ export default async function AdminCoursesPage() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#5B45FF]/20 text-[#5B45FF]">
-          <Settings className="h-6 w-6" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Courses Management</h1>
-          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-            Create and manage paid courses, edit details, and add lessons.
-          </p>
-        </div>
+      <div className="space-y-1">
+        <h1 className="smc-page-title text-[26px] font-bold tracking-tight text-[#1a1714] dark:text-white">
+          Courses Management
+        </h1>
+        <p className="smc-page-subtitle text-[13.5px] pl-4">
+          Create and manage paid courses, edit details, and add lessons.
+        </p>
       </div>
       
       {/* We pass the plain JSON objects to Client Component */}

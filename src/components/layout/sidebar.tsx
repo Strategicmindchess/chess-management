@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -66,49 +65,27 @@ export function Sidebar({
   };
 
   const inner = (
-    <aside className="flex w-72 shrink-0 flex-col h-full border-r border-[#eadcc8] dark:border-[#503823] bg-[#fffaf2] dark:bg-[#241910] overflow-y-auto z-20">
-      {/* Logo */}
-      <div className="flex h-20 items-center justify-between border-b border-[#eadcc8] dark:border-[#503823] px-5 shrink-0">
-        <Image
-          src="/image.png"
-          alt="Strategic Mind Chess"
-          width={160}
-          height={44}
-          className={cn(
-            "h-11 w-auto object-contain",
-            "mix-blend-multiply dark:mix-blend-lighten dark:invert"
-          )}
-          priority
-        />
-        {/* Close button — only shown on mobile when sidebar is open */}
+   <aside className="flex w-60 shrink-0 flex-col h-full border-r border-[#eae4d7] dark:border-[#503823] bg-[#faf6ee] dark:bg-[#241910] overflow-y-auto z-20">
+      {/* Mobile close button */}
+      <div className="flex lg:hidden items-center justify-between border-b border-[#eee3d6] dark:border-[#503823] px-5 py-3 shrink-0">
+        <p className="text-xs font-bold uppercase tracking-wider text-[#9a7c58]">{roleLabel}</p>
         <button
           onClick={onClose}
-          className="lg:hidden flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:text-slate-400 transition-colors"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-[#f4efe4] transition-colors"
           aria-label="Close sidebar"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Role badge */}
-      <div className="px-5 pt-3 pb-1 shrink-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-          {roleLabel}
-        </p>
-      </div>
-
       {/* Nav with Sections & Dropdowns */}
-      <nav className="flex-1 px-3 pb-8 space-y-4">
+      <nav className="flex-1 px-4 pb-8 pt-6 space-y-1.5">
         {sections.map((section, sIdx) => (
-          <div key={section.title || sIdx} className="space-y-0.5">
-            {/* Section Header */}
+          <div key={section.title || sIdx} className="space-y-1.5">
             {section.title && (
-              <div className="pt-2 pb-1 px-3">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  {section.title}
-                </p>
-              </div>
+              <div className="hidden" />
             )}
+            
 
             {/* Section Items */}
             {section.items.map((item) => {
@@ -133,8 +110,8 @@ export function Sidebar({
                       className={cn(
                         "group w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 text-left cursor-pointer",
                         isItemActive
-                          ? "bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30"
-                          : "text-slate-600 dark:text-slate-400 border border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
+                          ? "bg-[#fbe9c7] text-[#503018] dark:bg-brand-500/15 dark:text-brand-400 border border-[#f2d49e] dark:border-brand-500/30"
+                          : "text-slate-700 dark:text-slate-400 border border-transparent hover:bg-[#f7efe4] dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
                       )}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -179,7 +156,7 @@ export function Sidebar({
                               className={cn(
                                 "group flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
                                 isSubActive
-                                  ? "bg-brand-500/15 text-brand-600 dark:text-brand-400 font-semibold border-l-2 border-brand-500 -ml-[13px] pl-[11px]"
+                                  ? "bg-[#fbe9c7] text-[#503018] dark:bg-brand-500/15 dark:text-brand-400 font-semibold border-l-2 border-brand-500 -ml-[13px] pl-[11px]"
                                   : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/40"
                               )}
                             >
@@ -215,22 +192,22 @@ export function Sidebar({
                       onClose?.();
                     }}
                     className={cn(
-                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
+                      "group flex items-center gap-3.5 rounded-[10px] px-3.5 py-2.5 text-[14px] transition-all duration-200",
                       isDirectActive
-                        ? "bg-brand-500/15 text-brand-600 dark:text-brand-400 border border-brand-500/40"
-                        : "text-slate-600 dark:text-slate-400 border border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white",
+                        ? "smc-nav-active dark:bg-brand-500/15 dark:text-brand-400"
+                        : "font-medium text-[#2d2620] dark:text-slate-300 hover:bg-[#f4efe4] dark:hover:bg-slate-800/60 hover:text-[#1a1714] dark:hover:text-white",
                       isNavigating && "opacity-80"
                     )}
                   >
                     {isNavigating ? (
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand-600 dark:text-brand-400" />
+                      <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin text-brand-600 dark:text-brand-400" />
                     ) : (
                       <Icon
                         className={cn(
-                          "h-4 w-4 shrink-0 transition-colors",
+                          "h-[18px] w-[18px] shrink-0 transition-colors",
                           isDirectActive
-                            ? "text-brand-500"
-                            : "text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300"
+                            ? "text-[#b47d2b]"
+                            : "text-[#3a322b] group-hover:text-[#1a1714] dark:text-slate-400 dark:group-hover:text-white"
                         )}
                       />
                     )}
@@ -258,7 +235,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop sidebar — always visible */}
-      <div className="hidden lg:flex lg:w-72 lg:shrink-0 sticky top-0 h-screen">
+      <div className="hidden lg:flex lg:w-60 lg:shrink-0 sticky top-[76px] h-[calc(100vh-76px)]">
         {inner}
       </div>
 
