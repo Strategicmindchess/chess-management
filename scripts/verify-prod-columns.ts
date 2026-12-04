@@ -108,7 +108,7 @@ async function main() {
   console.log(`  newly created with coach_pay filled            : ${freshActivePay[0].n}`);
 
   console.log("\n── Conclusion ──");
-  if (freshLegacyCoach[0].n === 0n && freshLegacyPay[0].n === 0n) {
+  if (freshLegacyCoach[0].n === BigInt(0) && freshLegacyPay[0].n === BigInt(0)) {
     console.log("  ✅ Legacy columns receive NO new writes — app no longer uses them.");
     console.log("     Safe to drop. Feature (per-instance coach/pay override) runs on");
     console.log('     the active columns ("coachProfileId" and "coach_pay").');

@@ -80,7 +80,7 @@ async function processPlan(plan: RetirePlan): Promise<string[]> {
          AND "${plan.current}" IS NOT NULL
          AND "${plan.legacy}"::text <> "${plan.current}"::text`,
   );
-  if (diffs[0].n > 0n) {
+  if (diffs[0].n > BigInt(0)) {
     log.push(
       `  ℹ ${plan.table}: ${diffs[0].n} row(s) had legacy values that differ from current — keeping current (source of truth)`,
     );
