@@ -384,6 +384,8 @@ export async function adminMarkClassAttendance(input: SubmitClassLogInput) {
 
     revalidatePath("/admin/today-classes");
     revalidatePath("/admin/attendance");
+    revalidatePath("/admin/attendance/batch");
+    revalidatePath(`/admin/attendance/batch/${instance.batchId}`);
     revalidatePath("/teacher/attendance");
     revalidatePath("/student/my-classes");
     return { success: true };

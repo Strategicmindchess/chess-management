@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/dal";
+import { requireBatchStudent } from "@/lib/member";
 import { Role } from "@/lib/enums";
 import { getStudentAssignments } from "@/actions/assignment-actions";
 import { StudentAssignmentsClient } from "./student-assignments-client";
@@ -12,7 +13,8 @@ export const metadata = {
 };
 
 export default async function StudentAssignmentsPage() {
-  await requireRole([Role.STUDENT]);
+  const user = await requireRole([Role.STUDENT]);
+  await requireBatchStudent(user.id);
 
   // Load ONLY uncompleted (PENDING) assignments initially, 10 items for maximum speed!
   const result = await getStudentAssignments({

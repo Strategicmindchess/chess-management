@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/dal";
+import { requireBatchStudent } from "@/lib/member";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
 import { getStudentPassportData } from "@/services/passport/passport.service";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function StudentProfilePage() {
   const userBase = await requireRole([Role.STUDENT]);
+  await requireBatchStudent(userBase.id);
 
   const userWithProfile = await prisma.user.findUniqueOrThrow({
     where: { id: userBase.id },

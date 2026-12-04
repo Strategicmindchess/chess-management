@@ -18,12 +18,15 @@ export function DashboardShell({
   roleLabel,
   userName,
   userEmail,
+  hasBatch = true,
   children,
 }: {
   role: Role;
   roleLabel: string;
   userName: string;
   userEmail: string;
+  /** For STUDENT: whether the user is enrolled in any batch. Drives member-vs-student nav. */
+  hasBatch?: boolean;
   children: ReactNode;
 }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -36,6 +39,7 @@ export function DashboardShell({
       <Sidebar
         role={role}
         roleLabel={roleLabel}
+        hasBatch={hasBatch}
         mobileOpen={mobileSidebarOpen}
         onClose={() => setMobileSidebarOpen(false)}
       />

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Award, LockKeyhole } from "lucide-react";
 import { requireRole } from "@/lib/dal";
+import { requireBatchStudent } from "@/lib/member";
 import { Role } from "@/lib/enums";
 import { prisma } from "@/lib/prisma";
 import { SYLLABUS_MAP, type BatchLevel } from "@/lib/syllabus";
@@ -11,6 +12,7 @@ import { generateCertificate } from "./actions";
 export const dynamic = "force-dynamic";
 export default async function CertificatesPage() {
   const user = await requireRole([Role.STUDENT]);
+  await requireBatchStudent(user.id);
   const student = await prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { id: true, enrollments: { include: { batch: { include: { assignments: { select: { studentStatuses: { where: { student: { userId: user.id } }, select: { status: true } } } } } } } } } });
   if (!student) return <p>Student profile not found.</p>;
   const [attendance, issued] = await Promise.all([

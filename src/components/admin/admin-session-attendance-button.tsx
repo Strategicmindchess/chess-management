@@ -11,8 +11,8 @@ import { adminMarkClassAttendance } from '@/actions/class-log-actions';
 type Student = { id: string; name: string };
 
 export function AdminSessionAttendanceButton({
-  instanceId, students, marked,
-}: { instanceId: string; students: Student[]; marked: boolean }) {
+  instanceId, students, marked, onSuccess,
+}: { instanceId: string; students: Student[]; marked: boolean; onSuccess?: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [topic, setTopic] = useState('');
@@ -41,6 +41,7 @@ export function AdminSessionAttendanceButton({
     if (!result.success) { setMessage({ text: result.error || 'Could not save attendance', error: true }); return; }
     setMessage({ text: 'Session attendance recorded' });
     setOpen(false);
+    onSuccess?.();
     router.refresh();
   }
 

@@ -35,7 +35,12 @@ export let GET = withLogging(async function(_req: NextRequest, { params }: { par
       coachName: inst.coach?.user?.name || null,
     }));
 
-    return NextResponse.json({ sessions });
+    const enrollments = await prisma.batchStudent.findMany({
+      where: { batchId },
+      select: { student: { select: { id: true, user: { select: { name: true } } } } },
+    });
+    const students = enrollments.map(({ student }) => ({ id: student.id, name: student.user.name }));
+    return NextResponse.json({ sessions, students });
     } catch (err: any) {
     return NextResponse.json(
       { error: err.message || "Failed to fetch sessions" },

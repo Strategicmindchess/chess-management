@@ -12,6 +12,8 @@ import { generateMoreClassInstances } from "@/actions/batch-actions";
 import { cancelClassInstance, updateClassInstance, rescheduleClassInstance, createClassInstance, bulkUpdateClassTimings } from "@/actions/manage-sessions";
 import { useBatchSessions, invalidateBatchSessions } from "@/hooks/use-batch-sessions";
 import { formatInTimeZone } from "date-fns-tz";
+import { isClassPast } from "@/lib/timezone";
+import { AdminSessionAttendanceButton } from "@/components/admin/admin-session-attendance-button";
 
 interface Session {
   id: string;
@@ -44,7 +46,7 @@ export function ManageSessionsDialog({
   defaultPayoutRate,
 }: ManageSessionsDialogProps) {
   const [open, setOpen] = useState(false);
-  const { sessions, isLoading, error: sessionsError } = useBatchSessions(open ? batchId : null);
+  const { sessions, students, isLoading, error: sessionsError } = useBatchSessions(open ? batchId : null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [addCount, setAddCount] = useState<number>(5);
@@ -398,6 +400,7 @@ export function ManageSessionsDialog({
                                 year: "numeric",
                                 month: "short",
                                 day: "numeric",
+                                timeZone: "Asia/Kolkata",
                               })} &bull; {session.startTime} – {session.endTime}
                             </p>
                             {session.coachName && (
@@ -443,6 +446,21 @@ export function ManageSessionsDialog({
                           )}
                         </div>
                       </div>
+                      {isScheduled && isClassPast(session.date, session.endTime) && (
+                        <div className="border-t border-slate-200 pt-3 dark:border-slate-700">
+                          {session.coachProfileId || batchCoachProfileId ? (
+                            <AdminSessionAttendanceButton
+                              instanceId={session.id}
+                              students={students}
+                              marked={false}
+                              onSuccess={() => {
+                                setSuccessMessage("Attendance recorded successfully.");
+                                invalidateBatchSessions(batchId);
+                              }}
+                            />
+                          ) : <p className="text-xs text-amber-600">Assign a coach using Update before marking attendance.</p>}
+                        </div>
+                      )}
                     </div>
                   );
                 })

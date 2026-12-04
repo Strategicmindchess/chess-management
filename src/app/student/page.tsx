@@ -10,11 +10,19 @@ import { prisma } from "@/lib/prisma";
 import { StudentDashboardClasses } from "@/components/student/dashboard-classes";
 import { getCachedStudentChocolateStatus } from "@/actions/chocolate-actions";
 import { StudentChocolateCard } from "@/components/student/chocolate-card";
+import { MemberDashboard } from "@/components/student/member-dashboard";
 
 export const dynamic = "force-dynamic";
 
 export default async function StudentDashboardPage() {
   const user = await requireRole([Role.STUDENT]);
+
+  const firstName = user.name.split(" ")[0];
+
+  // Member view: user is signed up but not yet enrolled in any batch.
+  if (!user.hasBatch) {
+    return <MemberDashboard firstName={firstName} />;
+  }
 
   const studentProfile = await prisma.studentProfile.findUnique({
     where: { userId: user.id },
@@ -96,8 +104,6 @@ export default async function StudentDashboardPage() {
       tag: "Live Game",
     },
   ];
-
-  const firstName = user.name.split(" ")[0];
 
   return (
     <div className="space-y-6 relative pb-10">
