@@ -65,7 +65,7 @@ export function Sidebar({
   };
 
   const inner = (
-   <aside className="flex w-60 shrink-0 flex-col h-full border-r border-[#eae4d7] dark:border-[#503823] bg-[#faf6ee] dark:bg-[#241910] overflow-y-auto z-20">
+   <aside className="flex w-64 shrink-0 flex-col h-full border-r border-[#efe6da] dark:border-[#503823] bg-[#faf5ef] dark:bg-[#241910] overflow-y-auto z-20">
       {/* Mobile close button */}
       <div className="flex lg:hidden items-center justify-between border-b border-[#eee3d6] dark:border-[#503823] px-5 py-3 shrink-0">
         <p className="text-xs font-bold uppercase tracking-wider text-[#9a7c58]">{roleLabel}</p>
@@ -79,9 +79,9 @@ export function Sidebar({
       </div>
 
       {/* Nav with Sections & Dropdowns */}
-      <nav className="flex-1 px-4 pb-8 pt-6 space-y-1.5">
+      <nav className="flex-1 pr-3 pb-8 pt-6 space-y-1">
         {sections.map((section, sIdx) => (
-          <div key={section.title || sIdx} className="space-y-1.5">
+          <div key={section.title || sIdx} className="space-y-1">
             {section.title && (
               <div className="hidden" />
             )}
@@ -108,34 +108,29 @@ export function Sidebar({
                       type="button"
                       onClick={() => toggleDropdown(item.label)}
                       className={cn(
-                        "group w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 text-left cursor-pointer",
+                        "group w-full flex items-center justify-between gap-3 rounded-r-xl pl-6 pr-3 py-2 text-[14.5px] font-semibold transition-all duration-200 text-left cursor-pointer",
                         isItemActive
-                          ? "bg-[#fbe9c7] text-[#503018] dark:bg-brand-500/15 dark:text-brand-400 border border-[#f2d49e] dark:border-brand-500/30"
-                          : "text-slate-700 dark:text-slate-400 border border-transparent hover:bg-[#f7efe4] dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
+                          ? "smc-nav-active dark:bg-brand-500/15 dark:text-brand-400"
+                          : "text-[#1a1714] dark:text-slate-300 hover:bg-[#f4ebde] dark:hover:bg-slate-800/60 dark:hover:text-white"
                       )}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Icon
-                          className={cn(
-                            "h-4 w-4 shrink-0 transition-colors",
-                            isItemActive
-                              ? "text-brand-500"
-                              : "text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300"
-                          )}
-                        />
+                      <div className="flex items-center gap-4 min-w-0">
+                        <span className="smc-nav-icon">
+                          <Icon className="h-[19px] w-[19px]" />
+                        </span>
                         <span className="truncate">{item.label}</span>
                       </div>
                       <ChevronDown
                         className={cn(
-                          "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200",
-                          isDropdownOpen && "rotate-180 text-brand-500"
+                          "h-4 w-4 shrink-0 text-[#7a6e62] transition-transform duration-200",
+                          isDropdownOpen && "rotate-180 text-brand-600"
                         )}
                       />
                     </button>
 
                     {/* Sub-items list */}
                     {isDropdownOpen && item.subItems && (
-                      <div className="ml-5 pl-3 border-l border-slate-200 dark:border-slate-800/80 space-y-1 py-1 animate-in fade-in duration-200">
+                      <div className="ml-[44px] pl-4 border-l border-[#eadcc6] dark:border-slate-800/80 space-y-1 py-1 animate-in fade-in duration-200">
                         {item.subItems.map((sub) => {
                           const isSubActive =
                             pathname === sub.href ||
@@ -154,10 +149,10 @@ export function Sidebar({
                                 onClose?.();
                               }}
                               className={cn(
-                                "group flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
+                                "group flex items-center justify-between rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-all",
                                 isSubActive
-                                  ? "bg-[#fbe9c7] text-[#503018] dark:bg-brand-500/15 dark:text-brand-400 font-semibold border-l-2 border-brand-500 -ml-[13px] pl-[11px]"
-                                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/40"
+                                  ? "bg-[#fbe8c4] text-[#1a1714] dark:bg-brand-500/15 dark:text-brand-400 font-bold"
+                                  : "text-[#4a4038] dark:text-slate-400 hover:text-[#1a1714] dark:hover:text-white hover:bg-[#f4ebde] dark:hover:bg-slate-800/40"
                               )}
                             >
                               <span className="truncate">{sub.label}</span>
@@ -192,25 +187,20 @@ export function Sidebar({
                       onClose?.();
                     }}
                     className={cn(
-                      "group flex items-center gap-3.5 rounded-[10px] px-3.5 py-2.5 text-[14px] transition-all duration-200",
+                      "group flex items-center gap-4 rounded-r-xl pl-6 pr-3 py-2 transition-all duration-200",
                       isDirectActive
-                        ? "smc-nav-active dark:bg-brand-500/15 dark:text-brand-400"
-                        : "font-medium text-[#2d2620] dark:text-slate-300 hover:bg-[#f4efe4] dark:hover:bg-slate-800/60 hover:text-[#1a1714] dark:hover:text-white",
+                        ? "smc-nav-active text-[16px] dark:bg-brand-500/15 dark:text-brand-400"
+                        : "text-[14.5px] font-semibold text-[#1a1714] dark:text-slate-300 hover:bg-[#f4ebde] dark:hover:bg-slate-800/60 dark:hover:text-white",
                       isNavigating && "opacity-80"
                     )}
                   >
-                    {isNavigating ? (
-                      <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin text-brand-600 dark:text-brand-400" />
-                    ) : (
-                      <Icon
-                        className={cn(
-                          "h-[18px] w-[18px] shrink-0 transition-colors",
-                          isDirectActive
-                            ? "text-[#b47d2b]"
-                            : "text-[#3a322b] group-hover:text-[#1a1714] dark:text-slate-400 dark:group-hover:text-white"
-                        )}
-                      />
-                    )}
+                    <span className="smc-nav-icon">
+                      {isNavigating ? (
+                        <Loader2 className="h-[19px] w-[19px] animate-spin text-brand-600 dark:text-brand-400" />
+                      ) : (
+                        <Icon className="h-[19px] w-[19px]" />
+                      )}
+                    </span>
                     <span className="flex-1 truncate">{item.label}</span>
                     {item.badge && (
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
@@ -235,7 +225,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop sidebar — always visible */}
-      <div className="hidden lg:flex lg:w-60 lg:shrink-0 sticky top-[76px] h-[calc(100vh-76px)]">
+      <div className="hidden lg:flex lg:w-64 lg:shrink-0 sticky top-[88px] h-[calc(100vh-88px)]">
         {inner}
       </div>
 

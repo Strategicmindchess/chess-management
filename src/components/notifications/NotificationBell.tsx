@@ -88,20 +88,15 @@ export function NotificationBell() {
 
   return (
     <div ref={dropdownRef} className="relative">
-      {/* ── 3D Golden Bell Button ── */}
+      {/* ── Round dark bell button (SMC header) ── */}
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label="Notifications"
         className={`
-          relative flex h-11 w-11 items-center justify-center rounded-xl
-          bg-gradient-to-b from-amber-400 via-amber-500 to-amber-600
-          shadow-[0_4px_0_rgba(146,64,14,0.7),0_6px_16px_rgba(245,158,11,0.45)]
-          border border-amber-300/40
-          hover:from-amber-300 hover:via-amber-400 hover:to-amber-500
-          hover:shadow-[0_2px_0_rgba(146,64,14,0.6),0_4px_12px_rgba(245,158,11,0.5)]
-          hover:translate-y-[2px]
-          active:translate-y-[4px] active:shadow-[0_0px_0_rgba(146,64,14,0.5)]
-          transition-all duration-100
+          relative flex h-10 w-10 sm:h-[54px] sm:w-[54px] items-center justify-center rounded-full
+          bg-[#2a1a0f] border border-white/15
+          shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_12px_rgba(0,0,0,0.35)]
+          hover:bg-[#36230f] transition-colors duration-150
           ${unreadCount > 0 ? "animate-bell-ring" : ""}
         `}
       >
@@ -110,12 +105,12 @@ export function NotificationBell() {
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
           fill="none"
-          className="h-5 w-5 drop-shadow-[0_1px_1px_rgba(0,0,0,0.4)]"
+          className="h-5 w-5 sm:h-6 sm:w-6"
         >
           <path
             d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
             stroke="white"
-            strokeWidth="2"
+            strokeWidth="1.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -123,7 +118,7 @@ export function NotificationBell() {
 
         {/* Unread badge */}
         {unreadCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 flex items-center justify-center rounded-full bg-red-500 border-2 border-[#11141c] text-white text-[10px] font-bold px-1 leading-none shadow-lg">
+          <span className="absolute top-0 right-0 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-[#e5484d] border-2 border-[#2a1a0f] text-white text-[9px] font-bold px-1 leading-none shadow-lg">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}

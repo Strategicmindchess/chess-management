@@ -3,7 +3,7 @@
 import { useTransition, useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LogOut, User, Moon, Sun, Menu, ChevronDown } from "lucide-react";
+import { LogOut, User, Moon, Sun, Menu, ChevronDown, Gift } from "lucide-react";
 import Image from "next/image";
 import { logout } from "@/actions/auth/logout";
 import type { Role } from "@/lib/enums";
@@ -46,7 +46,7 @@ export function Topbar({
     .toUpperCase();
 
   return (
-    <header className="relative overflow-hidden sticky top-0 z-30 flex h-[76px] items-center justify-between px-6">
+    <header className="relative sticky top-0 z-30 flex h-[88px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-14">
       {/* Decorative Chess Header Banner */}
 <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
   <div className="absolute inset-0 bg-gradient-to-r from-[#23140b] via-[#2b180d] to-[#1a0f08]" />
@@ -68,7 +68,7 @@ export function Topbar({
     <path d="M520,64 C740,62 860,6 1060,0 L1440,0 L1440,64 Z" fill="url(#chessBoard)" />
     <path d="M500,64 C730,64 855,4 1065,0 L1095,0 C880,8 755,64 535,64 Z" fill="url(#goldSweep)" />
   </svg>
-  <svg className="absolute right-44 bottom-0 h-15 w-12 text-[#eab656] drop-shadow-[0_2px_8px_rgba(234,182,86,0.45)]" viewBox="0 0 64 80" fill="currentColor">
+  <svg className="absolute right-[440px] bottom-0 hidden h-[78px] w-14 text-[#eab656] drop-shadow-[0_2px_10px_rgba(234,182,86,0.55)] xl:block" viewBox="0 0 64 80" fill="currentColor">
     <path d="M29 4h6v5h5v5h-5v4c4 1 7 4 7 8 0 3-2 6-4 7l3 25h5v6H18v-6h5l3-25c-2-1-4-4-4-7 0-4 3-7 7-8v-4h-5V9h5V4zm-13 64h32v5H16v-5z" />
   </svg>
 </div>
@@ -83,32 +83,46 @@ export function Topbar({
         </button>
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center gap-4">
-        <Image src="/image.png" alt="SMC — Let's Chessmate" width={160} height={44} className="h-10 w-auto shrink-0 object-contain brightness-0 invert" priority />
-        <div className="hidden h-9 w-px bg-[#d9a73f] sm:block" />
-        <p className="hidden truncate font-serif text-lg font-semibold tracking-wide text-[#fff8ed] sm:block">Strategic Mind Chess Pvt Ltd</p>
+      <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-6">
+        {/* Logo is white-on-black; screen blending drops the black onto the dark header. */}
+        <Image src="/image.png" alt="SMC — Let's Chessmate" width={302} height={171} className="-my-2 h-[64px] w-auto shrink-0 object-contain mix-blend-screen sm:h-[92px]" priority />
+        <div className="hidden h-12 w-[2px] rounded-full bg-[#d9a441] sm:block" />
+        <p className="smc-serif hidden truncate text-[26px] font-medium tracking-wide text-[#fff8ed] sm:block">Strategic Mind Chess Pvt Ltd</p>
       </div>
 
       {/* Mobile menu */}
       <div className="lg:hidden" />
 
       {/* Right actions */}
-      <div className="flex items-center gap-2 relative" ref={dropdownRef}>
-       {/* Notification Bell */}
+      <div className="relative flex shrink-0 items-center gap-2 sm:gap-4" ref={dropdownRef}>
+        {role === "STUDENT" && (
+          <Link
+            href="/student/earn"
+            aria-label="Refer & Earn"
+            className="flex h-10 items-center gap-2 rounded-full border-2 border-[#e0a43a] px-2.5 text-[16px] font-semibold text-[#f8e2b0] transition hover:bg-[#e0a43a]/10 sm:h-11 sm:px-5"
+          >
+            <Gift className="h-5 w-5 shrink-0 text-[#f3c669]" />
+            <span className="hidden md:inline">Refer &amp; Earn</span>
+          </Link>
+        )}
+        {/* Notification Bell */}
         <NotificationBell />
 
         {/* Initials + Chevron dropdown trigger */}
         <button
           type="button"
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="ml-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-[#f3ece1] hover:bg-white/10 transition"
+          className="flex items-center gap-1 rounded-full text-[#f3ece1] transition hover:opacity-90 sm:ml-1 sm:gap-3"
+          aria-label="Account menu"
         >
-          <span>{initials}</span>
-          <ChevronDown className="h-4 w-4 text-[#ead9c1]" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#5a3a24] text-[15px] font-semibold text-[#fff8ed] shadow-inner ring-1 ring-white/10 sm:h-[54px] sm:w-[54px] sm:text-lg">
+            {initials}
+          </span>
+          <ChevronDown className="h-5 w-5 text-[#f3ece1]" />
         </button>
         {/* Dropdown menu */}
         {isDropdownOpen && (
-          <div className="absolute right-0 top-11 mt-1 w-56 origin-top-right rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/5 focus:outline-none z-50 dark:bg-[#1a1f2e] dark:ring-[#2a3040]">
+          <div className="absolute right-0 top-14 mt-2 w-56 origin-top-right rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/5 focus:outline-none z-50 dark:bg-[#1a1f2e] dark:ring-[#2a3040]">
             <div className="px-4 py-3 border-b border-slate-100 dark:border-[#2a3040]">
               <p className="text-sm font-semibold text-slate-900 truncate dark:text-slate-100">{userName}</p>
               <p className="text-xs text-slate-500 truncate dark:text-slate-400">{userEmail}</p>

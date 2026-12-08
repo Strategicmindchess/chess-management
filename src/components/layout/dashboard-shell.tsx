@@ -28,7 +28,7 @@ export function DashboardShell({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#faf6ee] dark:bg-[#1d140f]">
+    <div className="min-h-screen bg-[#faf5ef] dark:bg-[#1d140f]">
       {/* Global page-transition progress bar */}
       <NavigationProgress />
       <div className="flex min-h-screen min-w-0 flex-col relative">
@@ -43,14 +43,14 @@ export function DashboardShell({
           role={role}
           onMenuClick={() => setMobileSidebarOpen(true)}
         />
-       <div className="flex min-h-[calc(100vh-76px)] min-w-0 flex-1">
+       <div className="flex min-h-[calc(100vh-88px)] min-w-0 flex-1">
           <Sidebar
             role={role}
             roleLabel={roleLabel}
             mobileOpen={mobileSidebarOpen}
             onClose={() => setMobileSidebarOpen(false)}
           />
-          <main className="min-w-0 flex-1 px-6 py-7 sm:px-8 lg:px-10 dark:text-slate-200 z-0">{children}</main>
+          <main className="min-w-0 flex-1 px-5 py-7 sm:px-6 lg:px-5 dark:text-slate-200 z-0">{children}</main>
         </div>
       </div>
     </div>

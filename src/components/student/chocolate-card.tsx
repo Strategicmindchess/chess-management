@@ -105,80 +105,60 @@ export function StudentChocolateCard({ status }: { status: ChocolateStatus }) {
   }
 
   return (
-    <div className={`rounded-2xl border p-5 transition-all shadow-xs hover:shadow-md ${
-      isEligible
-        ? "border-amber-300 dark:border-brand-500/50 bg-gradient-to-br from-amber-50 to-orange-50/60 dark:from-brand-900/20 dark:to-amber-900/10"
-        : "border-slate-200/90 dark:border-slate-700/50 bg-white dark:bg-[#1a1f2e]"
-    }`}>
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-4">
-        <div className="text-3xl">🍫</div>
-        <div>
-          <h3 className="font-bold text-slate-900 dark:text-white text-base">Monthly Chocolate Challenge</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{status.month}</p>
-        </div>
-        {isEligible && (
-          <span className="ml-auto text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-full shadow-xs">
-            🎉 Eligible!
+    <div className="smc-card flex flex-col !rounded-[22px] p-5 sm:p-6">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-stretch">
+        {/* Title */}
+        <div className="flex items-start gap-3 sm:w-[44%]">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#5a3a24] text-[#f3c669]">
+            <Gift className="h-6 w-6" />
           </span>
-        )}
-      </div>
+          <div className="min-w-0">
+            <h2 className="text-[19px] font-bold leading-tight text-[#1a1714] dark:text-white sm:text-[23px]">Chocolate Questions</h2>
+            <p className="mt-1 text-[14px] text-[#1a1714] dark:text-slate-300">Solve. Earn. Grow.</p>
+            <p className="mt-1 text-[12px] text-[#7a6e62]">{status.month}</p>
+            {isEligible && (
+              <span className="mt-2 inline-flex items-center rounded-full bg-[#e3f4e1] px-2.5 py-1 text-[12px] font-bold text-[#1f7a32]">
+                Eligible for reward
+              </span>
+            )}
+          </div>
+        </div>
 
-      {/* Points + progress */}
-      <div className="mb-4">
-        <div className="flex justify-between items-end mb-2">
-          <span className={`text-3xl font-bold ${isEligible ? "text-amber-600 dark:text-brand-400" : "text-slate-900 dark:text-white"}`}>
-            {localTotal}
-          </span>
-          <span className="text-slate-500 dark:text-slate-400 text-sm font-medium">/ {status.maxPoints} marks</span>
-        </div>
-        <div className="w-full bg-slate-100 dark:bg-slate-700/40 rounded-full h-3 overflow-hidden relative shadow-inner">
-          <div
-            className={`h-3 rounded-full transition-all duration-700 ${
-              isEligible ? "bg-gradient-to-r from-amber-500 to-yellow-400" : "bg-brand-500"
-            }`}
-            style={{ width: `${pct}%` }}
-          />
-          {/* Threshold line at 38 */}
-          <div
-            className="absolute top-0 h-3 w-0.5 bg-slate-400 dark:bg-white/60"
-            style={{ left: `${(status.rewardThreshold / status.maxPoints) * 100}%` }}
-          />
-        </div>
-        <div className="flex justify-between mt-1 text-[10px] text-slate-500 font-medium">
-          <span>0</span>
-          <span className="text-amber-600 dark:text-brand-400/80 font-bold">{status.rewardThreshold} 🍫</span>
-          <span>{status.maxPoints}</span>
-        </div>
-      </div>
-
-      {/* Status row */}
-      <div className="grid grid-cols-2 gap-2 mb-4">
-        <div className="bg-slate-50 dark:bg-[#111723]/60 border border-slate-200/80 dark:border-transparent rounded-xl p-2.5 text-center shadow-xs">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Today's marks</p>
-          <p className={`font-bold text-sm mt-0.5 ${
-            status.todayRecord
-              ? status.todayRecord.points > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-              : "text-slate-400 dark:text-slate-500"
-          }`}>
-            {status.todayRecord
-              ? (status.todayRecord.points > 0 ? `+${status.todayRecord.points}` : status.todayRecord.points)
-              : "Not marked"}
+        {/* Points */}
+        <div className="flex-1 border-t border-[#efe5d7] pt-4 sm:border-l-2 sm:border-t-0 sm:border-[#e0a43a] sm:pl-6 sm:pt-1 dark:border-white/10">
+          <p className="flex items-center gap-2 text-[14px] font-medium text-[#1a1714] dark:text-slate-300">
+            <Trophy className="h-4 w-4 text-[#e0a43a]" /> Total Points
           </p>
-        </div>
-        <div className="bg-slate-50 dark:bg-[#111723]/60 border border-slate-200/80 dark:border-transparent rounded-xl p-2.5 text-center shadow-xs">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Status</p>
-          <p className={`font-bold text-xs mt-0.5 ${
-            isEligible ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300"
-          }`}>
-            {isEligible ? "🍫 Chocolate Unlocked" : needMore > 0 ? `${needMore} more to go` : "In progress"}
+          <p className="mt-1 text-[#1a1714] dark:text-white">
+            <span className="text-[32px] font-bold leading-none">{localTotal}</span>
+            <span className="text-[20px] font-semibold"> / {status.maxPoints}</span>
           </p>
+          <div className="relative mt-3 h-3 w-full overflow-hidden rounded-full bg-[#ece6dd] dark:bg-white/10">
+            <div className="h-3 rounded-full bg-gradient-to-r from-[#e0a032] to-[#f1bd5c] transition-all duration-700" style={{ width: `${pct}%` }} />
+            <div
+              className="absolute top-0 h-3 w-0.5 bg-[#5a3a24]/50"
+              style={{ left: `${(status.rewardThreshold / status.maxPoints) * 100}%` }}
+              title={`Reward at ${status.rewardThreshold}`}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[12px] text-[#4a4038] dark:text-slate-400">
+            <span>
+              Today:{" "}
+              <span className={`font-bold ${status.todayRecord ? (status.todayRecord.points > 0 ? "text-[#16a34a]" : "text-[#dc2626]") : ""}`}>
+                {status.todayRecord ? (status.todayRecord.points > 0 ? `+${status.todayRecord.points}` : status.todayRecord.points) : "Not marked"}
+              </span>
+            </span>
+            <span className="font-semibold">
+              {isEligible ? "Chocolate unlocked" : needMore > 0 ? `${needMore} more to unlock` : "In progress"}
+            </span>
+          </div>
         </div>
       </div>
 
+      <div className="mt-4 space-y-3 empty:hidden">
       {/* Claim section */}
       {isEligible && (
-        <div className="mb-4">
+        <div>
           {claimed ? (
             <div>
               <div className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-medium ${
@@ -193,10 +173,10 @@ export function StudentChocolateCard({ status }: { status: ChocolateStatus }) {
             <>
               <button
                 onClick={() => setShowForm(v => !v)}
-                className="w-full py-3 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                className="smc-btn-gold w-full h-11 text-[15px] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Gift className="w-4 h-4" />
-                Claim Chocolate 🍫
+                Claim Chocolate
               </button>
               {showForm && <ClaimForm onSubmit={handleClaim} loading={isPending} />}
             </>
@@ -228,6 +208,7 @@ export function StudentChocolateCard({ status }: { status: ChocolateStatus }) {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

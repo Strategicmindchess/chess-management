@@ -27,13 +27,13 @@ export default async function AdminCoursesPage() {
   );
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="space-y-1">
-        <h1 className="smc-page-title text-[26px] font-bold tracking-tight text-[#1a1714] dark:text-white">
+    <div className="space-y-8">
+      <div className="space-y-2">
+        <h1 className="smc-page-title text-[30px] sm:text-[42px] leading-tight font-bold tracking-tight text-[#1a1714] dark:text-white">
           Courses Management
         </h1>
-        <p className="smc-page-subtitle text-[13.5px] pl-4">
-          Create and manage paid courses, edit details, and add lessons.
+        <p className="smc-page-subtitle text-[15px] sm:text-[18px]">
+          Create and manage courses, edit details, and add lessons.
         </p>
       </div>
       

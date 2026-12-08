@@ -34,7 +34,6 @@ const ROLE_PREFIX: { prefix: string; role: Role }[] = [
  * (`src/lib/dal.ts`), which every protected Server Component/Action calls.
  */
 export async function proxy(request: NextRequest) {
-  return NextResponse.next();
   const { pathname } = request.nextUrl;
 
   const accessCookie = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;

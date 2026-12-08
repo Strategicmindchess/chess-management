@@ -25,14 +25,14 @@ export default async function TeacherCoursesPage() {
   );
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Courses Management</h1>
-          <p className="text-slate-600 dark:text-slate-400 mt-1">
-            Create and manage courses, edit details, and add lessons.
-          </p>
-        </div>
+    <div className="space-y-8">
+      <div className="space-y-2">
+        <h1 className="smc-page-title text-[30px] sm:text-[42px] leading-tight font-bold tracking-tight text-[#1a1714] dark:text-white">
+          Courses Management
+        </h1>
+        <p className="smc-page-subtitle text-[15px] sm:text-[18px]">
+          Create and manage courses, edit details, and add lessons.
+        </p>
       </div>
       
       {/* We reuse the admin CourseList component as they have identical permissions for now */}

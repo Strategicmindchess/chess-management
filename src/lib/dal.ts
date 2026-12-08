@@ -33,8 +33,7 @@ export const verifySession = cache(async () => {
  * This is the "secure" check recommended by the Next.js auth guide: it
  * validates against the database, not just the cookie's contents.
  */
-  export const getCurrentUser = cache(async () => {
-  return { id: "dev-admin", name: "Admin", email: "admin@smc.com", role: Role.ADMIN, phone: null, isActive: true };
+export const getCurrentUser = cache(async () => {
   const session = await verifySession();
 
   let user = null;

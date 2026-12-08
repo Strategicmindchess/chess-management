@@ -5,18 +5,18 @@
 
 /* ── Light theme tokens ─────────────────────────────────────────────────────── */
 :root {
-  --background: #faf6ee;
+  --background: #faf5ef;
   --foreground: #1a1714;
-  --surface: #ffffff;
-  --surface-hover: #f4efe4;
-  --surface-border: #e6dec8;
-  --surface-muted: #f6e5c3;
- --text-primary: #1a1714;
-  --text-secondary: #4a5568;
-  --text-muted: #6b7280;
-  --text-subtitle: #2b547e;
+  --surface: #fffcf8;
+  --surface-hover: #f6eee2;
+  --surface-border: #ece2d4;
+  --surface-muted: #fbe8c4;
+  --text-primary: #1a1714;
+  --text-secondary: #4a4038;
+  --text-muted: #7a6e62;
+  --text-subtitle: #2b4f7e;
   --header-bg: #1c1108;
-  --gold-accent: #c89b4b;
+  --gold-accent: #d9a441;
 }
 
 /* ── Dark theme tokens — inspired by reference images ───────────────────────── */
@@ -65,61 +65,146 @@
 h1, h2, h3, h4 {
   font-family: Georgia, "Times New Roman", serif;
 }
- /* ── SMC Custom UI Classes ────────────────────────────────────────────────── */
+
+.smc-serif {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+/* ── SMC Custom UI Classes ────────────────────────────────────────────────── */
 .smc-header {
   background: linear-gradient(90deg, #1a1007 0%, #24160a 55%, #3a2310 100%);
   border-bottom: 1px solid rgba(200, 155, 75, 0.35);
 }
 
+/* Gold pill button: "Add New Course", "Manage Lessons" */
 .smc-btn-gold {
-  background: linear-gradient(180deg, #f3d79e 0%, #e5be73 100%);
+  background: linear-gradient(180deg, #fbd892 0%, #f1bd5c 100%);
   color: #1a1714;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: 9999px;
-  border: 1px solid #d8ad5c;
-  box-shadow: 0 2px 6px rgba(166, 124, 50, 0.18);
+  border: 1px solid #ebb555;
+  box-shadow: 0 6px 14px -4px rgba(196, 136, 36, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition: all 0.15s ease;
 }
 .smc-btn-gold:hover {
-  background: linear-gradient(180deg, #efd08d 0%, #dcb15e 100%);
+  background: linear-gradient(180deg, #f8cf7d 0%, #e9ad45 100%);
+  box-shadow: 0 8px 18px -4px rgba(196, 136, 36, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Soft white control: search box, filters, view toggles, icon buttons */
+.smc-control {
+  background-color: #fffdf9;
+  border: 1px solid #f0e7da;
+  box-shadow: 0 4px 14px -6px rgba(120, 84, 40, 0.18);
+}
+.dark .smc-control {
+  background-color: var(--surface);
+  border-color: var(--surface-border);
+  box-shadow: none;
+}
+
+/* Large rounded card with a soft warm shadow */
+.smc-card {
+  background-color: #fffcf8;
+  border: 1px solid #f1e8dc;
+  border-radius: 28px;
+  box-shadow: 0 10px 30px -14px rgba(120, 84, 40, 0.22);
+}
+.dark .smc-card {
+  background-color: var(--surface);
+  border-color: var(--surface-border);
+  box-shadow: none;
 }
 
 .smc-page-title {
-  border-left: 3px solid var(--gold-accent);
-  padding-left: 14px;
+  border-left: 4px solid var(--gold-accent);
+  padding-left: 18px;
 }
 
 .smc-page-subtitle {
   color: var(--text-subtitle);
-  padding-left: 17px;
+  padding-left: 22px;
 }
 
+/* Sidebar active item: pale gold row with a gold bar flush to the left edge */
 .smc-nav-active {
   position: relative;
-  background-color: #f6e5c3;
+  background-color: #fbe8c4;
   color: #1a1714;
-  font-weight: 600;
-  border-radius: 10px;
+  font-weight: 700;
 }
 .smc-nav-active::before {
   content: "";
   position: absolute;
-  left: -16px;
-  top: 50%;
-  transform: translateY(-50%);
+  left: 0;
+  top: 0;
+  bottom: 0;
   width: 4px;
-  height: 28px;
-  background-color: #c89b4b;
-  border-radius: 0 4px 4px 0;
+  background-color: #e0a43a;
+}
+
+/* Icon tile used in front of each sidebar link */
+.smc-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  width: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background-color: #fffdf9;
+  border: 1px solid #efe5d7;
+  box-shadow: 0 3px 8px -4px rgba(120, 84, 40, 0.25);
+  color: #2d2620;
+}
+.smc-nav-active .smc-nav-icon {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.dark .smc-nav-icon {
+  background-color: var(--surface);
+  border-color: var(--surface-border);
+  color: var(--text-secondary);
+  box-shadow: none;
 }
 
 .smc-price-pill {
-  background-color: #f6e5c3;
-  color: #7a581f;
+  display: inline-flex;
+  align-items: center;
+  background-color: #fbe3b1;
+  color: #1a1714;
   font-weight: 700;
-  border-radius: 8px;
-  padding: 2px 10px;
+  border-radius: 9999px;
+  padding: 4px 22px;
 }
+.dark .smc-price-pill {
+  background-color: rgba(230, 179, 90, 0.2);
+  color: #f3d08f;
+}
+
+.smc-status-published {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #e6f4e4;
+  color: #1f6b2c;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 5px 14px;
+}
+.smc-status-draft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #f1ece4;
+  color: #6b5f52;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 5px 14px;
+}
+.dark .smc-status-published { background-color: rgba(34, 197, 94, 0.15); color: #86efac; }
+.dark .smc-status-draft { background-color: var(--surface-hover); color: var(--text-secondary); }
 
 /* Recolor shared neutral Tailwind surfaces in dark mode to match the SMC palette. */
 .dark [class*="dark:bg-slate-950"],
