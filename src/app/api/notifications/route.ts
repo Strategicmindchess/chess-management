@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
-import { withLogging } from "../../../lib/api-logger";
+import { withLogging } from "@/lib/api-logger";
 
 export const dynamic = "force-dynamic";
 
 // ─── GET /api/notifications ───────────────────────────────────────────────────
 // Returns unread (and recent read) notifications for the authenticated user.
 // Dashboard reload calls this — it NEVER creates notifications, only reads them.
-export let GET = withLogging(async function(req: NextRequest) {
+export const GET = withLogging(async function(req: NextRequest) {
     let user: Awaited<ReturnType<typeof requireRole>>;
     try {
     user = await requireRole([Role.ADMIN, Role.TEACHER, Role.STUDENT]);

@@ -5,11 +5,12 @@ import { Role } from "@/lib/enums";
 import { createNotification } from "@/lib/notifications";
 import { NotificationType, NotifPriority } from "@/generated/prisma/client";
 import { withLogging } from "../../../../../../lib/api-logger";
+import { revalidatePath } from "next/cache";
 
 // ─── POST /api/admin/reschedule-requests/[id]/review ──────────────────────────
 // Admin approves, rejects, or approves with penalty a reschedule request.
 // action: "APPROVE" | "REJECT" | "APPROVE_WITH_PENALTY"
-export let POST = withLogging(async function(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withLogging(async function(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     let admin: Awaited<ReturnType<typeof requireRole>>;
     try {
@@ -72,33 +73,37 @@ export let POST = withLogging(async function(req: NextRequest, { params }: { par
     APPROVE_WITH_PENALTY: "APPROVED_WITH_PENALTY",
     } as const;
 
-    const updated = await prisma.coachRescheduleRequest.update({
-    where: { id: id },
-    data: {
-      status: statusMap[action],
-      reviewedById: admin.id,
-      reviewedAt: new Date(),
-      rejectionReason: action === "REJECT" ? (rejectionReason ?? null) : null,
-      penaltyAmount: action === "APPROVE_WITH_PENALTY" ? (penaltyAmount ?? 0) : 0,
-      penaltyReason: action === "APPROVE_WITH_PENALTY" ? (penaltyReason ?? null) : null,
-      replacementCoachId: replacementCoachId ?? null,
-    },
-    });
+    // The decision and the actual session update must be atomic.  Class timings
+    // belong to ClassInstance, not Batch: changing the batch makes unrelated
+    // recurring sessions appear to have been reassigned/rescheduled.
+    const updated = await prisma.$transaction(async (tx) => {
+      const request = await tx.coachRescheduleRequest.update({
+        where: { id },
+        data: {
+          status: statusMap[action],
+          reviewedById: admin.id,
+          reviewedAt: new Date(),
+          rejectionReason: action === "REJECT" ? (rejectionReason ?? null) : null,
+          penaltyAmount: action === "APPROVE_WITH_PENALTY" ? (penaltyAmount ?? 0) : 0,
+          penaltyReason: action === "APPROVE_WITH_PENALTY" ? (penaltyReason ?? null) : null,
+          replacementCoachId: replacementCoachId ?? null,
+        },
+      });
 
-    // If approved and admin wants to apply the reschedule to the class instance
-    if (action !== "REJECT" && applyReschedule) {
-    await prisma.classInstance.update({
-      where: { id: existing.classInstanceId },
-      data: {
-        date: existing.proposedDate,
-        startTime: existing.proposedStartTime,
-        endTime: existing.proposedEndTime,
-        ...(replacementCoachId
-          ? { batch: { update: { coachProfileId: replacementCoachId } } }
-          : {}),
-      },
+      if (action !== "REJECT" && applyReschedule) {
+        await tx.classInstance.update({
+          where: { id: existing.classInstanceId },
+          data: {
+            date: existing.proposedDate,
+            startTime: existing.proposedStartTime,
+            endTime: existing.proposedEndTime,
+            ...(replacementCoachId ? { coachProfileId: replacementCoachId } : {}),
+          },
+        });
+      }
+
+      return request;
     });
-    }
 
     // Notify the coach of the decision
     const batchCode = existing.classInstance.batch.code;
@@ -126,6 +131,19 @@ export let POST = withLogging(async function(req: NextRequest, { params }: { par
     priority: action === "REJECT" ? NotifPriority.HIGH : NotifPriority.NORMAL,
     href: "/teacher/batches",
     });
+
+    // Student dashboards use a short server cache; invalidate every view that
+    // can show this session so all roles see the same instance data immediately.
+    if (action !== "REJECT" && applyReschedule) {
+      revalidatePath("/admin");
+      revalidatePath("/admin/batches");
+      revalidatePath("/admin/reschedule-requests");
+      revalidatePath("/teacher");
+      revalidatePath("/teacher/batches");
+      revalidatePath("/student");
+      revalidatePath("/student/my-classes");
+      revalidatePath("/student/upcoming-classes");
+    }
 
     return NextResponse.json({ success: true, request: updated });
     });

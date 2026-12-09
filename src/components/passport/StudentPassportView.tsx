@@ -46,6 +46,8 @@ import {
   FileCheck,
 } from "lucide-react";
 
+import { getMediaUrl } from "@/lib/media-url";
+
 interface Props {
   passport: StudentPassportData;
   isOwner?: boolean;
@@ -71,6 +73,7 @@ export function StudentPassportView({
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const canEdit = isOwner || isAdmin;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -256,12 +259,14 @@ export function StudentPassportView({
           <div className="md:col-span-3 flex flex-col items-center sm:items-start md:items-center text-center">
             <div className="relative group">
               <div className="w-32 h-32 rounded-3xl overflow-hidden border-2 border-amber-400/80 bg-slate-800 shadow-xl shadow-black/50 relative">
-                {data.profilePictureUrl ? (
+                {data.profilePictureUrl && !imageError ? (
                   <Image
-                    src={data.profilePictureUrl}
+                    src={getMediaUrl(data.profilePictureUrl) || data.profilePictureUrl}
                     alt={data.name}
                     width={128}
                     height={128}
+                    unoptimized
+                    onError={() => setImageError(true)}
                     className="object-cover w-full h-full"
                   />
                 ) : (
@@ -751,9 +756,14 @@ export function StudentPassportView({
                       <Download className="w-3.5 h-3.5" /> Download
                     </a>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Verified Credential
-                    </span>
+                    <a
+                      href={`/certificate-generator.html?name=${encodeURIComponent(data.name)}&serial=${encodeURIComponent(cert.certificateNumber)}&date=${encodeURIComponent(cert.issueDate)}&level=${encodeURIComponent(cert.title)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" /> View Certificate
+                    </a>
                   )}
                 </div>
               </div>

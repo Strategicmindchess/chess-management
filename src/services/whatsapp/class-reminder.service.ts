@@ -205,15 +205,9 @@ export async function sendClassReminderService(
   // Step 2: Sanitized E.164 phone number ko Map key banakar deduplicate karein
   const recipientMap = new Map<string, Recipient>();
 
-  // Coach add karein
-  const coachPhone = toE164Valid(instance.batch.coach?.user?.phone);
-  if (coachPhone) {
-    recipientMap.set(coachPhone, {
-      phone: coachPhone,
-      name: instance.batch.coach?.user?.name || 'Coach',
-      role: 'Coach',
-    });
-  }
+  // A coach-triggered "Notify Students" send must never add the coach as an
+  // implicit recipient. The optional selected IDs are a strict student list.
+  // (Other notification flows can explicitly include a coach.)
 
   // Enrolled students add karein (agar student phone na ho to parentPhone fallback)
   if (instance.batch.students) {
@@ -241,12 +235,10 @@ export async function sendClassReminderService(
     return { total: 0, sent: 0, failed: 0, errors: [], messageIds: [] };
   }
 
-  // Step 3: Date ko India Standard Time me format karein (e.g. "14 Oct")
-  const dateStr = instance.date.toLocaleDateString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: 'numeric',
-    month: 'short',
-  });
+  // Reminder copy must always use this instance's time. A batch can have more
+  // than one session on a day, or a single session can be rescheduled; batch
+  // schedule times are deliberately not consulted here.
+  const classTime = instance.startTime;
 
   // Step 4: 'class_remainder_daily' approved UTILITY template dispatch karein (with Join Class URL button)
   const result = await sendInBatches(
@@ -258,7 +250,7 @@ export async function sendClassReminderService(
         templateParams: [
           r.name,
           instance.batch.name,
-          instance.startTime,
+          classTime,
           instance.batch.meetLink || '',
         ],
       }),
@@ -282,7 +274,7 @@ export async function sendClassReminderService(
       errors: result.errors,
     }) + '\n';
     fs.appendFileSync(logPath, entry, 'utf-8');
-  } catch (_) {}
+  } catch {}
 
   return result;
 }

@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
-import { withLogging } from "../../../../lib/api-logger";
+import { withLogging } from "@/lib/api-logger";
 
 export const dynamic = "force-dynamic";
 
 // ─── GET /api/admin/reschedule-requests ───────────────────────────────────────
 // Admin views all reschedule requests, optionally filtered by status.
-export let GET = withLogging(async function(req: NextRequest) {
+export const GET = withLogging(async function(req: NextRequest) {
     try {
     await requireRole([Role.ADMIN]);
     } catch {

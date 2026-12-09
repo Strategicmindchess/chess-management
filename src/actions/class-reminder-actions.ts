@@ -207,6 +207,7 @@ export interface AdminTodayClassItem {
   reminderSentByName?: string | null;
   meetLink?: string;
   batchType?: string;
+  attendanceMarked: boolean;
 }
 
 /**
@@ -270,6 +271,7 @@ export async function getAdminTodayClassesAction(targetDay: 'TODAY' | 'TOMORROW'
       reminderSentByName: (inst as any).reminderSentBy ? (userMap.get((inst as any).reminderSentBy) || 'Admin') : null,
       meetLink: inst.batch.meetLink,
       batchType: inst.batch.type,
+      attendanceMarked: inst.status === 'COMPLETED',
     };
   });
 }
