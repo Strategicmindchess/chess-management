@@ -19,12 +19,12 @@ export const metadata: Metadata = {
   description: "Chess Academy Management System for Strategic Mind Chess.",
 };
 
-// Inline script to set the dark class before React hydrates — prevents flash
+// The site is light-only: clear any old saved dark choice before paint.
 const themeScript = `
   (function(){
     try {
-      var t = localStorage.getItem('smc-theme');
-      if (t === 'dark') document.documentElement.classList.add('dark');
+      localStorage.removeItem('smc-theme');
+      document.documentElement.classList.remove('dark');
     } catch(e){}
   })();
 `;

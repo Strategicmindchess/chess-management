@@ -3,12 +3,11 @@
 import { useTransition, useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LogOut, User, Moon, Sun, Menu, ChevronDown, Gift } from "lucide-react";
+import { LogOut, User, Menu, ChevronDown, Gift } from "lucide-react";
 import Image from "next/image";
 import { logout } from "@/actions/auth/logout";
 import type { Role } from "@/lib/enums";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { useTheme } from "@/components/theme-provider";
 
 export function Topbar({
   userName,
@@ -26,7 +25,6 @@ export function Topbar({
   const [isPending, startTransition] = useTransition();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -105,16 +103,6 @@ export function Topbar({
             <span className="hidden md:inline">Refer &amp; Earn</span>
           </Link>
         )}
-        {/* Light / dark mode switch */}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          title={theme === "dark" ? "Light mode" : "Dark mode"}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e0a43a]/40 bg-[#2a1a0f] text-[#f3c669] transition hover:bg-[#3a2210] sm:h-[54px] sm:w-[54px]"
-        >
-          {theme === "dark" ? <Sun className="h-5 w-5 sm:h-6 sm:w-6" /> : <Moon className="h-5 w-5 sm:h-6 sm:w-6" />}
-        </button>
 
         {/* Notification Bell */}
         <NotificationBell />
