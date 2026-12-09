@@ -65,7 +65,7 @@ export function Sidebar({
   };
 
   const inner = (
-   <aside className="flex w-64 shrink-0 flex-col h-full border-r border-[#efe6da] dark:border-[#503823] bg-[#faf5ef] dark:bg-[#241910] overflow-y-auto z-20">
+   <aside className="flex w-[268px] shrink-0 flex-col h-full border-r border-[#efe6da] dark:border-[#503823] bg-[#faf5ef] dark:bg-[#241910] overflow-y-auto z-20">
       {/* Mobile close button */}
       <div className="flex lg:hidden items-center justify-between border-b border-[#eee3d6] dark:border-[#503823] px-5 py-3 shrink-0">
         <p className="text-xs font-bold uppercase tracking-wider text-[#9a7c58]">{roleLabel}</p>
@@ -108,13 +108,13 @@ export function Sidebar({
                       type="button"
                       onClick={() => toggleDropdown(item.label)}
                       className={cn(
-                        "group w-full flex items-center justify-between gap-3 rounded-r-xl pl-6 pr-3 py-2 text-[14.5px] font-semibold transition-all duration-200 text-left cursor-pointer",
+                        "group w-full flex items-center justify-between gap-2 rounded-r-xl pl-5 pr-3 py-2 text-[14.5px] font-semibold transition-all duration-200 text-left cursor-pointer",
                         isItemActive
                           ? "smc-nav-active dark:bg-brand-500/15 dark:text-brand-400"
                           : "text-[#1a1714] dark:text-slate-300 hover:bg-[#f4ebde] dark:hover:bg-slate-800/60 dark:hover:text-white"
                       )}
                     >
-                      <div className="flex items-center gap-4 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0">
                         <span className="smc-nav-icon">
                           <Icon className="h-[19px] w-[19px]" />
                         </span>
@@ -130,7 +130,7 @@ export function Sidebar({
 
                     {/* Sub-items list */}
                     {isDropdownOpen && item.subItems && (
-                      <div className="ml-[44px] pl-4 border-l border-[#eadcc6] dark:border-slate-800/80 space-y-1 py-1 animate-in fade-in duration-200">
+                      <div className="ml-[40px] pl-4 border-l border-[#eadcc6] dark:border-slate-800/80 space-y-1 py-1 animate-in fade-in duration-200">
                         {item.subItems.map((sub) => {
                           const isSubActive =
                             pathname === sub.href ||
@@ -187,7 +187,7 @@ export function Sidebar({
                       onClose?.();
                     }}
                     className={cn(
-                      "group flex items-center gap-4 rounded-r-xl pl-6 pr-3 py-2 transition-all duration-200",
+                      "group flex items-center gap-3 rounded-r-xl pl-5 pr-3 py-2 transition-all duration-200",
                       isDirectActive
                         ? "smc-nav-active text-[16px] dark:bg-brand-500/15 dark:text-brand-400"
                         : "text-[14.5px] font-semibold text-[#1a1714] dark:text-slate-300 hover:bg-[#f4ebde] dark:hover:bg-slate-800/60 dark:hover:text-white",
@@ -225,7 +225,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop sidebar — always visible */}
-      <div className="hidden lg:flex lg:w-64 lg:shrink-0 sticky top-[88px] h-[calc(100vh-88px)]">
+      <div className="hidden lg:flex lg:w-[268px] lg:shrink-0 sticky top-[88px] h-[calc(100vh-88px)]">
         {inner}
       </div>
 

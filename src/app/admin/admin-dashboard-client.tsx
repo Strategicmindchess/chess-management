@@ -48,10 +48,10 @@ export function AdminDashboardClient({ userName }: { userName: string }) {
   const firstName = userName.split(" ")[0];
 
   return (
-    <div className="space-y-8 relative pb-10">
+    <div className="space-y-8 relative pb-10 overflow-x-clip">
       {/* Background ambient glow */}
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-brand-500/10 rounded-full blur-[120px] pointer-events-none -z-10 mix-blend-screen" />
-      <div className="absolute top-40 right-1/4 w-[400px] h-[400px] bg-purple-500/10 rounded-full blur-[100px] pointer-events-none -z-10 mix-blend-screen" />
+      <div className="absolute top-0 left-1/4 hidden md:block w-[500px] h-[500px] bg-brand-500/10 rounded-full blur-[120px] pointer-events-none -z-10 mix-blend-screen" />
+      <div className="absolute top-40 right-1/4 hidden md:block w-[400px] h-[400px] bg-purple-500/10 rounded-full blur-[100px] pointer-events-none -z-10 mix-blend-screen" />
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -59,7 +59,7 @@ export function AdminDashboardClient({ userName }: { userName: string }) {
           <span className="inline-block px-3 py-1 bg-purple-100 dark:bg-purple-500/20 border border-purple-200 dark:border-purple-500/30 text-purple-700 dark:text-purple-400 text-xs font-bold tracking-widest uppercase rounded-full mb-3 shadow-xs">
             Admin Portal
           </span>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
             Welcome back, <span className="text-brand-600 dark:text-white dark:drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]">{firstName}!</span> 👋
           </h1>
           <p className="text-slate-600 dark:text-slate-400 mt-2 text-sm md:text-base">
