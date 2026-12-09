@@ -114,8 +114,8 @@ function StudentMarkCard({
     <div
       className={`relative rounded-2xl border p-5 transition-all duration-300 overflow-hidden ${
         isEligible
-          ? "border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-br from-emerald-50/80 to-white dark:from-emerald-900/20 dark:to-[#1a1f2e] shadow-xs dark:shadow-[0_0_30px_rgba(52,211,153,0.08)]"
-          : "border-slate-200 dark:border-slate-700/50 bg-white dark:bg-[#1a1f2e] hover:border-slate-300 dark:hover:border-slate-600/70 shadow-xs"
+          ? "border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-br from-emerald-50/80 to-white dark:from-emerald-900/20 dark:to-[#2b1d15] shadow-xs dark:shadow-[0_0_30px_rgba(52,211,153,0.08)]"
+          : "border-slate-200 dark:border-slate-700/50 bg-white dark:bg-[#2b1d15] hover:border-slate-300 dark:hover:border-slate-600/70 shadow-xs"
       }`}
     >
       {/* Eligible glow accent */}
@@ -311,7 +311,7 @@ function RulesPanel() {
           ].map((r) => (
             <div
               key={r.label}
-              className="flex items-start gap-2 bg-white/80 dark:bg-[#1a1f2e]/60 border border-amber-200/60 dark:border-transparent rounded-lg p-3"
+              className="flex items-start gap-2 bg-white/80 dark:bg-[#2b1d15]/60 border border-amber-200/60 dark:border-transparent rounded-lg p-3"
             >
               <span className="text-lg shrink-0">{r.icon}</span>
               <div>
@@ -399,7 +399,7 @@ export function ChocolateChallengeClient({
             Reach 38 marks to unlock a chocolate reward.
           </p>
         </div>
-        <div className="flex items-center gap-2 bg-white dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/50 rounded-xl px-4 py-2 shadow-xs">
+        <div className="flex items-center gap-2 bg-white dark:bg-[#2b1d15] border border-slate-200 dark:border-slate-700/50 rounded-xl px-4 py-2 shadow-xs">
           <Calendar className="w-4 h-4 text-amber-500 dark:text-amber-400" />
           <span className="text-sm font-semibold text-slate-900 dark:text-white">{currentMonth}</span>
         </div>
@@ -407,7 +407,7 @@ export function ChocolateChallengeClient({
 
       {/* ── Stats Row ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/50 rounded-2xl p-4 shadow-xs">
+        <div className="bg-white dark:bg-[#2b1d15] border border-slate-200 dark:border-slate-700/50 rounded-2xl p-4 shadow-xs">
           <div className="flex items-center gap-2 mb-2">
             <Users className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Students</p>
@@ -455,7 +455,7 @@ export function ChocolateChallengeClient({
             placeholder="Search student or batch..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 placeholder:text-slate-400 dark:placeholder:text-slate-600 shadow-xs"
+            className="w-full bg-white dark:bg-[#2b1d15] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 placeholder:text-slate-400 dark:placeholder:text-slate-600 shadow-xs"
           />
         </div>
 
@@ -468,7 +468,7 @@ export function ChocolateChallengeClient({
               className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all capitalize cursor-pointer ${
                 filter === f
                   ? "bg-brand-600 border-brand-500 text-white shadow-xs"
-                  : "bg-white dark:bg-[#1a1f2e] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white shadow-xs"
+                  : "bg-white dark:bg-[#2b1d15] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white shadow-xs"
               }`}
             >
               {f === "all"

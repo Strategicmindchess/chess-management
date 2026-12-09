@@ -46,7 +46,7 @@ export function DataSyncTable({ data }: { data: SyncData[] }) {
   };
 
   return (
-    <div className="overflow-x-auto bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl dark:border dark:border-slate-800 rounded-lg shadow dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
+    <div className="overflow-x-auto bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl dark:border dark:border-slate-800 rounded-lg shadow dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
       <table className="w-full text-left text-sm">
         <thead className="bg-gray-50 dark:bg-slate-900/50 border-b dark:border-slate-800">
           <tr>

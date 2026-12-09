@@ -46,7 +46,7 @@ export default async function TeacherStudentPassportPage({ params }: Props) {
 
   if (!isAssigned) {
     return (
-      <div className="max-w-xl mx-auto my-12 p-8 bg-white dark:bg-[#111723] rounded-3xl border border-rose-200 dark:border-rose-900 shadow-md text-center space-y-4">
+      <div className="max-w-xl mx-auto my-12 p-8 bg-white dark:bg-[#241910] rounded-3xl border border-rose-200 dark:border-rose-900 shadow-md text-center space-y-4">
         <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400">
           <ShieldAlert className="w-6 h-6" />
         </div>

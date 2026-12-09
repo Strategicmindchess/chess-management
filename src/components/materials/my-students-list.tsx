@@ -58,7 +58,7 @@ export function MyStudentsList() {
     <div className="h-[500px] overflow-auto p-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {students.map((student) => (
-          <div key={student.id} className="p-4 rounded-xl border border-slate-200 dark:border-[#2a3040] bg-white dark:bg-[#1a1f2e] hover:shadow-md transition-shadow">
+          <div key={student.id} className="p-4 rounded-xl border border-slate-200 dark:border-[#503823] bg-white dark:bg-[#2b1d15] hover:shadow-md transition-shadow">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-brand-700 dark:text-brand-400 font-bold text-lg">
                 {student.name.charAt(0).toUpperCase()}

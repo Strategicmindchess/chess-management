@@ -130,7 +130,7 @@ export default async function TeacherDashboardPage() {
         </Link>
 
         {/* Compliance & Penalties — opens policy page (not availability) */}
-        <Link href="/teacher/policy" className="group relative rounded-2xl bg-white dark:bg-[#111723]/80 backdrop-blur-xl border border-blue-100 dark:border-blue-500/20 p-5 overflow-hidden hover:border-blue-300 dark:hover:border-blue-500/50 transition-all shadow-xs hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] block">
+        <Link href="/teacher/policy" className="group relative rounded-2xl bg-white dark:bg-[#241910]/80 backdrop-blur-xl border border-blue-100 dark:border-blue-500/20 p-5 overflow-hidden hover:border-blue-300 dark:hover:border-blue-500/50 transition-all shadow-xs hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] block">
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-[30px] -mr-10 -mt-10 pointer-events-none" />
           <div className="flex items-center justify-between mb-4">
             <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/20 flex items-center justify-center border border-blue-200/60 dark:border-blue-500/30 shadow-xs">
@@ -294,7 +294,7 @@ export default async function TeacherDashboardPage() {
       {/* Chocolate Challenge — Quick Link card */}
       <Link
         href="/teacher/chocolate"
-        className="group relative rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/60 dark:from-[#1a1311]/90 dark:to-[#1a1f2e]/80 backdrop-blur-xl border border-amber-200/90 dark:border-amber-500/30 p-6 flex items-center gap-5 overflow-hidden shadow-xs hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:border-amber-300 dark:hover:border-amber-500/60 transition-all"
+        className="group relative rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/60 dark:from-[#1a1311]/90 dark:to-[#2b1d15]/80 backdrop-blur-xl border border-amber-200/90 dark:border-amber-500/30 p-6 flex items-center gap-5 overflow-hidden shadow-xs hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:border-amber-300 dark:hover:border-amber-500/60 transition-all"
       >
         <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 rounded-full blur-[60px] -mr-10 -mt-10 pointer-events-none" />
         <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center border border-amber-200 dark:border-amber-500/30 shrink-0 shadow-xs group-hover:shadow-md transition-shadow">

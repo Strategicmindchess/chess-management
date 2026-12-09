@@ -18,7 +18,7 @@ export function CoachPayoutCard({ coach, monthString }: Props) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] overflow-hidden">
+    <div className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] overflow-hidden">
       {/* Header row */}
       <button
         onClick={() => setExpanded((p) => !p)}

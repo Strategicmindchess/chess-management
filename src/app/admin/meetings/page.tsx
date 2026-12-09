@@ -48,7 +48,7 @@ export default async function AdminMeetingsPage() {
       </div>
 
       {sessions.length === 0 ? (
-        <div className="text-center py-12 bg-white dark:bg-[#11141c] rounded-xl border border-slate-200 dark:border-slate-800">
+        <div className="text-center py-12 bg-white dark:bg-[#241910] rounded-xl border border-slate-200 dark:border-slate-800">
           <Video className="w-12 h-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-base font-semibold text-slate-700 dark:text-slate-300">
             No Google Meet sessions recorded yet
@@ -58,7 +58,7 @@ export default async function AdminMeetingsPage() {
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto bg-white dark:bg-[#11141c] rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="overflow-x-auto bg-white dark:bg-[#241910] rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase font-semibold text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr>

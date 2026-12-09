@@ -74,7 +74,7 @@ export function AttendanceViewerDialog({ batchId, batchName }: AttendanceViewerP
           ) : (
             <div className="max-h-[500px] overflow-y-auto space-y-4 pr-2">
               {logs.map((log) => (
-                <div key={log.id} className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 space-y-3 bg-white dark:bg-[#252d3d]">
+                <div key={log.id} className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 space-y-3 bg-white dark:bg-[#3a281c]">
                   <div className="flex flex-wrap justify-between items-start gap-2">
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-slate-100">

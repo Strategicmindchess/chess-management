@@ -17,7 +17,7 @@ export default async function TeacherAssignmentReportPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/teacher">
-          <Button variant="ghost" className="p-2 h-auto text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-[#1a1f2e]">
+          <Button variant="ghost" className="p-2 h-auto text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-[#2b1d15]">
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </Link>
@@ -31,10 +31,10 @@ export default async function TeacherAssignmentReportPage() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-[#1a1f2e] rounded-xl border border-slate-200/90 dark:border-slate-700/50 overflow-hidden shadow-sm">
+      <div className="bg-white dark:bg-[#2b1d15] rounded-xl border border-slate-200/90 dark:border-slate-700/50 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 dark:bg-[#111723] text-slate-700 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700/50">
+            <thead className="bg-slate-50 dark:bg-[#241910] text-slate-700 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700/50">
               <tr>
                 <th className="px-6 py-4 font-semibold">Student Name</th>
                 <th className="px-6 py-4 font-semibold">Batch</th>
@@ -51,7 +51,7 @@ export default async function TeacherAssignmentReportPage() {
                 </tr>
               )}
               {detailed.map((student: any) => (
-                <tr key={student.studentId} className="hover:bg-slate-50/70 dark:hover:bg-[#111723]/50 transition-colors">
+                <tr key={student.studentId} className="hover:bg-slate-50/70 dark:hover:bg-[#241910]/50 transition-colors">
                   <td className="px-6 py-4">
                     <div className="font-semibold text-slate-900 dark:text-slate-200">{student.name}</div>
                     <div className="text-slate-500 dark:text-slate-400 text-xs">{student.email}</div>

@@ -4,10 +4,10 @@ const VARIANT_CLASSES = {
   primary:
     "bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600",
   secondary:
-    "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400 dark:bg-[#252d3d] dark:text-slate-100 dark:border-slate-600 dark:hover:bg-[#2e3850] dark:hover:border-slate-500",
+    "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400 dark:bg-[#3a281c] dark:text-slate-100 dark:border-slate-600 dark:hover:bg-[#2e3850] dark:hover:border-slate-500",
   danger:
     "bg-rose-600 text-white hover:bg-rose-700 focus-visible:outline-rose-600",
-  ghost: "text-slate-600 hover:bg-slate-100 focus-visible:outline-slate-400 dark:text-slate-300 dark:hover:bg-[#252d3d] dark:hover:text-white",
+  ghost: "text-slate-600 hover:bg-slate-100 focus-visible:outline-slate-400 dark:text-slate-300 dark:hover:bg-[#3a281c] dark:hover:text-white",
   gradient:
     "rounded-full bg-linear-to-r from-amber-300 to-amber-500 text-[#2b1d15] shadow-md hover:from-amber-200 hover:to-amber-400 focus-visible:outline-amber-500",
 } as const;

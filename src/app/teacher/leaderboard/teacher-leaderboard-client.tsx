@@ -86,7 +86,7 @@ export function TeacherLeaderboardClient() {
           <LeaderboardTable entries={myEntries} highlightStudentIds={new Set(myStudentIds)} hideOtherUsernames={true} />
 
           {myEntries.length === 0 && (
-            <div className="text-center py-8 bg-slate-50 dark:bg-[#1a1f2e] rounded-xl border border-slate-200 dark:border-slate-700/50">
+            <div className="text-center py-8 bg-slate-50 dark:bg-[#2b1d15] rounded-xl border border-slate-200 dark:border-slate-700/50">
               <Trophy className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
               <p className="text-sm text-slate-500 dark:text-slate-400">No leaderboard data for your students yet.</p>
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">

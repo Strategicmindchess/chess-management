@@ -11,7 +11,7 @@ export function FeesPinForm() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <div
-        className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a1f2e] p-8 shadow-lg"
+        className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#2b1d15] p-8 shadow-lg"
         style={{ fontFamily: "'Inter', sans-serif" }}
       >
         {/* Icon */}

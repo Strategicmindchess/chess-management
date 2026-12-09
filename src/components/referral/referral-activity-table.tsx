@@ -69,7 +69,7 @@ export function ReferralActivityTable({ referrals }: ReferralActivityTableProps)
   };
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-[#161a26]">
+    <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-[#2b1d15]">
       <div className="border-b border-slate-100 p-6 dark:border-slate-800/80">
         <div className="flex items-center gap-2">
           <span className="text-xl">👥</span>
@@ -97,7 +97,7 @@ export function ReferralActivityTable({ referrals }: ReferralActivityTableProps)
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#121620] dark:text-slate-400">
+            <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#22170f] dark:text-slate-400">
               <tr>
                 <th className="px-5 py-3.5 font-bold">Candidate</th>
                 <th className="px-5 py-3.5 font-bold">Email</th>

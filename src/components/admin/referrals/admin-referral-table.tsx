@@ -47,7 +47,7 @@ export function AdminReferralTable({ attributions }: AdminReferralTableProps) {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-[#161a24]">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-[#2b1d15]">
       {attributions.length === 0 ? (
         <div className="p-12 text-center text-slate-500 text-xs">
           No referral attributions found matching your filter criteria.
@@ -55,7 +55,7 @@ export function AdminReferralTable({ attributions }: AdminReferralTableProps) {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#121620] dark:text-slate-400">
+            <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#22170f] dark:text-slate-400">
               <tr>
                 <th className="py-3 px-4 font-semibold">Referrer (Student)</th>
                 <th className="py-3 px-4 font-semibold">Candidate (Referred)</th>

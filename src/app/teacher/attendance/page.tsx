@@ -67,7 +67,7 @@ export default async function TeacherAttendancePage() {
             const dateStr = formatISTDate(instance.date, "EEEE, MMM d");
 
             return (
-              <Card key={instance.id} className="flex flex-col h-full bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-sm">
+              <Card key={instance.id} className="flex flex-col h-full bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-sm">
                 <CardContent className="p-5 flex flex-col h-full">
                   <div className="flex justify-between items-start mb-2">
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white">{batch.name}</h2>

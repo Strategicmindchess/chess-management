@@ -283,7 +283,7 @@ export function StudentAssignmentsClient({
           className={`cursor-pointer rounded-2xl p-5 border transition-all ${
             statusFilter === "PENDING"
               ? "bg-rose-50/50 dark:bg-rose-950/20 border-rose-300 dark:border-rose-500/50 shadow-md ring-2 ring-rose-500/20"
-              : "bg-white dark:bg-[#11141c]/60 border-slate-200/90 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900"
+              : "bg-white dark:bg-[#241910]/60 border-slate-200/90 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900"
           }`}
         >
           <div className="flex items-center justify-between mb-3">
@@ -306,7 +306,7 @@ export function StudentAssignmentsClient({
           className={`cursor-pointer rounded-2xl p-5 border transition-all ${
             statusFilter === "HALF_DONE"
               ? "bg-amber-50/50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-500/50 shadow-md ring-2 ring-amber-500/20"
-              : "bg-white dark:bg-[#11141c]/60 border-slate-200/90 dark:border-slate-800 hover:border-amber-200 dark:hover:border-amber-900"
+              : "bg-white dark:bg-[#241910]/60 border-slate-200/90 dark:border-slate-800 hover:border-amber-200 dark:hover:border-amber-900"
           }`}
         >
           <div className="flex items-center justify-between mb-3">
@@ -329,7 +329,7 @@ export function StudentAssignmentsClient({
           className={`cursor-pointer rounded-2xl p-5 border transition-all ${
             statusFilter === "FULLY_DONE"
               ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-500/50 shadow-md ring-2 ring-emerald-500/20"
-              : "bg-white dark:bg-[#11141c]/60 border-slate-200/90 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-900"
+              : "bg-white dark:bg-[#241910]/60 border-slate-200/90 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-900"
           }`}
         >
           <div className="flex items-center justify-between mb-3">
@@ -352,7 +352,7 @@ export function StudentAssignmentsClient({
           className={`cursor-pointer rounded-2xl p-5 border transition-all ${
             statusFilter === "ALL"
               ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-300 dark:border-blue-500/50 shadow-md ring-2 ring-blue-500/20"
-              : "bg-white dark:bg-[#11141c]/60 border-slate-200/90 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-900"
+              : "bg-white dark:bg-[#241910]/60 border-slate-200/90 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-900"
           }`}
         >
           <div className="flex items-center justify-between mb-3">
@@ -371,7 +371,7 @@ export function StudentAssignmentsClient({
       </div>
 
       {/* Progress Banner */}
-      <div className="rounded-2xl bg-white dark:bg-[#11141c]/60 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800 p-6 relative overflow-hidden shadow-xs">
+      <div className="rounded-2xl bg-white dark:bg-[#241910]/60 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800 p-6 relative overflow-hidden shadow-xs">
         <div className="absolute top-0 right-0 w-80 h-80 bg-brand-500/10 rounded-full blur-[60px] pointer-events-none -z-10" />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <div>
@@ -404,7 +404,7 @@ export function StudentAssignmentsClient({
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-white dark:bg-[#11141c]/60 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800 p-4 rounded-2xl shadow-xs">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-white dark:bg-[#241910]/60 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800 p-4 rounded-2xl shadow-xs">
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
           <button
@@ -499,7 +499,7 @@ export function StudentAssignmentsClient({
 
       {/* Assignment Grid */}
       {!isLoading && assignments.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center bg-white dark:bg-[#11141c]/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 shadow-xs">
+        <div className="flex flex-col items-center justify-center py-16 text-center bg-white dark:bg-[#241910]/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 shadow-xs">
           <BookOpen className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3" />
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">
             {statusFilter === "PENDING"
@@ -530,7 +530,7 @@ export function StudentAssignmentsClient({
             return (
               <Card
                 key={assignment.id}
-                className="relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md border-slate-200/90 dark:border-slate-800 shadow-xs bg-white dark:bg-[#11141c]/80 backdrop-blur-xl flex flex-col group"
+                className="relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md border-slate-200/90 dark:border-slate-800 shadow-xs bg-white dark:bg-[#241910]/80 backdrop-blur-xl flex flex-col group"
               >
                 {/* Left accent color strip */}
                 <div

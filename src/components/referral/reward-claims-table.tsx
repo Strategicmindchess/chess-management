@@ -79,7 +79,7 @@ export function RewardClaimsTable({ claims }: RewardClaimsTableProps) {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-[#161a24]">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-[#2b1d15]">
       <div className="border-b border-slate-100 p-5 dark:border-slate-800/80">
         <div className="flex items-center gap-2">
           <Award className="h-5 w-5 text-amber-600 dark:text-amber-400" />
@@ -94,7 +94,7 @@ export function RewardClaimsTable({ claims }: RewardClaimsTableProps) {
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#121620] dark:text-slate-400">
+          <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#22170f] dark:text-slate-400">
             <tr>
               <th className="py-3 px-4 font-semibold">Milestone</th>
               <th className="py-3 px-4 font-semibold">Reward Details</th>

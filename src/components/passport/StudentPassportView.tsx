@@ -127,7 +127,7 @@ export function StudentPassportView({
   // If passport is private and viewer is not owner/admin/coach
   if (data.isPrivate) {
     return (
-      <div className="max-w-2xl mx-auto my-12 p-8 bg-white dark:bg-[#111723] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-4">
+      <div className="max-w-2xl mx-auto my-12 p-8 bg-white dark:bg-[#241910] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-4">
         <div className="w-16 h-16 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-2xl flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
           <Lock className="w-8 h-8" />
         </div>
@@ -489,7 +489,7 @@ export function StudentPassportView({
         </div>
 
         {data.ratings.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-white dark:bg-[#111723] border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-500">
+          <div className="p-8 rounded-2xl bg-white dark:bg-[#241910] border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-500">
             No live ratings detected yet. Link your Chess.com or Lichess account to populate ratings automatically.
           </div>
         ) : (
@@ -500,7 +500,7 @@ export function StudentPassportView({
               return (
                 <div
                   key={`${card.platform}-${card.format}-${idx}`}
-                  className={`rounded-2xl p-5 border transition-all duration-300 bg-white dark:bg-[#111723] hover:shadow-lg ${
+                  className={`rounded-2xl p-5 border transition-all duration-300 bg-white dark:bg-[#241910] hover:shadow-lg ${
                     isFide
                       ? "border-amber-400/70 bg-gradient-to-br from-amber-50/50 dark:from-amber-950/20 to-transparent"
                       : isChessCom
@@ -553,7 +553,7 @@ export function StudentPassportView({
 
       {/* ── RATING PROGRESSION GRAPH ── */}
       {data.ratingHistory.length > 0 && (
-        <div className="rounded-3xl bg-white dark:bg-[#111723] border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+        <div className="rounded-3xl bg-white dark:bg-[#241910] border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-amber-600 dark:text-amber-400" />
@@ -619,7 +619,7 @@ export function StudentPassportView({
                           cx={pt.x}
                           cy={pt.y}
                           r="5"
-                          className="fill-white dark:fill-[#111723] stroke-amber-500 stroke-[3px] transition-transform duration-200 group-hover:scale-125"
+                          className="fill-white dark:fill-[#241910] stroke-amber-500 stroke-[3px] transition-transform duration-200 group-hover:scale-125"
                         />
                         <text
                           x={pt.x}
@@ -661,7 +661,7 @@ export function StudentPassportView({
         </div>
 
         {data.badges.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-white dark:bg-[#111723] border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-500">
+          <div className="p-8 rounded-2xl bg-white dark:bg-[#241910] border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-500">
             Complete daily practice streaks, classroom challenges, and tournaments to earn badges.
           </div>
         ) : (
@@ -669,7 +669,7 @@ export function StudentPassportView({
             {data.badges.map((badge) => (
               <div
                 key={badge.id}
-                className="rounded-2xl p-4 bg-white dark:bg-[#111723] border border-slate-200/90 dark:border-slate-800 shadow-xs flex items-start gap-3.5 hover:border-amber-400/50 transition-colors"
+                className="rounded-2xl p-4 bg-white dark:bg-[#241910] border border-slate-200/90 dark:border-slate-800 shadow-xs flex items-start gap-3.5 hover:border-amber-400/50 transition-colors"
               >
                 <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/20 flex items-center justify-center shrink-0 shadow-xs">
                   {renderBadgeIcon(badge.icon)}
@@ -708,7 +708,7 @@ export function StudentPassportView({
         </div>
 
         {data.certificates.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-white dark:bg-[#111723] border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-500">
+          <div className="p-8 rounded-2xl bg-white dark:bg-[#241910] border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-500">
             No certificates awarded yet. Certificates are issued upon course level completion or tournament victories.
           </div>
         ) : (
@@ -787,7 +787,7 @@ export function StudentPassportView({
             </span>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111723] overflow-hidden shadow-xs">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#241910] overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 uppercase font-semibold">
@@ -838,7 +838,7 @@ export function StudentPassportView({
             {data.leaderboardHighlights.map((lh, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl p-4 bg-white dark:bg-[#111723] border border-slate-200 dark:border-slate-800 shadow-xs"
+                className="rounded-2xl p-4 bg-white dark:bg-[#241910] border border-slate-200 dark:border-slate-800 shadow-xs"
               >
                 <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
                   <span>{lh.month}</span>

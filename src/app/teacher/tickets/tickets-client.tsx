@@ -50,13 +50,13 @@ function NewTicketModal({ onClose, onCreated }: { onClose: () => void; onCreated
     onClose();
   }
 
-  const inp = "border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500 w-full bg-slate-50 dark:bg-[#111723] text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500";
+  const inp = "border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500 w-full bg-slate-50 dark:bg-[#241910] text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500";
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center z-50 p-0 sm:p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       {/* Bottom sheet on mobile, centered modal on desktop */}
-      <div className="bg-white dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/50 rounded-t-2xl sm:rounded-2xl p-6 w-full sm:max-w-lg shadow-xl">
+      <div className="bg-white dark:bg-[#2b1d15] border border-slate-200 dark:border-slate-700/50 rounded-t-2xl sm:rounded-2xl p-6 w-full sm:max-w-lg shadow-xl">
         <div className="flex justify-between items-center mb-5">
           <h3 className="font-bold text-xl text-slate-900 dark:text-white">Raise a Support Ticket</h3>
           <button onClick={onClose} className="cursor-pointer"><X className="w-5 h-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" /></button>
@@ -98,7 +98,7 @@ function TicketItem({ ticket, isActive, onClick }: { ticket: TicketData; isActiv
       className={`p-4 rounded-xl border cursor-pointer transition-all shadow-xs ${
         isActive
           ? "bg-brand-50 border-brand-300 dark:bg-brand-600/10 dark:border-brand-500/40"
-          : "bg-white border-slate-200 hover:border-brand-300 dark:bg-[#1a1f2e] dark:border-slate-700/50 dark:hover:border-brand-500/30"
+          : "bg-white border-slate-200 hover:border-brand-300 dark:bg-[#2b1d15] dark:border-slate-700/50 dark:hover:border-brand-500/30"
       }`}
     >
       <div className="flex justify-between items-start mb-1.5">
@@ -134,9 +134,9 @@ function TicketDetail({
   onBack: () => void;
 }) {
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-[#1a1f2e]">
+    <div className="flex flex-col h-full bg-white dark:bg-[#2b1d15]">
       {/* Header */}
-      <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700/50 bg-white dark:bg-[#1a1f2e]">
+      <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700/50 bg-white dark:bg-[#2b1d15]">
         <button
           onClick={onBack}
           className="lg:hidden flex items-center gap-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 text-sm font-medium mb-3 cursor-pointer"
@@ -157,9 +157,9 @@ function TicketDetail({
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/60 dark:bg-[#111723]/50">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/60 dark:bg-[#241910]/50">
         {/* Original description */}
-        <div className="bg-white dark:bg-[#1a1f2e] p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-700/50 text-sm text-slate-800 dark:text-slate-300 whitespace-pre-wrap leading-relaxed shadow-xs">
+        <div className="bg-white dark:bg-[#2b1d15] p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-700/50 text-sm text-slate-800 dark:text-slate-300 whitespace-pre-wrap leading-relaxed shadow-xs">
           {active.description}
         </div>
 
@@ -172,7 +172,7 @@ function TicketDetail({
             <div className={`p-3.5 rounded-xl text-sm leading-relaxed max-w-[90%] sm:max-w-[85%] shadow-xs ${
               reply.author.role === "ADMIN"
                 ? "bg-brand-600 text-white rounded-tr-sm"
-                : "bg-white dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/50 text-slate-800 dark:text-slate-300 rounded-tl-sm"
+                : "bg-white dark:bg-[#2b1d15] border border-slate-200 dark:border-slate-700/50 text-slate-800 dark:text-slate-300 rounded-tl-sm"
             }`}>
               {reply.content}
             </div>
@@ -182,13 +182,13 @@ function TicketDetail({
 
       {/* Reply input — only if pending */}
       {active.status === "PENDING" && (
-        <div className="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-700/50 bg-white dark:bg-[#1a1f2e]">
+        <div className="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-700/50 bg-white dark:bg-[#2b1d15]">
           <div className="flex gap-2.5">
             <textarea
               value={replyContent}
               onChange={e => setReplyContent(e.target.value)}
               placeholder="Add a reply or additional details..."
-              className="flex-1 resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#111723] text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="flex-1 resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#241910] text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               rows={3}
             />
             <button
@@ -262,7 +262,7 @@ export function TeacherTicketsClient({ initialTickets }: { initialTickets: Ticke
       </div>
 
       {/* ── MOBILE: single-panel view ─────────────────────────────────────── */}
-      <div className="lg:hidden flex flex-col rounded-xl border border-slate-200/90 dark:border-slate-700/50 overflow-hidden bg-slate-50/70 dark:bg-[#111723] shadow-sm min-h-[500px]">
+      <div className="lg:hidden flex flex-col rounded-xl border border-slate-200/90 dark:border-slate-700/50 overflow-hidden bg-slate-50/70 dark:bg-[#241910] shadow-sm min-h-[500px]">
         {mobileView === "list" || !active ? (
           /* Mobile Ticket List */
           <div className="flex flex-col h-full overflow-y-auto p-4 space-y-3">
@@ -309,9 +309,9 @@ export function TeacherTicketsClient({ initialTickets }: { initialTickets: Ticke
       </div>
 
       {/* ── DESKTOP: 2-panel split view ───────────────────────────────────── */}
-      <div className="hidden lg:flex h-[640px] border border-slate-200/90 dark:border-slate-700/50 rounded-xl overflow-hidden bg-white dark:bg-[#111723] shadow-sm">
+      <div className="hidden lg:flex h-[640px] border border-slate-200/90 dark:border-slate-700/50 rounded-xl overflow-hidden bg-white dark:bg-[#241910] shadow-sm">
         {/* Left: Ticket List */}
-        <div className="w-80 shrink-0 border-r border-slate-200/90 dark:border-slate-700/50 bg-slate-50/70 dark:bg-[#111723] flex flex-col overflow-y-auto">
+        <div className="w-80 shrink-0 border-r border-slate-200/90 dark:border-slate-700/50 bg-slate-50/70 dark:bg-[#241910] flex flex-col overflow-y-auto">
           <div className="p-4 space-y-3">
             {tickets.length === 0 ? (
               <div className="text-center text-slate-500 dark:text-slate-400 text-sm mt-10">
@@ -343,7 +343,7 @@ export function TeacherTicketsClient({ initialTickets }: { initialTickets: Ticke
         </div>
 
         {/* Right: Ticket Detail */}
-        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-[#1a1f2e]">
+        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-[#2b1d15]">
           {active ? (
             <TicketDetail
               active={active}
@@ -354,7 +354,7 @@ export function TeacherTicketsClient({ initialTickets }: { initialTickets: Ticke
               onBack={goBack}
             />
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-[#111723]/50">
+            <div className="flex-1 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-[#241910]/50">
               <MessageSquare className="w-16 h-16 mb-4 text-slate-300 dark:text-slate-700" />
               <p className="text-base font-semibold text-slate-800 dark:text-slate-400">Select a ticket to view</p>
               <p className="text-sm text-slate-500 mt-1">Or raise a new one using the button above.</p>

@@ -128,7 +128,7 @@ export function AdminReferralsDashboard({ initialData }: AdminReferralsDashboard
 
       {/* KPI Stat Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#161a24]">
+        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#2b1d15]">
           <span className="text-xs font-medium text-slate-500">Total Leads</span>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
             {initialData.stats.totalAttributions}
@@ -152,7 +152,7 @@ export function AdminReferralsDashboard({ initialData }: AdminReferralsDashboard
           <p className="mt-0.5 text-[11px] text-amber-700/80 dark:text-amber-400/80">Requires review</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#161a24]">
+        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#2b1d15]">
           <span className="text-xs font-medium text-slate-500">Cash Disbursed</span>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
             ₹{initialData.stats.totalCashDisbursed.toLocaleString('en-IN')}
@@ -160,7 +160,7 @@ export function AdminReferralsDashboard({ initialData }: AdminReferralsDashboard
           <p className="mt-0.5 text-[11px] text-slate-400">Total bank paid</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#161a24]">
+        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#2b1d15]">
           <span className="text-xs font-medium text-slate-500">Smartwatches</span>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
             {initialData.stats.totalGiftsDispatched}
@@ -205,14 +205,14 @@ export function AdminReferralsDashboard({ initialData }: AdminReferralsDashboard
       {activeTab === 'claims' && (
         <div className="space-y-4">
           {initialData.claims.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-[#161a24]">
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-[#2b1d15]">
               No claims submitted yet. As students reach milestones, claims will appear here for verification.
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-[#161a24]">
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-[#2b1d15]">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#121620] dark:text-slate-400">
+                  <thead className="border-b border-slate-100 bg-slate-50/75 text-slate-600 dark:border-slate-800 dark:bg-[#22170f] dark:text-slate-400">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Student</th>
                       <th className="py-3 px-4 font-semibold">Milestone / Reward</th>
@@ -321,7 +321,7 @@ export function AdminReferralsDashboard({ initialData }: AdminReferralsDashboard
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm dark:border-slate-800 dark:bg-[#161a24] dark:text-slate-300"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm dark:border-slate-800 dark:bg-[#2b1d15] dark:text-slate-300"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="JOINED_SUCCESSFULLY">Joined Successfully (Qualified)</option>

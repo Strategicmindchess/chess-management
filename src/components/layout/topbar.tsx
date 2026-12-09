@@ -105,6 +105,17 @@ export function Topbar({
             <span className="hidden md:inline">Refer &amp; Earn</span>
           </Link>
         )}
+        {/* Light / dark mode switch */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Light mode" : "Dark mode"}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e0a43a]/40 bg-[#2a1a0f] text-[#f3c669] transition hover:bg-[#3a2210] sm:h-[54px] sm:w-[54px]"
+        >
+          {theme === "dark" ? <Sun className="h-5 w-5 sm:h-6 sm:w-6" /> : <Moon className="h-5 w-5 sm:h-6 sm:w-6" />}
+        </button>
+
         {/* Notification Bell */}
         <NotificationBell />
 
@@ -122,8 +133,8 @@ export function Topbar({
         </button>
         {/* Dropdown menu */}
         {isDropdownOpen && (
-          <div className="absolute right-0 top-14 mt-2 w-56 origin-top-right rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/5 focus:outline-none z-50 dark:bg-[#1a1f2e] dark:ring-[#2a3040]">
-            <div className="px-4 py-3 border-b border-slate-100 dark:border-[#2a3040]">
+          <div className="absolute right-0 top-14 mt-2 w-56 origin-top-right rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/5 focus:outline-none z-50 dark:bg-[#2b1d15] dark:ring-[#503823]">
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-[#503823]">
               <p className="text-sm font-semibold text-slate-900 truncate dark:text-slate-100">{userName}</p>
               <p className="text-xs text-slate-500 truncate dark:text-slate-400">{userEmail}</p>
             </div>
@@ -131,7 +142,7 @@ export function Topbar({
             <Link
               href="/account/profile"
               onClick={() => setIsDropdownOpen(false)}
-              className="flex w-full items-center px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#242938] dark:hover:text-white"
+              className="flex w-full items-center px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#3a281c] dark:hover:text-white"
             >
               <User className="mr-2 h-4 w-4" />
               Profile Management
@@ -140,7 +151,7 @@ export function Topbar({
             <Link
               href="/account/change-password"
               onClick={() => setIsDropdownOpen(false)}
-              className="flex w-full items-center px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-slate-900 border-b border-slate-100 pb-3 mb-1 dark:text-slate-300 dark:hover:bg-[#242938] dark:hover:text-white dark:border-[#2a3040]"
+              className="flex w-full items-center px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-slate-900 border-b border-slate-100 pb-3 mb-1 dark:text-slate-300 dark:hover:bg-[#3a281c] dark:hover:text-white dark:border-[#503823]"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2 h-4 w-4"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               Change password

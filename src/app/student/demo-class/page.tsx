@@ -29,7 +29,7 @@ export default async function BookDemoClassPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-[#11141c]/50 border border-slate-200 dark:border-slate-800 p-6 md:p-8">
+      <div className="rounded-2xl bg-white dark:bg-[#241910]/50 border border-slate-200 dark:border-slate-800 p-6 md:p-8">
         <DemoClassForm
           defaults={{
             fullName: user.name,

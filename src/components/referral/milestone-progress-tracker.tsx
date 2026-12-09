@@ -31,7 +31,7 @@ export function MilestoneProgressTracker({
   onOpenClaimModal,
 }: MilestoneProgressTrackerProps) {
   return (
-    <div className="relative rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-lg dark:border-slate-800 dark:bg-[#161a26]">
+    <div className="relative rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-lg dark:border-slate-800 dark:bg-[#2b1d15]">
       {/* Floating Top Pill Header */}
       <div className="absolute -top-4 left-6 sm:left-8 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-wider text-amber-950 shadow-md">
         <span>🏆</span>
@@ -102,9 +102,9 @@ export function MilestoneProgressTracker({
               key={m.id}
               className={`relative flex flex-col justify-between overflow-visible rounded-2xl border-2 p-5 sm:p-6 transition-all duration-300 ${
                 isUnlocked
-                  ? 'border-emerald-400 bg-gradient-to-b from-emerald-50/70 via-white to-emerald-50/30 shadow-md dark:border-emerald-700 dark:from-emerald-950/30 dark:via-[#1a202c] dark:to-[#161a26]'
+                  ? 'border-emerald-400 bg-gradient-to-b from-emerald-50/70 via-white to-emerald-50/30 shadow-md dark:border-emerald-700 dark:from-emerald-950/30 dark:via-[#1a202c] dark:to-[#2b1d15]'
                   : isCurrentTarget
-                  ? 'border-amber-400 bg-gradient-to-b from-amber-50/60 via-white to-orange-50/20 shadow-xl ring-4 ring-amber-400/15 dark:border-amber-600 dark:from-amber-950/20 dark:via-[#1c1926] dark:to-[#161a26]'
+                  ? 'border-amber-400 bg-gradient-to-b from-amber-50/60 via-white to-orange-50/20 shadow-xl ring-4 ring-amber-400/15 dark:border-amber-600 dark:from-amber-950/20 dark:via-[#1c1926] dark:to-[#2b1d15]'
                   : 'border-slate-200/90 bg-slate-50/60 opacity-90 hover:opacity-100 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/40'
               }`}
             >

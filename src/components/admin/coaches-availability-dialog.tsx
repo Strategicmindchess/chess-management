@@ -269,7 +269,7 @@ export function CoachesAvailabilityDialog({
       onClose={onClose}
       title="Coaches Availability"
       description="Directly view and filter available coaching slots. Past week availability is automatically cleared."
-      className="max-w-4xl max-h-[90vh] bg-white dark:bg-[#161a26] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl"
+      className="max-w-4xl max-h-[90vh] bg-white dark:bg-[#2b1d15] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl"
     >
       <div className="space-y-5">
         {/* Top Info Banner & Stats */}
@@ -321,19 +321,19 @@ export function CoachesAvailabilityDialog({
                 placeholder="Search coach by name or email..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-9 text-sm bg-white dark:bg-[#121622] border-slate-200 dark:border-slate-700/80"
+                className="pl-9 h-9 text-sm bg-white dark:bg-[#22170f] border-slate-200 dark:border-slate-700/80"
               />
             </div>
 
             {/* View Mode Toggle */}
-            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700/80 p-0.5 bg-slate-100/80 dark:bg-[#121622]">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700/80 p-0.5 bg-slate-100/80 dark:bg-[#22170f]">
               <button
                 type="button"
                 onClick={() => setViewMode('coach')}
                 className={cn(
                   'px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5',
                   viewMode === 'coach'
-                    ? 'bg-white dark:bg-[#1f2536] text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    ? 'bg-white dark:bg-[#33231a] text-indigo-600 dark:text-indigo-400 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 )}
               >
@@ -346,7 +346,7 @@ export function CoachesAvailabilityDialog({
                 className={cn(
                   'px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5',
                   viewMode === 'day'
-                    ? 'bg-white dark:bg-[#1f2536] text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    ? 'bg-white dark:bg-[#33231a] text-indigo-600 dark:text-indigo-400 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 )}
               >
@@ -421,7 +421,7 @@ export function CoachesAvailabilityDialog({
                   type="checkbox"
                   checked={onlyAvailable}
                   onChange={(e) => setOnlyAvailable(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 dark:bg-[#121622] dark:border-slate-700"
+                  className="rounded text-indigo-600 focus:ring-indigo-500 dark:bg-[#22170f] dark:border-slate-700"
                 />
                 <span>Only with slots</span>
               </label>
@@ -493,7 +493,7 @@ export function CoachesAvailabilityDialog({
                 return (
                   <div
                     key={coach.id}
-                    className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#1a1f2e] overflow-hidden transition-all shadow-xs hover:border-slate-300 dark:hover:border-slate-700"
+                    className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#2b1d15] overflow-hidden transition-all shadow-xs hover:border-slate-300 dark:hover:border-slate-700"
                   >
                     {/* Coach Header */}
                     <div
@@ -579,7 +579,7 @@ export function CoachesAvailabilityDialog({
                                       ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70'
                                       : isSlotTomorrow
                                       ? 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/70'
-                                      : 'bg-white dark:bg-[#1a1f2e] border-slate-200 dark:border-slate-700/80'
+                                      : 'bg-white dark:bg-[#2b1d15] border-slate-200 dark:border-slate-700/80'
                                   )}
                                 >
                                   <div className="flex items-center justify-between">
@@ -639,7 +639,7 @@ export function CoachesAvailabilityDialog({
                 return (
                   <div
                     key={dateKey}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a1f2e] overflow-hidden shadow-xs"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#2b1d15] overflow-hidden shadow-xs"
                   >
                     {/* Day Header */}
                     <div
@@ -649,7 +649,7 @@ export function CoachesAvailabilityDialog({
                           ? 'bg-amber-500/10 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200'
                           : isDayTomorrow
                           ? 'bg-blue-500/10 border-blue-200 dark:border-blue-900/50 text-blue-900 dark:text-blue-200'
-                          : 'bg-slate-50 dark:bg-[#1f2536] border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+                          : 'bg-slate-50 dark:bg-[#33231a] border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
                       )}
                     >
                       <div className="flex items-center gap-2">

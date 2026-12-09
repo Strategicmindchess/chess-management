@@ -68,7 +68,7 @@ export function FileRow({ item, onNavigate }: FileRowProps) {
 
   return (
     <div 
-      className={`flex items-center justify-between p-3 border-b border-slate-100 dark:border-[#2a3040] last:border-0 transition-colors ${isFolder ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-[#242938]' : 'hover:bg-slate-50 dark:hover:bg-[#242938]'}`}
+      className={`flex items-center justify-between p-3 border-b border-slate-100 dark:border-[#503823] last:border-0 transition-colors ${isFolder ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-[#3a281c]' : 'hover:bg-slate-50 dark:hover:bg-[#3a281c]'}`}
       onClick={() => isFolder && onNavigate && onNavigate(item.key)}
     >
       <div className="flex items-center gap-3">

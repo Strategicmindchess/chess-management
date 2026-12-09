@@ -66,7 +66,7 @@ export default async function TeacherBatchesPage() {
       </div>
 
       {/* Upcoming Batches Section */}
-      <div className="bg-white dark:bg-[#111723]/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-sm border border-slate-200/90 dark:border-slate-700/50">
+      <div className="bg-white dark:bg-[#241910]/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-sm border border-slate-200/90 dark:border-slate-700/50">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">Upcoming Batches (Next 3 Days)</h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
@@ -75,7 +75,7 @@ export default async function TeacherBatchesPage() {
         </div>
 
         {upcomingInstances.length === 0 ? (
-          <div className="bg-slate-50 dark:bg-[#1a1f2e]/50 rounded-xl p-8 text-center border border-slate-200/80 dark:border-slate-700/50">
+          <div className="bg-slate-50 dark:bg-[#2b1d15]/50 rounded-xl p-8 text-center border border-slate-200/80 dark:border-slate-700/50">
             <h3 className="text-slate-800 dark:text-slate-200 font-semibold mb-1">No upcoming classes</h3>
             <p className="text-slate-500 dark:text-slate-400 text-sm">You don't have any classes scheduled for the next 3 days.</p>
           </div>

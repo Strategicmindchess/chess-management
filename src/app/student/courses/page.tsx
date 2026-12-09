@@ -44,7 +44,7 @@ export default async function StudentCoursesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 p-6">
       <div className="flex items-center gap-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#5B45FF]/10 dark:bg-[#5B45FF]/20 text-[#5B45FF]">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#a67c32]/10 dark:bg-[#a67c32]/20 text-[#a67c32]">
           <GraduationCap className="h-6 w-6" />
         </div>
         <div>
@@ -105,7 +105,7 @@ export default async function StudentCoursesPage() {
                 <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/10">
                   <Link
                     href={`/student/courses/${course.id}`}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5B45FF] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#4A35FF] shadow-xs"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#a67c32] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#7a581f] shadow-xs"
                   >
                     {!hasAccess && <Lock className="h-3.5 w-3.5" />}
                     {hasAccess ? "Go to Course" : "View Course"}

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 export function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
-      className={cn('rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#11141c]/90 dark:backdrop-blur-xl dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] relative overflow-hidden', className)}
+      className={cn('rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#241910]/90 dark:backdrop-blur-xl dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] relative overflow-hidden', className)}
       {...props}
     />
   );
@@ -13,7 +13,7 @@ export function CardHeader({ className, ...props }: React.ComponentProps<'div'>)
   return (
     <div
       className={cn(
-        'flex flex-col gap-1 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#2a3040]',
+        'flex flex-col gap-1 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#503823]',
         className,
       )}
       {...props}

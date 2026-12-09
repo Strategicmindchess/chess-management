@@ -67,7 +67,7 @@ export function Dialog({ open, onClose, title, description, children, className,
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#242938] dark:hover:text-slate-300"
+              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#3a281c] dark:hover:text-slate-300"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>

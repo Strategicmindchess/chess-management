@@ -143,7 +143,7 @@ export function Sidebar({
                         "group w-full flex items-center justify-between gap-2 rounded-r-xl pl-5 pr-3 py-2 text-[14.5px] font-semibold transition-all duration-200 text-left cursor-pointer",
                         isItemActive
                           ? "smc-nav-active dark:bg-brand-500/15 dark:text-brand-400"
-                          : "text-[#1a1714] dark:text-slate-300 hover:bg-[#f4ebde] dark:hover:bg-slate-800/60 dark:hover:text-white"
+                          : "text-[#1a1714] dark:text-[#ecdfcd] hover:bg-[#f4ebde] dark:hover:bg-[#3a281c] dark:hover:text-white"
                       )}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -222,7 +222,7 @@ export function Sidebar({
                       "group flex items-center gap-3 rounded-r-xl pl-5 pr-3 py-2 transition-all duration-200",
                       isDirectActive
                         ? "smc-nav-active text-[16px] dark:bg-brand-500/15 dark:text-brand-400"
-                        : "text-[14.5px] font-semibold text-[#1a1714] dark:text-slate-300 hover:bg-[#f4ebde] dark:hover:bg-slate-800/60 dark:hover:text-white",
+                        : "text-[14.5px] font-semibold text-[#1a1714] dark:text-[#ecdfcd] hover:bg-[#f4ebde] dark:hover:bg-[#3a281c] dark:hover:text-white",
                       isNavigating && "opacity-80"
                     )}
                   >

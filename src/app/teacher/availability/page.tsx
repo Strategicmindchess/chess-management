@@ -37,7 +37,7 @@ export default async function TeacherAvailabilityPage() {
         </p>
       </div>
 
-      <div className="bg-white dark:bg-[#1a1f2e] rounded-2xl shadow-sm border border-slate-200/90 dark:border-slate-700/50 overflow-hidden">
+      <div className="bg-white dark:bg-[#2b1d15] rounded-2xl shadow-sm border border-slate-200/90 dark:border-slate-700/50 overflow-hidden">
         <AvailabilityManager initialAvailabilities={initialAvailabilities} />
       </div>
     </div>

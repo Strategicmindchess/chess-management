@@ -30,12 +30,12 @@ export default async function CoachPolicyPage() {
       </div>
 
       {/* Policy Content */}
-      <div className="rounded-2xl bg-white dark:bg-[#1a1f2e] border border-slate-200/90 dark:border-slate-700/50 p-6 shadow-sm">
+      <div className="rounded-2xl bg-white dark:bg-[#2b1d15] border border-slate-200/90 dark:border-slate-700/50 p-6 shadow-sm">
         <PolicyContent />
       </div>
 
       {/* Availability CTA */}
-      <div className="rounded-2xl bg-white dark:bg-[#111723]/80 border border-blue-200/80 dark:border-blue-500/20 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+      <div className="rounded-2xl bg-white dark:bg-[#241910]/80 border border-blue-200/80 dark:border-blue-500/20 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
         <div>
           <p className="text-slate-900 dark:text-white font-bold mb-1">Keep your availability up to date</p>
           <p className="text-slate-600 dark:text-slate-400 text-sm">

@@ -30,7 +30,7 @@
     --text-primary: #fff8ed;
     --text-secondary: #d0bda5;
     --text-muted: #a38c73;
-    --text-subtitle: #93c5fd;
+    --text-subtitle: #a9c1df;
   --header-bg: #140c06;
   --gold-accent: #e6b35a;
 }
@@ -60,6 +60,168 @@
   --color-brand-700: #7a581f;
     --color-brand-800: #503018;
     --color-brand-900: #352117;
+}
+
+/* ── SMC palette lock ───────────────────────────────────────────────────────
+   Every dashboard must use the same brown / gold / cream scheme. Rather than
+   rewrite thousands of class names, Tailwind's generic families are remapped:
+   greys -> warm browns, blues -> the SMC subtitle ink-blue, purples/teals/pinks
+   -> SMC gold. Green (success), red (alerts) and amber stay as they are. */
+@theme {
+  --color-slate-50: #faf5ef;
+  --color-slate-100: #f4ebde;
+  --color-slate-200: #ece2d4;
+  --color-slate-300: #dccbb5;
+  --color-slate-400: #a8957f;
+  --color-slate-500: #7a6e62;
+  --color-slate-600: #5e5247;
+  --color-slate-700: #4a4038;
+  --color-slate-800: #3a2a1e;
+  --color-slate-900: #2a1c13;
+  --color-slate-950: #1a1209;
+  --color-gray-50: #faf5ef;
+  --color-gray-100: #f4ebde;
+  --color-gray-200: #ece2d4;
+  --color-gray-300: #dccbb5;
+  --color-gray-400: #a8957f;
+  --color-gray-500: #7a6e62;
+  --color-gray-600: #5e5247;
+  --color-gray-700: #4a4038;
+  --color-gray-800: #3a2a1e;
+  --color-gray-900: #2a1c13;
+  --color-gray-950: #1a1209;
+  --color-zinc-50: #faf5ef;
+  --color-zinc-100: #f4ebde;
+  --color-zinc-200: #ece2d4;
+  --color-zinc-300: #dccbb5;
+  --color-zinc-400: #a8957f;
+  --color-zinc-500: #7a6e62;
+  --color-zinc-600: #5e5247;
+  --color-zinc-700: #4a4038;
+  --color-zinc-800: #3a2a1e;
+  --color-zinc-900: #2a1c13;
+  --color-zinc-950: #1a1209;
+  --color-neutral-50: #faf5ef;
+  --color-neutral-100: #f4ebde;
+  --color-neutral-200: #ece2d4;
+  --color-neutral-300: #dccbb5;
+  --color-neutral-400: #a8957f;
+  --color-neutral-500: #7a6e62;
+  --color-neutral-600: #5e5247;
+  --color-neutral-700: #4a4038;
+  --color-neutral-800: #3a2a1e;
+  --color-neutral-900: #2a1c13;
+  --color-neutral-950: #1a1209;
+  --color-stone-50: #faf5ef;
+  --color-stone-100: #f4ebde;
+  --color-stone-200: #ece2d4;
+  --color-stone-300: #dccbb5;
+  --color-stone-400: #a8957f;
+  --color-stone-500: #7a6e62;
+  --color-stone-600: #5e5247;
+  --color-stone-700: #4a4038;
+  --color-stone-800: #3a2a1e;
+  --color-stone-900: #2a1c13;
+  --color-stone-950: #1a1209;
+  --color-blue-50: #eef3f9;
+  --color-blue-100: #dbe5f1;
+  --color-blue-200: #b9cbe2;
+  --color-blue-300: #8ea9cb;
+  --color-blue-400: #5f82ad;
+  --color-blue-500: #3f6491;
+  --color-blue-600: #2b4f7e;
+  --color-blue-700: #233f66;
+  --color-blue-800: #1c3250;
+  --color-blue-900: #15253b;
+  --color-blue-950: #0e1828;
+  --color-sky-50: #eef3f9;
+  --color-sky-100: #dbe5f1;
+  --color-sky-200: #b9cbe2;
+  --color-sky-300: #8ea9cb;
+  --color-sky-400: #5f82ad;
+  --color-sky-500: #3f6491;
+  --color-sky-600: #2b4f7e;
+  --color-sky-700: #233f66;
+  --color-sky-800: #1c3250;
+  --color-sky-900: #15253b;
+  --color-sky-950: #0e1828;
+  --color-cyan-50: #eef3f9;
+  --color-cyan-100: #dbe5f1;
+  --color-cyan-200: #b9cbe2;
+  --color-cyan-300: #8ea9cb;
+  --color-cyan-400: #5f82ad;
+  --color-cyan-500: #3f6491;
+  --color-cyan-600: #2b4f7e;
+  --color-cyan-700: #233f66;
+  --color-cyan-800: #1c3250;
+  --color-cyan-900: #15253b;
+  --color-cyan-950: #0e1828;
+  --color-indigo-50: #fdf8ee;
+  --color-indigo-100: #f6e5c3;
+  --color-indigo-200: #efd397;
+  --color-indigo-300: #e6b35a;
+  --color-indigo-400: #d8a246;
+  --color-indigo-500: #c8902f;
+  --color-indigo-600: #a67c32;
+  --color-indigo-700: #7a581f;
+  --color-indigo-800: #503018;
+  --color-indigo-900: #352117;
+  --color-indigo-950: #22150d;
+  --color-violet-50: #fdf8ee;
+  --color-violet-100: #f6e5c3;
+  --color-violet-200: #efd397;
+  --color-violet-300: #e6b35a;
+  --color-violet-400: #d8a246;
+  --color-violet-500: #c8902f;
+  --color-violet-600: #a67c32;
+  --color-violet-700: #7a581f;
+  --color-violet-800: #503018;
+  --color-violet-900: #352117;
+  --color-violet-950: #22150d;
+  --color-purple-50: #fdf8ee;
+  --color-purple-100: #f6e5c3;
+  --color-purple-200: #efd397;
+  --color-purple-300: #e6b35a;
+  --color-purple-400: #d8a246;
+  --color-purple-500: #c8902f;
+  --color-purple-600: #a67c32;
+  --color-purple-700: #7a581f;
+  --color-purple-800: #503018;
+  --color-purple-900: #352117;
+  --color-purple-950: #22150d;
+  --color-fuchsia-50: #fdf8ee;
+  --color-fuchsia-100: #f6e5c3;
+  --color-fuchsia-200: #efd397;
+  --color-fuchsia-300: #e6b35a;
+  --color-fuchsia-400: #d8a246;
+  --color-fuchsia-500: #c8902f;
+  --color-fuchsia-600: #a67c32;
+  --color-fuchsia-700: #7a581f;
+  --color-fuchsia-800: #503018;
+  --color-fuchsia-900: #352117;
+  --color-fuchsia-950: #22150d;
+  --color-pink-50: #fdf8ee;
+  --color-pink-100: #f6e5c3;
+  --color-pink-200: #efd397;
+  --color-pink-300: #e6b35a;
+  --color-pink-400: #d8a246;
+  --color-pink-500: #c8902f;
+  --color-pink-600: #a67c32;
+  --color-pink-700: #7a581f;
+  --color-pink-800: #503018;
+  --color-pink-900: #352117;
+  --color-pink-950: #22150d;
+  --color-teal-50: #fdf8ee;
+  --color-teal-100: #f6e5c3;
+  --color-teal-200: #efd397;
+  --color-teal-300: #e6b35a;
+  --color-teal-400: #d8a246;
+  --color-teal-500: #c8902f;
+  --color-teal-600: #a67c32;
+  --color-teal-700: #7a581f;
+  --color-teal-800: #503018;
+  --color-teal-900: #352117;
+  --color-teal-950: #22150d;
 }
 
 h1, h2, h3, h4 {
@@ -208,32 +370,32 @@ h1, h2, h3, h4 {
 
 /* Recolor shared neutral Tailwind surfaces in dark mode to match the SMC palette. */
 .dark [class*="dark:bg-slate-950"],
-.dark [class*="dark:bg-[#0f1419]"],
+.dark [class*="dark:bg-[#1d140f]"],
 .dark [class*="dark:bg-[#0B0F19]"],
 .dark [class*="dark:bg-[#0f172a]"] {
     background-color: var(--background) !important;
 }
 
 .dark [class*="dark:bg-slate-900"],
-.dark [class*="dark:bg-[#11141c]"],
-.dark [class*="dark:bg-[#111723]"],
-.dark [class*="dark:bg-[#161a24]"],
-.dark [class*="dark:bg-[#181c26]"],
-.dark [class*="dark:bg-[#121620]"],
+.dark [class*="dark:bg-[#241910]"],
+.dark [class*="dark:bg-[#241910]"],
+.dark [class*="dark:bg-[#2b1d15]"],
+.dark [class*="dark:bg-[#2b1d15]"],
+.dark [class*="dark:bg-[#22170f]"],
 .dark [class*="dark:bg-[#1a2030]"],
 .dark [class*="dark:bg-[#141521]"],
 .dark [class*="dark:bg-[#161c28]"],
 .dark [class*="dark:bg-[#1a1f2c]"],
 .dark [class*="dark:bg-[#1e2436]"],
-.dark [class*="dark:bg-[#0f1419]"],
-.dark [class*="dark:bg-[#1a1f2e]"] {
+.dark [class*="dark:bg-[#1d140f]"],
+.dark [class*="dark:bg-[#2b1d15]"] {
     background-color: var(--surface) !important;
 }
 
 .dark [class*="dark:bg-slate-800"],
 .dark [class*="dark:bg-slate-700"],
-.dark [class*="dark:bg-[#242938]"],
-.dark [class*="dark:bg-[#252d3d]"],
+.dark [class*="dark:bg-[#3a281c]"],
+.dark [class*="dark:bg-[#3a281c]"],
 .dark [class*="dark:bg-[#2e3850]"] {
     background-color: var(--surface-hover) !important;
 }
@@ -241,7 +403,7 @@ h1, h2, h3, h4 {
 .dark [class*="dark:border-slate-800"],
 .dark [class*="dark:border-slate-700"],
 .dark [class*="dark:border-slate-600"],
-.dark [class*="dark:border-[#2a3040]"] {
+.dark [class*="dark:border-[#503823]"] {
     border-color: var(--surface-border) !important;
 }
 

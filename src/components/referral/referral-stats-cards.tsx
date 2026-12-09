@@ -15,7 +15,7 @@ export function ReferralStatsCards({ stats }: ReferralStatsCardsProps) {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
       {/* 1. Total Referrals */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-blue-200/90 bg-white p-5 shadow-sm dark:border-blue-900/50 dark:bg-[#161a26] transition-all hover:shadow-md">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-blue-200/90 bg-white p-5 shadow-sm dark:border-blue-900/50 dark:bg-[#2b1d15] transition-all hover:shadow-md">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
             <span>👥</span>
@@ -34,7 +34,7 @@ export function ReferralStatsCards({ stats }: ReferralStatsCardsProps) {
       </div>
 
       {/* 2. Joined Successfully */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-emerald-300/90 bg-gradient-to-br from-emerald-50/70 to-white p-5 shadow-sm dark:border-emerald-800/60 dark:from-emerald-950/30 dark:to-[#161a26] transition-all hover:shadow-md">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-emerald-300/90 bg-gradient-to-br from-emerald-50/70 to-white p-5 shadow-sm dark:border-emerald-800/60 dark:from-emerald-950/30 dark:to-[#2b1d15] transition-all hover:shadow-md">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
             <span>✅</span>
@@ -53,7 +53,7 @@ export function ReferralStatsCards({ stats }: ReferralStatsCardsProps) {
       </div>
 
       {/* 3. Pending Verification */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-amber-300/90 bg-gradient-to-br from-amber-50/70 to-white p-5 shadow-sm dark:border-amber-800/60 dark:from-amber-950/30 dark:to-[#161a26] transition-all hover:shadow-md">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-amber-300/90 bg-gradient-to-br from-amber-50/70 to-white p-5 shadow-sm dark:border-amber-800/60 dark:from-amber-950/30 dark:to-[#2b1d15] transition-all hover:shadow-md">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
             <span>⏳</span>
@@ -72,7 +72,7 @@ export function ReferralStatsCards({ stats }: ReferralStatsCardsProps) {
       </div>
 
       {/* 4. Rewards Disbursed */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-orange-300/90 bg-gradient-to-br from-orange-50/80 to-amber-50/40 p-5 shadow-sm dark:border-orange-800/60 dark:from-orange-950/30 dark:to-[#161a26] transition-all hover:shadow-md">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-orange-300/90 bg-gradient-to-br from-orange-50/80 to-amber-50/40 p-5 shadow-sm dark:border-orange-800/60 dark:from-orange-950/30 dark:to-[#2b1d15] transition-all hover:shadow-md">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-bold text-orange-900 dark:text-orange-300 flex items-center gap-1.5">
             <span>💰</span>

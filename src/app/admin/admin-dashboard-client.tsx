@@ -97,7 +97,7 @@ export function AdminDashboardClient({ userName }: { userName: string }) {
       {/* Top Stats Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Active Students */}
-        <Link href="/admin/users" className="block group relative rounded-2xl bg-white dark:bg-[#1a142c]/90 backdrop-blur-xl border border-purple-100 dark:border-purple-500/20 p-5 overflow-hidden hover:border-purple-300 dark:hover:border-purple-500/50 transition-all shadow-sm hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
+        <Link href="/admin/users" className="block group relative rounded-2xl bg-white dark:bg-[#2b1d15]/90 backdrop-blur-xl border border-purple-100 dark:border-purple-500/20 p-5 overflow-hidden hover:border-purple-300 dark:hover:border-purple-500/50 transition-all shadow-sm hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
           <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-[30px] -mr-10 -mt-10 pointer-events-none" />
           <div className="flex items-center justify-between mb-4 relative z-10">
             <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-500/20 flex items-center justify-center border border-purple-200/60 dark:border-purple-500/30">
@@ -263,7 +263,7 @@ export function AdminDashboardClient({ userName }: { userName: string }) {
         </div>
 
         {/* Payout Snapshot */}
-        <div className="group rounded-2xl bg-white dark:bg-[#1a142c]/90 backdrop-blur-xl border border-slate-200/80 dark:border-purple-500/20 flex flex-col relative overflow-hidden hover:border-purple-300 dark:hover:border-purple-500/50 transition-all shadow-sm hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
+        <div className="group rounded-2xl bg-white dark:bg-[#2b1d15]/90 backdrop-blur-xl border border-slate-200/80 dark:border-purple-500/20 flex flex-col relative overflow-hidden hover:border-purple-300 dark:hover:border-purple-500/50 transition-all shadow-sm hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
           <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-[30px] -mr-10 -mt-10 pointer-events-none" />
           <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-purple-500/20 relative z-10">
             <div className="flex items-center gap-2 relative z-10">

@@ -49,7 +49,7 @@ export function ClassSessionCard({ role, session, isUpcoming = false }: ClassSes
   })) || [];
 
   return (
-    <Card className="relative overflow-hidden border-slate-200 dark:border-slate-800 shadow-[0_4px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:shadow-md transition-all h-full flex flex-col bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl group">
+    <Card className="relative overflow-hidden border-slate-200 dark:border-slate-800 shadow-[0_4px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:shadow-md transition-all h-full flex flex-col bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl group">
       <div className="absolute top-0 right-0 w-32 h-32 bg-brand-500/10 rounded-full blur-[40px] pointer-events-none -z-10 group-hover:bg-brand-500/20 transition-colors duration-500 hidden dark:block" />
       <div className="bg-gradient-to-r from-slate-800 to-slate-900 px-5 py-4 flex justify-between items-start shrink-0">
         <div>
@@ -95,7 +95,7 @@ export function ClassSessionCard({ role, session, isUpcoming = false }: ClassSes
           </div>
         </div>
 
-        <div className="p-4 bg-slate-50 dark:bg-[#11141c]/50 border-t border-slate-100 dark:border-slate-800 mt-auto space-y-3 shrink-0 relative z-10">
+        <div className="p-4 bg-slate-50 dark:bg-[#241910]/50 border-t border-slate-100 dark:border-slate-800 mt-auto space-y-3 shrink-0 relative z-10">
           {role === 'teacher' ? (
             <>
               {session.status === 'CANCELLED' ? (

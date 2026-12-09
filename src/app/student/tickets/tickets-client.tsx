@@ -64,10 +64,10 @@ export function StudentTicketsClient({ initialTickets }: { initialTickets: Ticke
   };
 
   return (
-    <div className="flex h-[600px] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl shadow-sm">
+    <div className="flex h-[600px] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl shadow-sm">
       
       {/* Left List */}
-      <div className="w-1/3 border-r border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50 dark:bg-[#11141c]/50">
+      <div className="w-1/3 border-r border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50 dark:bg-[#241910]/50">
         <div className="p-4 border-b border-slate-100 dark:border-slate-800">
           <Button onClick={() => setIsNewTicketOpen(true)} className="w-full">
             <Plus className="w-4 h-4 mr-2" />
@@ -83,7 +83,7 @@ export function StudentTicketsClient({ initialTickets }: { initialTickets: Ticke
               <div 
                 key={ticket.id}
                 onClick={() => setActiveTicketId(ticket.id)}
-                className={`p-3 rounded-lg border cursor-pointer transition-colors ${activeTicketId === ticket.id ? 'bg-brand-50 border-brand-200 dark:bg-brand-900/20 dark:border-brand-500/50' : 'bg-white border-slate-200 hover:border-brand-300 dark:bg-[#11141c] dark:border-slate-700 dark:hover:border-brand-500/50'}`}
+                className={`p-3 rounded-lg border cursor-pointer transition-colors ${activeTicketId === ticket.id ? 'bg-brand-50 border-brand-200 dark:bg-brand-900/20 dark:border-brand-500/50' : 'bg-white border-slate-200 hover:border-brand-300 dark:bg-[#241910] dark:border-slate-700 dark:hover:border-brand-500/50'}`}
               >
                 <div className="flex justify-between items-start mb-1">
                   <span className="text-xs font-medium text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">
@@ -129,7 +129,7 @@ export function StudentTicketsClient({ initialTickets }: { initialTickets: Ticke
             </div>
 
             {activeTicket.status === 'PENDING' ? (
-              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#11141c]/50">
+              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#241910]/50">
                 <div className="flex gap-2">
                   <textarea
                     value={replyContent}
@@ -148,7 +148,7 @@ export function StudentTicketsClient({ initialTickets }: { initialTickets: Ticke
                 </div>
               </div>
             ) : (
-              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#11141c]/50 text-center text-sm text-slate-500 dark:text-slate-400">
+              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#241910]/50 text-center text-sm text-slate-500 dark:text-slate-400">
                 This ticket has been resolved and is closed to new replies.
               </div>
             )}
@@ -188,7 +188,7 @@ export function StudentTicketsClient({ initialTickets }: { initialTickets: Ticke
               name="description"
               required
               rows={5}
-              className="flex w-full rounded-md border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#11141c]/90 px-3 py-2 text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:focus:ring-brand-900/30"
+              className="flex w-full rounded-md border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#241910]/90 px-3 py-2 text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:focus:ring-brand-900/30"
               placeholder="Please provide as much detail as possible..."
             />
           </div>

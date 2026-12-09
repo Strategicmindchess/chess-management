@@ -161,7 +161,7 @@ export default async function AdminPayoutsPage({
       </div>
 
       {/* Fixed bottom bar */}
-      <div className="fixed bottom-0 right-0 w-full lg:w-[calc(100%-16rem)] p-4 bg-white dark:bg-[#0f1419] border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10 flex items-center justify-between lg:px-10">
+      <div className="fixed bottom-0 right-0 w-full lg:w-[calc(100%-16rem)] p-4 bg-white dark:bg-[#1d140f] border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10 flex items-center justify-between lg:px-10">
         <span className="text-lg font-semibold text-slate-600 dark:text-slate-300">{grandTotalLabel}</span>
         <span className="text-2xl font-bold text-emerald-700">₹{grandTotal.toLocaleString()}</span>
       </div>

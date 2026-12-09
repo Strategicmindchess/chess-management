@@ -18,7 +18,7 @@ export function StudentProfileTabs({ passport, userWithProfile }: Props) {
   return (
     <div className="space-y-6">
       {/* Navigation Pill Switcher */}
-      <div className="flex items-center justify-between flex-wrap gap-4 bg-white dark:bg-[#111723] p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+      <div className="flex items-center justify-between flex-wrap gap-4 bg-white dark:bg-[#241910] p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900/80 rounded-xl">
           <button
             type="button"

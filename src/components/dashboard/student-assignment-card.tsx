@@ -33,7 +33,7 @@ export function StudentAssignmentCard({ assignment }: { assignment: any }) {
   };
 
   return (
-    <Card className="relative overflow-hidden transition-all hover:shadow-md border-slate-200 dark:border-slate-800 shadow-[0_4px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl flex flex-col group">
+    <Card className="relative overflow-hidden transition-all hover:shadow-md border-slate-200 dark:border-slate-800 shadow-[0_4px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl flex flex-col group">
       <div className="absolute top-0 right-0 w-32 h-32 bg-brand-500/10 rounded-full blur-[40px] pointer-events-none -z-10 group-hover:bg-brand-500/20 transition-colors duration-500 hidden dark:block" />
       <div className={`absolute top-0 left-0 w-1 h-full ${assignment.status === 'COMPLETED' ? 'bg-emerald-500' : 'bg-amber-400'}`} />
       <CardHeader className="pb-3 pt-5 pl-6">

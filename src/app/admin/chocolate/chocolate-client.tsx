@@ -89,7 +89,7 @@ export function AdminChocolateClient({
           </p>
         </div>
         
-        <div className="flex items-center gap-2 bg-[#111723] rounded-lg border border-slate-700/50 p-1">
+        <div className="flex items-center gap-2 bg-[#241910] rounded-lg border border-slate-700/50 p-1">
           {months.map(m => (
             <button
               key={m}
@@ -106,7 +106,7 @@ export function AdminChocolateClient({
 
       {/* Stats summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-[#1a1f2e] border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-[#2b1d15] border border-slate-700/50 rounded-xl p-4">
           <p className="text-sm text-slate-400 font-medium">Total Students</p>
           <p className="text-2xl font-bold text-white mt-1">{data.length}</p>
         </div>
@@ -133,7 +133,7 @@ export function AdminChocolateClient({
             placeholder="Search students..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full bg-[#111723] border border-slate-700 text-white rounded-lg pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="w-full bg-[#241910] border border-slate-700 text-white rounded-lg pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
         <button
@@ -141,7 +141,7 @@ export function AdminChocolateClient({
           className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border text-sm font-medium transition-colors ${
             filterEligible
               ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
-              : "bg-[#111723] border-slate-700 text-slate-300 hover:border-slate-500"
+              : "bg-[#241910] border-slate-700 text-slate-300 hover:border-slate-500"
           }`}
         >
           <Filter className="w-4 h-4" />
@@ -150,10 +150,10 @@ export function AdminChocolateClient({
       </div>
 
       {/* Table */}
-      <div className="bg-[#111723] rounded-xl border border-slate-700/50 overflow-hidden shadow-sm">
+      <div className="bg-[#241910] rounded-xl border border-slate-700/50 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-[#1a1f2e] text-slate-400 font-semibold uppercase tracking-wider text-xs">
+            <thead className="bg-[#2b1d15] text-slate-400 font-semibold uppercase tracking-wider text-xs">
               <tr>
                 <th className="px-5 py-3">Student</th>
                 <th className="px-5 py-3">Marks</th>
@@ -196,7 +196,7 @@ export function AdminChocolateClient({
                         <select
                           value={editStatus}
                           onChange={e => setEditStatus(e.target.value)}
-                          className="bg-[#1a1f2e] border border-slate-600 text-white text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                          className="bg-[#2b1d15] border border-slate-600 text-white text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-brand-500"
                         >
                           {STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt.replace(/_/g, " ")}</option>)}
                         </select>

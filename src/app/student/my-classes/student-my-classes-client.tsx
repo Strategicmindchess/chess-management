@@ -38,7 +38,7 @@ export function StudentMyClassesClient() {
       </div>
 
       <Tabs defaultValue="sessions" className="space-y-8">
-        <TabsList className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl p-1">
+        <TabsList className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl p-1">
           <TabsTrigger value="sessions" className="data-[state=active]:bg-slate-100 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white dark:text-slate-400 rounded-lg">Sessions</TabsTrigger>
           <TabsTrigger value="assignments" className="data-[state=active]:bg-slate-100 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white dark:text-slate-400 rounded-lg">
             Assignments {assignments.filter(a => a.status === 'PENDING').length > 0 && (

@@ -90,7 +90,7 @@ export function AdminLeaderboardClient() {
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="group relative overflow-hidden bg-white dark:bg-[#1a142c]/90 dark:backdrop-blur-xl dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] border border-slate-200 dark:border-purple-500/20 rounded-xl p-4 shadow-sm hover:border-purple-500/50 transition-colors">
+            <div key={stat.label} className="group relative overflow-hidden bg-white dark:bg-[#2b1d15]/90 dark:backdrop-blur-xl dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] border border-slate-200 dark:border-purple-500/20 rounded-xl p-4 shadow-sm hover:border-purple-500/50 transition-colors">
               <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/10 rounded-full blur-[20px] -mr-8 -mt-8 pointer-events-none hidden dark:block" />
               <div className="flex items-center justify-between mb-2 relative z-10">
                 <p className="text-xs text-slate-500">{stat.label}</p>

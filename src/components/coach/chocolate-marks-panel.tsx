@@ -65,7 +65,7 @@ function StudentMarkCard({ student, onUpdated }: { student: StudentMarkRow; onUp
     <div className={`rounded-xl border p-4 transition-all ${
       localTotal >= student.rewardThreshold
         ? "border-emerald-500/40 bg-emerald-500/5"
-        : "border-slate-700/50 bg-[#1a1f2e]"
+        : "border-slate-700/50 bg-[#2b1d15]"
     }`}>
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
@@ -153,7 +153,7 @@ export function CoachChocolatePanel({ initialStudents }: { initialStudents: Stud
     <div className="space-y-4">
       {/* Summary strip */}
       <div className="grid grid-cols-3 gap-3">
-        <div className="bg-[#1a1f2e] rounded-xl border border-slate-700/50 p-3 text-center">
+        <div className="bg-[#2b1d15] rounded-xl border border-slate-700/50 p-3 text-center">
           <p className="text-2xl font-bold text-white">{students.length}</p>
           <p className="text-xs text-slate-400 mt-0.5">Total Students</p>
         </div>

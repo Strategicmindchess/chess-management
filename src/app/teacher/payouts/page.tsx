@@ -96,7 +96,7 @@ export default async function TeacherPayoutsPage({
 
       {/* Summary Cards */}
       <div className="grid gap-4 md:grid-cols-4">
-        <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
+        <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Gross Earned</CardTitle>
           </CardHeader>
@@ -132,7 +132,7 @@ export default async function TeacherPayoutsPage({
             <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">₹{netPayout.toLocaleString()}</div>
           </CardContent>
         </Card>
-        <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
+        <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Classes Held</CardTitle>
           </CardHeader>
@@ -140,7 +140,7 @@ export default async function TeacherPayoutsPage({
             <div className="text-2xl font-bold text-slate-900 dark:text-white">{totalClasses}</div>
           </CardContent>
         </Card>
-        <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
+        <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Hours Taught</CardTitle>
           </CardHeader>
@@ -148,7 +148,7 @@ export default async function TeacherPayoutsPage({
             <div className="text-2xl font-bold text-slate-900 dark:text-white">{(totalMinutes / 60).toFixed(1)}</div>
           </CardContent>
         </Card>
-        <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
+        <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Batches</CardTitle>
           </CardHeader>
@@ -159,7 +159,7 @@ export default async function TeacherPayoutsPage({
       </div>
 
       {/* Net Payout breakdown */}
-      <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
+      <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
         <div className="p-5 border-b border-slate-200/80 dark:border-slate-700/50">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">Payout Calculation</h2>
         </div>
@@ -196,7 +196,7 @@ export default async function TeacherPayoutsPage({
       </Card>
 
       {/* Class History */}
-      <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
+      <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
         <div className="p-5 border-b border-slate-200/80 dark:border-slate-700/50 flex justify-between items-center">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">Class History</h2>
           <Badge variant="neutral">{filteredLogs.length} Sessions</Badge>
@@ -245,7 +245,7 @@ export default async function TeacherPayoutsPage({
       </Card>
 
       {/* Batch Breakdown Table */}
-      <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
+      <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
         <div className="p-5 border-b border-slate-200/80 dark:border-slate-700/50">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">Batch-wise Earnings</h2>
         </div>

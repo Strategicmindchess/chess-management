@@ -282,7 +282,7 @@ export function ManageSessionsDialog({
       >
         <div className="space-y-6">
           {/* Metrics summary */}
-          <div className="grid grid-cols-4 gap-4 p-4 bg-slate-50 dark:bg-[#252d3d] border border-slate-100 dark:border-slate-700 rounded-lg">
+          <div className="grid grid-cols-4 gap-4 p-4 bg-slate-50 dark:bg-[#3a281c] border border-slate-100 dark:border-slate-700 rounded-lg">
             <div className="text-center">
               <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total</span>
               <span className="text-lg font-bold text-slate-800 dark:text-slate-200">{totalCount}</span>
@@ -314,7 +314,7 @@ export function ManageSessionsDialog({
           )}
 
           {/* Add more instances form & Create Manual */}
-          <div className="flex flex-col gap-4 p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-[#252d3d]">
+          <div className="flex flex-col gap-4 p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-[#3a281c]">
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
@@ -359,7 +359,7 @@ export function ManageSessionsDialog({
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Class Sessions History & Schedule</h4>
 
-            <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-[#252d3d] max-h-[300px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/50">
+            <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-[#3a281c] max-h-[300px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/50">
               {isLoading ? (
                 <div className="p-8 text-center text-slate-500 dark:text-slate-400 flex flex-col items-center justify-center gap-2 bg-slate-50/50 dark:bg-transparent">
                   <Loader2 className="h-6 w-6 animate-spin text-slate-400" />

@@ -35,7 +35,7 @@ export function CoachLeaderboardCard() {
   }, []);
 
   return (
-    <Card className="bg-white dark:bg-[#1a1f2e] border-slate-200/90 dark:border-slate-700/50">
+    <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50">
       <CardHeader className="bg-amber-50/80 dark:bg-amber-950/20 pb-4 border-b border-amber-100 dark:border-amber-900/30">
         <CardTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center justify-between">
           <div className="flex items-center gap-2">

@@ -107,7 +107,7 @@ export function MemberDashboard({ firstName }: Props) {
             <Link
               key={a.href}
               href={a.href}
-              className={`group relative overflow-hidden rounded-2xl bg-white dark:bg-[#11141c]/60 backdrop-blur-2xl border ${a.cardBorder} p-5 transition-all duration-300 hover:-translate-y-1 ${a.hover} shadow-xs hover:shadow-md flex flex-col justify-between min-h-[200px]`}
+              className={`group relative overflow-hidden rounded-2xl bg-white dark:bg-[#241910]/60 backdrop-blur-2xl border ${a.cardBorder} p-5 transition-all duration-300 hover:-translate-y-1 ${a.hover} shadow-xs hover:shadow-md flex flex-col justify-between min-h-[200px]`}
             >
               <div className="flex items-center gap-3 mb-3">
                 <div

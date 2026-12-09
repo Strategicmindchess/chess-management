@@ -108,7 +108,7 @@ function TestLinksSection() {
   const [expandedIdx, setExpandedIdx] = useState<number | null>(0);
 
   return (
-    <div className="h-[500px] overflow-auto p-4 space-y-3 bg-slate-50/50 dark:bg-[#111723]/30">
+    <div className="h-[500px] overflow-auto p-4 space-y-3 bg-slate-50/50 dark:bg-[#241910]/30">
       <div className="px-2 pb-2 border-b border-slate-200 dark:border-slate-700/50">
         <h3 className="text-base font-bold text-slate-900 dark:text-white">SMC Test Links</h3>
         <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -119,7 +119,7 @@ function TestLinksSection() {
       {SMC_TEST_LEVELS.map((level, idx) => (
         <div
           key={level.level}
-          className="rounded-lg border border-slate-200/90 dark:border-slate-700/50 bg-white dark:bg-[#1a1f2e] overflow-hidden shadow-xs"
+          className="rounded-lg border border-slate-200/90 dark:border-slate-700/50 bg-white dark:bg-[#2b1d15] overflow-hidden shadow-xs"
         >
           <button
             onClick={() => setExpandedIdx(expandedIdx === idx ? null : idx)}
@@ -148,7 +148,7 @@ function TestLinksSection() {
                   href={test.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50/80 dark:hover:bg-[#111723]/60 transition-colors group"
+                  className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50/80 dark:hover:bg-[#241910]/60 transition-colors group"
                 >
                   <div className="flex items-center gap-2">
                     <ExternalLink className="h-3.5 w-3.5 text-brand-600 dark:text-brand-500" />
@@ -269,7 +269,7 @@ export function MaterialsBrowser() {
         {(activeTab === "class-pgn" || activeTab === "assignments") && (
           <div className="flex flex-col h-[500px]">
             {/* Header / Breadcrumbs */}
-            <div className="flex items-center gap-2 p-4 border-b bg-slate-50/50 dark:bg-[#11141c]/50 dark:border-slate-800">
+            <div className="flex items-center gap-2 p-4 border-b bg-slate-50/50 dark:bg-[#241910]/50 dark:border-slate-800">
               {breadcrumbs.length > 1 && (
                 <Button 
                   variant="ghost" 
@@ -312,7 +312,7 @@ export function MaterialsBrowser() {
                   <p>This folder is empty.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-[#2a3040] rounded-md border border-slate-200 dark:border-[#2a3040] overflow-hidden m-2">
+                <div className="divide-y divide-slate-100 dark:divide-[#503823] rounded-md border border-slate-200 dark:border-[#503823] overflow-hidden m-2">
                   {items.map((item) => (
                     <FileRow 
                       key={item.key} 

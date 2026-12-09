@@ -36,12 +36,12 @@ function ClaimForm({ onSubmit, loading }: {
   const [form, setForm] = useState({
     fullAddress: "", city: "", state: "", pincode: "", mobileNumber: "", additionalInfo: "",
   });
-  const inp = "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111723] text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-xs";
+  const inp = "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#241910] text-slate-900 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-xs";
 
   return (
     <form
       onSubmit={e => { e.preventDefault(); onSubmit(form); }}
-      className="mt-4 space-y-3 bg-slate-50/80 dark:bg-[#111723]/60 rounded-xl border border-brand-200 dark:border-brand-500/20 p-4 shadow-xs"
+      className="mt-4 space-y-3 bg-slate-50/80 dark:bg-[#241910]/60 rounded-xl border border-brand-200 dark:border-brand-500/20 p-4 shadow-xs"
     >
       <p className="text-sm font-semibold text-slate-900 dark:text-white mb-3">🏠 Delivery Address</p>
       <textarea
@@ -163,7 +163,7 @@ export function StudentChocolateCard({ status }: { status: ChocolateStatus }) {
             <div>
               <div className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-medium ${
                 CLAIM_STATUS_LABEL[localStatus]?.color ?? "text-slate-700 dark:text-slate-300"
-              } bg-slate-50 dark:bg-[#111723]/60 border-slate-200 dark:border-slate-700/50 shadow-xs`}>
+              } bg-slate-50 dark:bg-[#241910]/60 border-slate-200 dark:border-slate-700/50 shadow-xs`}>
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{CLAIM_STATUS_LABEL[localStatus]?.label ?? localStatus}</span>
                 {ticketNo && <span className="text-xs text-slate-500 ml-auto">#{ticketNo.slice(-6)}</span>}
@@ -198,7 +198,7 @@ export function StudentChocolateCard({ status }: { status: ChocolateStatus }) {
           {showHistory && (
             <div className="mt-2 space-y-1.5">
               {status.history.map(h => (
-                <div key={h.month} className="flex justify-between items-center bg-slate-50 dark:bg-[#111723]/40 border border-slate-200/60 dark:border-transparent rounded-lg px-3 py-2 text-xs">
+                <div key={h.month} className="flex justify-between items-center bg-slate-50 dark:bg-[#241910]/40 border border-slate-200/60 dark:border-transparent rounded-lg px-3 py-2 text-xs">
                   <span className="text-slate-500 dark:text-slate-400">{h.month}</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">{h.totalPoints}/{status.maxPoints}</span>
                   <span>{h.isEligible ? "🍫" : "—"}</span>

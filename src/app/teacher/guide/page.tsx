@@ -21,7 +21,7 @@ export default async function CoachGuidePage() {
         </Link>
       </div>
 
-      <div className="bg-white dark:bg-[#1a1f2e] border border-slate-200/90 dark:border-slate-700/50 rounded-2xl p-6 sm:p-8 shadow-sm">
+      <div className="bg-white dark:bg-[#2b1d15] border border-slate-200/90 dark:border-slate-700/50 rounded-2xl p-6 sm:p-8 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-500/20 flex items-center justify-center border border-amber-200 dark:border-amber-500/30">
             <BookOpen className="w-6 h-6 text-amber-600 dark:text-amber-400" />
@@ -80,7 +80,7 @@ export default async function CoachGuidePage() {
 
           <h2 className="text-2xl font-bold text-amber-700 dark:text-amber-400 mt-10 mb-6 border-b border-slate-200 dark:border-slate-700/50 pb-3">2. Student Improvement Cycle</h2>
           <p className="mb-4">Every class should follow this improvement cycle:</p>
-          <div className="bg-slate-50 dark:bg-[#11141c] p-4 rounded-lg text-center font-bold text-amber-800 dark:text-amber-400 my-4 text-sm sm:text-base border border-slate-200 dark:border-slate-700/50">
+          <div className="bg-slate-50 dark:bg-[#241910] p-4 rounded-lg text-center font-bold text-amber-800 dark:text-amber-400 my-4 text-sm sm:text-base border border-slate-200 dark:border-slate-700/50">
             Assess → Teach → Practice → Play → Analyze → Correct → Track → Improve
           </div>
           <p className="mb-4 mt-6">The coach must identify what the student needs, teach the relevant concept, provide practical training and review the student's performance.</p>

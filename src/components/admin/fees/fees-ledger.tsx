@@ -441,9 +441,9 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
 
       {/* Period Bar */}
       <div className="flex items-center gap-3 mb-4 relative z-10">
-        <button onClick={() => setPeriod(shiftMonthKey(period, -1))} className="w-7 h-7 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center text-lg text-gray-600 dark:text-gray-300">‹</button>
+        <button onClick={() => setPeriod(shiftMonthKey(period, -1))} className="w-7 h-7 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center text-lg text-gray-600 dark:text-gray-300">‹</button>
         <span className="font-mono text-sm font-medium min-w-[90px] text-center text-gray-700 dark:text-gray-200">{monthLabel(period)}</span>
-        <button onClick={() => setPeriod(shiftMonthKey(period, 1))} className="w-7 h-7 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center text-lg text-gray-600 dark:text-gray-300">›</button>
+        <button onClick={() => setPeriod(shiftMonthKey(period, 1))} className="w-7 h-7 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center text-lg text-gray-600 dark:text-gray-300">›</button>
         {period !== monthKey(new Date()) && (
           <button onClick={() => setPeriod(monthKey(new Date()))} className="text-xs text-blue-600 dark:text-blue-400 bg-transparent border-none cursor-pointer font-semibold underline hover:text-blue-800 ml-2">Today</button>
         )}
@@ -457,7 +457,7 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
           { label: "Unpaid", value: unpaid, color: "text-red-600 dark:text-red-400" },
           { label: "Collected", value: `₹${revenue.toLocaleString("en-IN")}`, color: "text-amber-600 dark:text-amber-400" },
         ].map((card) => (
-          <div key={card.label} className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-xl p-3 text-center shadow-sm">
+          <div key={card.label} className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-xl p-3 text-center shadow-sm">
             <div className={`font-serif text-lg font-semibold ${card.color}`}>{card.value}</div>
             <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 uppercase tracking-wider font-medium">{card.label}</div>
           </div>
@@ -466,19 +466,19 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
 
       {/* Controls */}
       <div className="flex gap-2 flex-wrap mb-4 relative z-10">
-        <div className="flex-1 flex items-center gap-2 bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 min-w-[160px] shadow-sm">
+        <div className="flex-1 flex items-center gap-2 bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 min-w-[160px] shadow-sm">
           <span className="text-gray-400">🔍</span>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, city, phone…" className="border-none outline-none text-sm bg-transparent flex-1 text-gray-900 dark:text-white placeholder-gray-400 w-full" />
         </div>
-        <select value={filterCoach} onChange={(e) => setFilterCoach(e.target.value)} className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm">
+        <select value={filterCoach} onChange={(e) => setFilterCoach(e.target.value)} className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm">
           {coaches.map((c) => <option key={c} value={c}>{c === "All" ? "All coaches" : c}</option>)}
         </select>
-        <select value={filterMode} onChange={(e) => setFilterMode(e.target.value)} className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm">
+        <select value={filterMode} onChange={(e) => setFilterMode(e.target.value)} className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm">
           <option value="All">All modes</option>
           <option value="GROUP_SESSION">Group</option>
           <option value="ONE_ON_ONE_SESSION">1-on-1</option>
         </select>
-        <select value={filterFeeType} onChange={(e) => setFilterFeeType(e.target.value)} className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm">
+        <select value={filterFeeType} onChange={(e) => setFilterFeeType(e.target.value)} className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm">
           <option value="All">All fee types</option>
           <option value="MONTHLY">Monthly</option>
           <option value="BATCH_BASED">Batch-based</option>
@@ -502,7 +502,7 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
           const isBatch = c.feeType === "BATCH_BASED";
 
           return (
-            <div key={c.id} className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+            <div key={c.id} className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
               {/* Card header */}
               <div onClick={() => setExpanded((p) => ({ ...p, [c.id]: !p[c.id] }))} className="flex items-center justify-between p-3.5 cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
                 <div className="flex items-center gap-3 min-w-0">
@@ -564,7 +564,7 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
                       const isActiveCy = active?.id === cy.id;
                       const cyOverdue = cy.status === "UNPAID" && cy.dueDate && cy.dueDate < todayStr();
                       return (
-                        <div key={cy.id} className={`border rounded-xl p-3 bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl transition-shadow ${isActiveCy ? "border-amber-400 ring-1 ring-amber-400" : "border-gray-200 dark:border-slate-800"}`}>
+                        <div key={cy.id} className={`border rounded-xl p-3 bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl transition-shadow ${isActiveCy ? "border-amber-400 ring-1 ring-amber-400" : "border-gray-200 dark:border-slate-800"}`}>
                           <div className="flex justify-between items-center mb-3">
                             <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                               {isBatch ? `Batch Cycle ${idx + 1}` : `Cycle ${idx + 1}`}
@@ -616,14 +616,14 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
                       );
                     })}
                   </div>
-                  <button onClick={() => openAddCycle(c)} className="w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-dashed border-gray-300 dark:border-slate-700 rounded-lg py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 cursor-pointer mb-4 hover:bg-gray-50 dark:bg-slate-900/50 transition-colors">
+                  <button onClick={() => openAddCycle(c)} className="w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-dashed border-gray-300 dark:border-slate-700 rounded-lg py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 cursor-pointer mb-4 hover:bg-gray-50 dark:bg-slate-900/50 transition-colors">
                     + Add {isBatch ? "batch" : ""} cycle
                   </button>
 
                   {/* Actions */}
                   <div className="flex gap-2 justify-end">
-                    <button onClick={() => openEdit(c)} className="flex items-center gap-1.5 bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-md px-3 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800 shadow-sm cursor-pointer transition-colors">✎ Edit</button>
-                    <button onClick={() => setDeleteTarget(c)} className="flex items-center gap-1.5 bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-red-200 dark:border-red-900/40 rounded-md px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 shadow-sm cursor-pointer transition-colors">🗑 Delete</button>
+                    <button onClick={() => openEdit(c)} className="flex items-center gap-1.5 bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-md px-3 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800 shadow-sm cursor-pointer transition-colors">✎ Edit</button>
+                    <button onClick={() => setDeleteTarget(c)} className="flex items-center gap-1.5 bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-red-200 dark:border-red-900/40 rounded-md px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 shadow-sm cursor-pointer transition-colors">🗑 Delete</button>
                   </div>
                 </div>
               )}
@@ -666,35 +666,35 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Fee type">
-              <select value={addForm.feeType} onChange={(e) => setAddForm((p) => ({ ...p, feeType: e.target.value as "MONTHLY" | "BATCH_BASED" }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl">
+              <select value={addForm.feeType} onChange={(e) => setAddForm((p) => ({ ...p, feeType: e.target.value as "MONTHLY" | "BATCH_BASED" }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl">
                 <option value="MONTHLY">Monthly-based</option>
                 <option value="BATCH_BASED">Batch-based</option>
               </select>
             </Field>
             <Field label="Default fee (₹)">
-              <input type="number" value={addForm.feeAmount} onChange={(e) => setAddForm((p) => ({ ...p, feeAmount: e.target.value }))} placeholder="2000" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+              <input type="number" value={addForm.feeAmount} onChange={(e) => setAddForm((p) => ({ ...p, feeAmount: e.target.value }))} placeholder="2000" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
             </Field>
             {addForm.feeType === "MONTHLY" && (
               <>
                 <Field label="Frequency">
-                  <select value={addForm.frequency} onChange={(e) => setAddForm((p) => ({ ...p, frequency: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl">
+                  <select value={addForm.frequency} onChange={(e) => setAddForm((p) => ({ ...p, frequency: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl">
                     {Object.entries(FREQ_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </Field>
                 <Field label="Classes / cycle">
-                  <input type="number" value={addForm.classesPerCycle} onChange={(e) => setAddForm((p) => ({ ...p, classesPerCycle: e.target.value }))} placeholder="8" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                  <input type="number" value={addForm.classesPerCycle} onChange={(e) => setAddForm((p) => ({ ...p, classesPerCycle: e.target.value }))} placeholder="8" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
                 </Field>
                 <Field label="Fee start date">
-                  <input type="date" value={addForm.feeStartDate} onChange={(e) => setAddForm((p) => ({ ...p, feeStartDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                  <input type="date" value={addForm.feeStartDate} onChange={(e) => setAddForm((p) => ({ ...p, feeStartDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
                 </Field>
               </>
             )}
             <Field label="Start date">
-              <input type="date" value={addForm.startDate} onChange={(e) => setAddForm((p) => ({ ...p, startDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+              <input type="date" value={addForm.startDate} onChange={(e) => setAddForm((p) => ({ ...p, startDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
             </Field>
           </div>
           <Field label="Notes (optional)">
-            <input value={addForm.notes} onChange={(e) => setAddForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Any notes…" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+            <input value={addForm.notes} onChange={(e) => setAddForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Any notes…" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
           </Field>
           {addError && <p className="text-red-600 text-xs">{addError}</p>}
           <div className="flex gap-2 justify-end mt-2">
@@ -709,35 +709,35 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-4">
             <Field label="Fee type">
-              <select value={editForm.feeType} onChange={(e) => setEditForm((p) => ({ ...p, feeType: e.target.value as "MONTHLY" | "BATCH_BASED" }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl">
+              <select value={editForm.feeType} onChange={(e) => setEditForm((p) => ({ ...p, feeType: e.target.value as "MONTHLY" | "BATCH_BASED" }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl">
                 <option value="MONTHLY">Monthly-based</option>
                 <option value="BATCH_BASED">Batch-based</option>
               </select>
             </Field>
             <Field label="Default fee (₹)">
-              <input type="number" value={editForm.feeAmount} onChange={(e) => setEditForm((p) => ({ ...p, feeAmount: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+              <input type="number" value={editForm.feeAmount} onChange={(e) => setEditForm((p) => ({ ...p, feeAmount: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
             </Field>
             {editForm.feeType === "MONTHLY" && (
               <>
                 <Field label="Frequency">
-                  <select value={editForm.frequency} onChange={(e) => setEditForm((p) => ({ ...p, frequency: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl">
+                  <select value={editForm.frequency} onChange={(e) => setEditForm((p) => ({ ...p, frequency: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl">
                     {Object.entries(FREQ_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </Field>
                 <Field label="Classes / cycle">
-                  <input type="number" value={editForm.classesPerCycle} onChange={(e) => setEditForm((p) => ({ ...p, classesPerCycle: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                  <input type="number" value={editForm.classesPerCycle} onChange={(e) => setEditForm((p) => ({ ...p, classesPerCycle: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
                 </Field>
                 <Field label="Fee start date">
-                  <input type="date" value={editForm.feeStartDate} onChange={(e) => setEditForm((p) => ({ ...p, feeStartDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                  <input type="date" value={editForm.feeStartDate} onChange={(e) => setEditForm((p) => ({ ...p, feeStartDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
                 </Field>
               </>
             )}
             <Field label="Start date">
-              <input type="date" value={editForm.startDate} onChange={(e) => setEditForm((p) => ({ ...p, startDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+              <input type="date" value={editForm.startDate} onChange={(e) => setEditForm((p) => ({ ...p, startDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
             </Field>
           </div>
           <Field label="Assigned Batch">
-            <select value={editForm.batchId} onChange={(e) => setEditForm((p) => ({ ...p, batchId: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl">
+            <select value={editForm.batchId} onChange={(e) => setEditForm((p) => ({ ...p, batchId: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl">
               <option value="">No Batch Assigned</option>
               {availableBatches.map(b => (
                 <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
@@ -745,7 +745,7 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
             </select>
           </Field>
           <Field label="Notes (optional)">
-            <input value={editForm.notes} onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+            <input value={editForm.notes} onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
           </Field>
           {editError && <p className="text-red-600 text-xs">{editError}</p>}
           <div className="flex gap-2 justify-end mt-2">
@@ -778,31 +778,31 @@ export function FeesLedger({ initialConfigs, availableStudents, availableBatches
               </Field>
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Batch code">
-                  <input type="text" value={cycleForm.batchCode} onChange={(e) => setCycleForm((p) => ({ ...p, batchCode: e.target.value }))} placeholder="e.g. B-14" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                  <input type="text" value={cycleForm.batchCode} onChange={(e) => setCycleForm((p) => ({ ...p, batchCode: e.target.value }))} placeholder="e.g. B-14" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
                 </Field>
                 <Field label="Amount (₹) *">
-                  <input type="number" value={cycleForm.amount} onChange={(e) => setCycleForm((p) => ({ ...p, amount: e.target.value }))} placeholder="2000" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                  <input type="number" value={cycleForm.amount} onChange={(e) => setCycleForm((p) => ({ ...p, amount: e.target.value }))} placeholder="2000" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
                 </Field>
                 <Field label="Batch name" style={{ gridColumn: "span 2" }}>
-                  <input type="text" value={cycleForm.batchName} onChange={(e) => setCycleForm((p) => ({ ...p, batchName: e.target.value }))} placeholder="e.g. Core 2 Group A" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                  <input type="text" value={cycleForm.batchName} onChange={(e) => setCycleForm((p) => ({ ...p, batchName: e.target.value }))} placeholder="e.g. Core 2 Group A" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
                 </Field>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-4">
               <Field label="Due date">
-                <input type="date" value={cycleForm.dueDate} onChange={(e) => setCycleForm((p) => ({ ...p, dueDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                <input type="date" value={cycleForm.dueDate} onChange={(e) => setCycleForm((p) => ({ ...p, dueDate: e.target.value }))} className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
               </Field>
               <Field label="Classes">
-                <input type="number" value={cycleForm.classes} onChange={(e) => setCycleForm((p) => ({ ...p, classes: e.target.value }))} placeholder="8" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                <input type="number" value={cycleForm.classes} onChange={(e) => setCycleForm((p) => ({ ...p, classes: e.target.value }))} placeholder="8" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
               </Field>
               <Field label="Amount (₹) *">
-                <input type="number" value={cycleForm.amount} onChange={(e) => setCycleForm((p) => ({ ...p, amount: e.target.value }))} placeholder="2000" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+                <input type="number" value={cycleForm.amount} onChange={(e) => setCycleForm((p) => ({ ...p, amount: e.target.value }))} placeholder="2000" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
               </Field>
             </div>
           )}
           <Field label="Notes (optional)">
-            <input value={cycleForm.notes} onChange={(e) => setCycleForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Any notes…" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl" />
+            <input value={cycleForm.notes} onChange={(e) => setCycleForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Any notes…" className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl" />
           </Field>
           {cycleError && <p className="text-red-600 text-xs">{cycleError}</p>}
           <div className="flex gap-2 justify-end mt-2">
@@ -836,7 +836,7 @@ function Modal({ open, onClose, title, children }: { open: boolean; onClose: () 
   if (!open) return null;
   return (
     <div className="fixed inset-0 bg-gray-900/40 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl rounded-t-2xl sm:rounded-2xl p-5 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+      <div className="bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl rounded-t-2xl sm:rounded-2xl p-5 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
         <div className="flex justify-between items-center mb-5">
           <div className="font-serif font-semibold text-xl text-gray-900 dark:text-white">{title}</div>
           <button onClick={onClose} className="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-600 dark:text-gray-300 flex items-center justify-center transition-colors cursor-pointer border-none">✕</button>
@@ -884,10 +884,10 @@ function SearchableStudentSelect({
         onFocus={() => { setOpen(true); setQuery(""); }}
         onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); }}
         onBlur={() => setTimeout(() => setOpen(false), 200)}
-        className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl shadow-sm"
+        className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl shadow-sm"
       />
       {open && (
-        <div className="absolute top-full left-0 right-0 max-h-60 overflow-y-auto bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg mt-1 z-50 shadow-lg">
+        <div className="absolute top-full left-0 right-0 max-h-60 overflow-y-auto bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg mt-1 z-50 shadow-lg">
           {filtered.length === 0 ? (
             <div className="p-3 text-sm text-gray-500 dark:text-gray-400">No students found</div>
           ) : (
@@ -895,7 +895,7 @@ function SearchableStudentSelect({
               <div
                 key={s.profileId}
                 onMouseDown={(e) => { e.preventDefault(); onChange(s.profileId); setQuery(""); setOpen(false); }}
-                className={`p-3 text-sm cursor-pointer border-b border-gray-50 last:border-b-0 hover:bg-gray-50 dark:bg-slate-900/50 transition-colors ${value === s.profileId ? "bg-gray-50 dark:bg-slate-900/50 font-medium" : "bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl"}`}
+                className={`p-3 text-sm cursor-pointer border-b border-gray-50 last:border-b-0 hover:bg-gray-50 dark:bg-slate-900/50 transition-colors ${value === s.profileId ? "bg-gray-50 dark:bg-slate-900/50 font-medium" : "bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl"}`}
               >
                 <div className="text-gray-900 dark:text-white font-medium">{s.name}</div>
                 <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -939,10 +939,10 @@ function SearchableBatchSelect({
         onFocus={() => { setOpen(true); setQuery(""); }}
         onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); }}
         onBlur={() => setTimeout(() => setOpen(false), 200)}
-        className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl shadow-sm"
+        className="border border-gray-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 w-full bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl shadow-sm"
       />
       {open && (
-        <div className="absolute top-full left-0 right-0 max-h-60 overflow-y-auto bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg mt-1 z-50 shadow-lg">
+        <div className="absolute top-full left-0 right-0 max-h-60 overflow-y-auto bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl border border-gray-200 dark:border-slate-800 rounded-lg mt-1 z-50 shadow-lg">
           {filtered.length === 0 ? (
             <div className="p-3 text-sm text-gray-500 dark:text-gray-400">No batches found</div>
           ) : (
@@ -950,7 +950,7 @@ function SearchableBatchSelect({
               <div
                 key={b.id}
                 onMouseDown={(e) => { e.preventDefault(); onChange(b.code, b.name); setQuery(""); setOpen(false); }}
-                className={`p-3 text-sm cursor-pointer border-b border-gray-50 last:border-b-0 hover:bg-gray-50 dark:bg-slate-900/50 transition-colors ${value === b.code ? "bg-gray-50 dark:bg-slate-900/50 font-medium" : "bg-white dark:bg-[#11141c]/90 dark:backdrop-blur-xl"}`}
+                className={`p-3 text-sm cursor-pointer border-b border-gray-50 last:border-b-0 hover:bg-gray-50 dark:bg-slate-900/50 transition-colors ${value === b.code ? "bg-gray-50 dark:bg-slate-900/50 font-medium" : "bg-white dark:bg-[#241910]/90 dark:backdrop-blur-xl"}`}
               >
                 <div className="text-gray-900 dark:text-white font-medium">{b.name}</div>
                 <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">

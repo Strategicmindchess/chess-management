@@ -126,7 +126,7 @@ export function NotificationBell() {
 
       {/* ── Dropdown (dark themed) ── */}
       {open && (
-        <div className="fixed left-4 right-4 top-20 sm:left-auto sm:absolute sm:right-0 sm:top-full mt-3 sm:w-[390px] max-w-[390px] bg-[#1a1f2e] border border-slate-700/60 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+        <div className="fixed left-4 right-4 top-20 sm:left-auto sm:absolute sm:right-0 sm:top-full mt-3 sm:w-[390px] max-w-[390px] bg-[#2b1d15] border border-slate-700/60 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700/60 bg-[#141821]">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">

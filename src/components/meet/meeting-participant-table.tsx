@@ -39,7 +39,7 @@ export function MeetingParticipantTable({ participants }: MeetingParticipantTabl
             <th className="px-4 py-3 text-center">Sessions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#11141c]">
+        <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#241910]">
           {participants.map((p) => (
             <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
               <td className="px-4 py-3">

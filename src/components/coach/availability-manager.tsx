@@ -108,7 +108,7 @@ export function AvailabilityManager({
   return (
     <div className="flex flex-col md:flex-row min-h-[600px]">
       {/* Calendar Pane */}
-      <div className="w-full md:w-[380px] border-r border-slate-200/90 dark:border-slate-700/50 bg-slate-50/70 dark:bg-[#111723]/30 p-6">
+      <div className="w-full md:w-[380px] border-r border-slate-200/90 dark:border-slate-700/50 bg-slate-50/70 dark:bg-[#241910]/30 p-6">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center">
             <CalendarIcon className="w-5 h-5 mr-2 text-brand-600 dark:text-brand-500" />
@@ -189,7 +189,7 @@ export function AvailabilityManager({
         <div className="space-y-6 max-w-md">
           {/* Add Slot Form — only show for today or future */}
           {!isBefore(startOfDay(selectedDate), today) && (
-          <form onSubmit={handleAddSlot} className="bg-slate-50/80 dark:bg-[#111723]/50 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-700/50 space-y-4 shadow-xs">
+          <form onSubmit={handleAddSlot} className="bg-slate-50/80 dark:bg-[#241910]/50 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-700/50 space-y-4 shadow-xs">
             <h4 className="font-semibold text-slate-900 dark:text-white">Add Time Slot</h4>
             <div className="flex items-center gap-3">
               <div className="flex-1">
@@ -199,7 +199,7 @@ export function AvailabilityManager({
                   type="time" 
                   value={startTime}
                   onChange={e => setStartTime(e.target.value)}
-                  className="mt-1 bg-white dark:bg-[#11141c]/90 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200"
+                  className="mt-1 bg-white dark:bg-[#241910]/90 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200"
                 />
               </div>
               <span className="text-slate-400 dark:text-slate-500 mt-5">-</span>
@@ -210,7 +210,7 @@ export function AvailabilityManager({
                   type="time" 
                   value={endTime}
                   onChange={e => setEndTime(e.target.value)}
-                  className="mt-1 bg-white dark:bg-[#11141c]/90 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200"
+                  className="mt-1 bg-white dark:bg-[#241910]/90 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200"
                 />
               </div>
             </div>
@@ -246,13 +246,13 @@ export function AvailabilityManager({
             </h4>
             
             {selectedDateSlots.length === 0 ? (
-              <div className="text-center py-8 bg-slate-50/70 dark:bg-[#111723]/30 border border-slate-200/90 dark:border-slate-700/50 rounded-xl border-dashed">
+              <div className="text-center py-8 bg-slate-50/70 dark:bg-[#241910]/30 border border-slate-200/90 dark:border-slate-700/50 rounded-xl border-dashed">
                 <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">No availability set for this date.</p>
               </div>
             ) : (
               <div className="space-y-2">
                 {selectedDateSlots.map(slot => (
-                  <div key={slot.id} className="flex items-center justify-between p-3.5 bg-slate-50/80 dark:bg-[#111723]/80 border border-slate-200/90 dark:border-slate-700/50 rounded-xl shadow-xs transition-colors">
+                  <div key={slot.id} className="flex items-center justify-between p-3.5 bg-slate-50/80 dark:bg-[#241910]/80 border border-slate-200/90 dark:border-slate-700/50 rounded-xl shadow-xs transition-colors">
                     <span className="font-semibold text-slate-800 dark:text-slate-200 text-sm">
                       {slot.startTime} – {slot.endTime}
                     </span>

@@ -128,7 +128,7 @@ export function CoachPolicyCard() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="group relative rounded-2xl bg-white dark:bg-[#111723]/80 backdrop-blur-xl border border-blue-200/80 dark:border-blue-500/20 p-5 overflow-hidden hover:border-blue-400 dark:hover:border-blue-500/50 transition-colors shadow-xs dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
+    <div className="group relative rounded-2xl bg-white dark:bg-[#241910]/80 backdrop-blur-xl border border-blue-200/80 dark:border-blue-500/20 p-5 overflow-hidden hover:border-blue-400 dark:hover:border-blue-500/50 transition-colors shadow-xs dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
       <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-[30px] -mr-10 -mt-10 pointer-events-none" />
       <div className="flex items-center justify-between mb-4">
         <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/20 flex items-center justify-center border border-blue-200/60 dark:border-blue-500/30">

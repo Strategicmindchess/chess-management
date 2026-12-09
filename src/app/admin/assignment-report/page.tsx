@@ -18,7 +18,7 @@ export default async function AdminAssignmentReportPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/admin">
-          <Button variant="ghost" className="p-2 h-auto hover:bg-[#1a1f2e] text-slate-400 hover:text-white">
+          <Button variant="ghost" className="p-2 h-auto hover:bg-[#2b1d15] text-slate-400 hover:text-white">
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </Link>
