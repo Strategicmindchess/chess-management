@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 68" fill="none">
+  <!-- Startup India Logo SVG -->
+  <text x="5" y="44" font-family="'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="900" fill="#0b2545" letter-spacing="-0.5">#startup</text>
+  <text x="146" y="44" font-family="'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="900" fill="#F47920" letter-spacing="-0.5">india</text>
+  <!-- Tri-color accent bars -->
+  <path d="M232 20 C242 16, 256 18, 268 28" stroke="#F47920" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M236 27 C245 24, 258 26, 270 37" stroke="#138808" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="236" cy="18" r="3" fill="#000088"/>
+</svg>

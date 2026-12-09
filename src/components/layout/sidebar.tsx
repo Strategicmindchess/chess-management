@@ -6,21 +6,53 @@ import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/enums";
 import { NAV_SECTIONS, NAV_ITEMS } from "./nav-config";
 import { X, Loader2, ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export function Sidebar({
   role,
   roleLabel,
+  hasBatch = true,
   mobileOpen,
   onClose,
 }: {
   role: Role;
   roleLabel: string;
+  /** For STUDENT: whether the user is enrolled in any batch. Drives member-vs-student nav. */
+  hasBatch?: boolean;
   mobileOpen?: boolean;
   onClose?: () => void;
 }) {
   const pathname = usePathname();
-  const sections = NAV_SECTIONS[role] || [{ items: NAV_ITEMS[role] }];
+
+  // Filter nav items by member/batched state (STUDENT role only).
+  // Memoized so the reference is stable across renders — otherwise the
+  // "auto-expand dropdown" effect below would loop forever on setState.
+  const sections = useMemo(() => {
+    const raw = NAV_SECTIONS[role] || [{ items: NAV_ITEMS[role] }];
+    return raw
+      .map((section) => ({
+        ...section,
+        items: section.items
+          .filter((item) => {
+            if (item.batchOnly && !hasBatch) return false;
+            if (item.memberOnly && hasBatch) return false;
+            return true;
+          })
+          .map((item) =>
+            item.subItems
+              ? {
+                  ...item,
+                  subItems: item.subItems.filter((sub) => {
+                    if (sub.batchOnly && !hasBatch) return false;
+                    if (sub.memberOnly && hasBatch) return false;
+                    return true;
+                  }),
+                }
+              : item,
+          ),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [role, hasBatch]);
   const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
   const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>({});
 

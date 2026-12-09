@@ -214,7 +214,7 @@ export function AdminTodayClassesView({ isModal = false, onClose }: AdminTodayCl
           <span className="text-[10px] text-emerald-500/80">Already notified via WhatsApp</span>
         </div>
         <div className="bg-amber-950/20 border border-amber-500/30 rounded-xl p-3.5">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-amber-400">Pending</span>
+          <span className="text-[11px] font-medium uppercase tracking-wider text-amber-400">Pending reminders</span>
           <div className="text-2xl font-bold text-amber-400 mt-0.5">{pendingCount}</div>
           <span className="text-[10px] text-amber-500/80">Awaiting reminder dispatch</span>
         </div>
@@ -253,7 +253,7 @@ export function AdminTodayClassesView({ isModal = false, onClose }: AdminTodayCl
                 statusFilter === 'PENDING' ? 'bg-amber-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Pending ({pendingCount})
+              Pending reminders ({pendingCount})
             </button>
             <button
               onClick={() => setStatusFilter('REMINDED')}

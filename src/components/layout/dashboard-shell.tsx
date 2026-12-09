@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { NavigationProgress } from "./navigation-progress";
+import { PsychologyCoach } from "./psychology-coach";
 import type { Role } from "@/lib/enums";
 
 // `role` is a plain string, not the rendered nav items (which reference icon
@@ -17,18 +18,22 @@ export function DashboardShell({
   roleLabel,
   userName,
   userEmail,
+  hasBatch = true,
   children,
 }: {
   role: Role;
   roleLabel: string;
   userName: string;
   userEmail: string;
+  /** For STUDENT: whether the user is enrolled in any batch. Drives member-vs-student nav. */
+  hasBatch?: boolean;
   children: ReactNode;
 }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#faf5ef] dark:bg-[#1d140f]">
+      <PsychologyCoach />
       {/* Global page-transition progress bar */}
       <NavigationProgress />
       <div className="flex min-h-screen min-w-0 flex-col relative">
@@ -47,6 +52,7 @@ export function DashboardShell({
           <Sidebar
             role={role}
             roleLabel={roleLabel}
+            hasBatch={hasBatch}
             mobileOpen={mobileSidebarOpen}
             onClose={() => setMobileSidebarOpen(false)}
           />

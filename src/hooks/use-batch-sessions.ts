@@ -30,12 +30,13 @@ export type BatchSession = {
  *   invalidateBatchSessions(batchId)
  */
 export function useBatchSessions(batchId: string | null) {
-  const { data, error, isLoading } = useSWR<{ sessions: BatchSession[] }>(
+  const { data, error, isLoading } = useSWR<{ sessions: BatchSession[]; students: { id: string; name: string }[] }>(
     batchSessionsKey(batchId)
   );
 
   return {
     sessions: data?.sessions ?? [],
+    students: data?.students ?? [],
     isLoading,
     error,
   };

@@ -1,0 +1,33 @@
+/// Masterclass (55 min) booking request submitted by a student/member.
+/// Admin reviews and updates status under Support Tickets.
+model MasterclassBooking {
+  id              String                    @id @default(cuid())
+  userId          String
+  fullName        String
+  chessLevel      DemoChessLevel
+  chessComRating  Int?
+  fideRating      Int?
+  dateOfBirth     DateTime
+  city            String
+  contactNumber   String
+  whatsappNumber  String
+  email           String
+  preferredTopic  String?
+  status          MasterclassBookingStatus  @default(PENDING)
+  adminNote       String?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+  user            User                      @relation("UserMasterclassBookings", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@map("masterclass_bookings")
+}
+
+enum MasterclassBookingStatus {
+  PENDING
+  CONTACTED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}

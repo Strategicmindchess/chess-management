@@ -34,6 +34,8 @@ model User {
   referralsSent           ReferralAttribution[]    @relation("UserReferralsSent")
   referralReceived        ReferralAttribution?     @relation("UserReferralReceived")
   rewardClaims            RewardClaim[]            @relation("UserRewardClaims")
+  demoBookings            DemoBooking[]            @relation("UserDemoBookings")
+  masterclassBookings     MasterclassBooking[]     @relation("UserMasterclassBookings")
 
   @@map("users")
 }

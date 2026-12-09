@@ -1,0 +1,38 @@
+/// Demo class booking request submitted by a student (member) who is not
+/// yet assigned to any batch. Visible to admin under Support Tickets.
+model DemoBooking {
+  id              String              @id @default(cuid())
+  userId          String
+  fullName        String
+  chessLevel      DemoChessLevel
+  chessComRating  Int?
+  fideRating      Int?
+  dateOfBirth     DateTime
+  city            String
+  contactNumber   String
+  whatsappNumber  String
+  email           String
+  status          DemoBookingStatus   @default(PENDING)
+  adminNote       String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  user            User                @relation("UserDemoBookings", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@map("demo_bookings")
+}
+
+enum DemoChessLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum DemoBookingStatus {
+  PENDING
+  CONTACTED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
