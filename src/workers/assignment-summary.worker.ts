@@ -10,7 +10,7 @@
 
 import { Worker, type Job } from 'bullmq';
 import { connection } from '@/workers/queue';
-import { QUEUE_NAMES, POINTS } from '@/lib/leaderboard-config';
+import { QUEUE_NAMES } from '@/lib/leaderboard-config';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import type { AssignmentSummaryJobData } from './leaderboard.queues';
@@ -46,13 +46,14 @@ export async function processAssignmentSummary(job: Job<AssignmentSummaryJobData
 
   let processedCount = 0;
 
-  // Query all assignments assigned in this period and their student statuses
-  // We use batchAssignment.assignedAt to scope the assignment to the period
+  // Query assignments released during this period. `releasedAt` is the time a
+  // student can actually complete an assignment; `assignedAt` may predate the
+  // class release and caused valid completions to be omitted from the score.
   const studentAssignmentsInPeriod = await prisma.studentAssignment.findMany({
     where: {
       studentProfileId: { in: studentIds },
       batchAssignment: {
-        assignedAt: {
+        releasedAt: {
           gte: periodStart,
           lte: periodEnd,
         },

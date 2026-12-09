@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
-import { withLogging } from "../../../../../lib/api-logger";
+import { withLogging } from "@/lib/api-logger";
 
 // ─── POST /api/notifications/[id]/read ────────────────────────────────────────
 // Mark a single notification as read.
-export let POST = withLogging(async function(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withLogging(async function(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     let user: Awaited<ReturnType<typeof requireRole>>;
     try {

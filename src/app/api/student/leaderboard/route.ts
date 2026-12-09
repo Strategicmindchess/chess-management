@@ -12,6 +12,14 @@ export let GET = withLogging(async function(req: NextRequest) {
     const user = await requireRole([Role.STUDENT]);
 
     try {
+    const enrollment = await prisma.batchStudent.findFirst({
+      where: { student: { userId: user.id }, batch: { isActive: true } },
+      select: { id: true },
+    });
+    if (!enrollment) {
+      return NextResponse.json({ error: "Join an active batch to access the leaderboard" }, { status: 403 });
+    }
+
     const [studentProfile, monthlyData, weeklyData, refreshStatus, coachFeedback] = await Promise.all([
       prisma.studentProfile.findUnique({
         where: { userId: user.id },

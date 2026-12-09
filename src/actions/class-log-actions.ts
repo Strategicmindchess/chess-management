@@ -327,6 +327,74 @@ export async function submitClassLog(input: SubmitClassLogInput) {
   }
 }
 
+/** Admin-only attendance entry for a session when the coach cannot submit the log. */
+export async function adminMarkClassAttendance(input: SubmitClassLogInput) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== Role.ADMIN) return { success: false, error: "Unauthorized" };
+
+  const result = submitClassLogSchema.safeParse(input);
+  if (!result.success) return { success: false, error: "Invalid input data" };
+  const data = result.data;
+
+  try {
+    const instance = await prisma.classInstance.findUnique({
+      where: { id: data.classInstanceId },
+      include: { batch: { select: { id: true, coachProfileId: true, payoutRate: true } } },
+    });
+    if (!instance) return { success: false, error: "Class session not found" };
+    if (instance.status === "COMPLETED") return { success: false, error: "Attendance already marked for this class" };
+    if (instance.status === "CANCELLED") return { success: false, error: "Cannot mark attendance for a cancelled class" };
+    const coachProfileId = (instance as any).coachProfileId ?? instance.batch.coachProfileId;
+    if (!coachProfileId) return { success: false, error: "No coach is assigned to this class" };
+
+    const validStudentIds = await prisma.batchStudent.findMany({
+      where: { batchId: instance.batchId }, select: { studentProfileId: true },
+    });
+    const allowed = new Set(validStudentIds.map((student) => student.studentProfileId));
+    if (data.attendance.some((record) => !allowed.has(record.studentId))) {
+      return { success: false, error: "Attendance contains a student outside this batch" };
+    }
+    const joinEvent = await prisma.classJoinEvent.findFirst({
+      where: { classInstanceId: instance.id, coachProfileId },
+      orderBy: { joinedAt: "asc" }, select: { joinedAt: true },
+    });
+    const now = new Date();
+    await prisma.$transaction(async (tx) => {
+      const log = await tx.classLog.create({
+        data: {
+          batchId: instance.batchId,
+          coachProfileId,
+          date: instance.date,
+          topicCovered: data.topicCovered,
+          durationMins: data.durationMins,
+          payoutAmount: (instance as any).coachPay ?? instance.batch.payoutRate,
+          coachClassTaken: coachProfileId,
+          attendanceMarkedAt: now,
+          coachJoinedAt: joinEvent?.joinedAt ?? null,
+        } as any,
+      });
+      await tx.classInstance.update({
+        where: { id: instance.id },
+        data: { status: "COMPLETED", classLogId: log.id, completedAt: now },
+      });
+      if (data.attendance.length) await tx.attendanceRecord.createMany({
+        data: data.attendance.map((record) => ({ classLogId: log.id, studentProfileId: record.studentId, status: record.status })),
+      });
+    });
+
+    revalidatePath("/admin/today-classes");
+    revalidatePath("/admin/attendance");
+    revalidatePath("/admin/attendance/batch");
+    revalidatePath(`/admin/attendance/batch/${instance.batchId}`);
+    revalidatePath("/teacher/attendance");
+    revalidatePath("/student/my-classes");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Admin attendance submission failed:", error);
+    return { success: false, error: error.message || "Failed to submit attendance" };
+  }
+}
+
 export async function getBatchClassLogs(batchId: string) {
   const user = await getCurrentUser();
   if (!user || user.role !== Role.ADMIN) {

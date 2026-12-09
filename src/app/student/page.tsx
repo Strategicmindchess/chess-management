@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCachedStudentChocolateStatus } from "@/actions/chocolate-actions";
 import { getLeaderboard, getStudentLeaderboardEntry } from "@/actions/leaderboard/leaderboard-actions";
 import { StudentDashboardView } from "@/components/student/dashboard-view";
+import { MemberDashboard } from "@/components/student/member-dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,11 @@ async function safe<T>(p: Promise<T>, fallback: T): Promise<T> {
 
 export default async function StudentDashboardPage() {
   const user = await requireRole([Role.STUDENT]);
+
+  // Member view: user is signed up but not yet enrolled in any batch.
+  if (!user.hasBatch) {
+    return <MemberDashboard firstName={user.name.split(" ")[0]} />;
+  }
 
   const studentProfile = await prisma.studentProfile.findUnique({
     where: { userId: user.id },

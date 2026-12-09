@@ -6,6 +6,37 @@ import { Role } from "@/lib/enums";
 import { revalidatePath } from "next/cache";
 import { getCurrentPeriod } from "@/lib/leaderboard-period";
 
+async function refreshCurrentAssignmentScore(studentProfileId: string) {
+  const { periodStart, periodEnd } = getCurrentPeriod("MONTHLY");
+  const assignments = await prisma.studentAssignment.findMany({
+    where: {
+      studentProfileId,
+      batchAssignment: {
+        releasedAt: { gte: periodStart, lte: periodEnd },
+      },
+    },
+    select: { status: true, completionLevel: true },
+  });
+
+  const completedCount = assignments.filter(
+    (assignment) => assignment.status === "COMPLETED" || assignment.completionLevel === "FULLY_DONE"
+  ).length;
+  const completionRatio = assignments.length ? completedCount / assignments.length : 0;
+  const score = completionRatio === 1 ? 100 : completionRatio >= 0.5 ? 50 : 0;
+
+  await prisma.assignmentScore.upsert({
+    where: {
+      studentProfileId_periodType_periodStart: {
+        studentProfileId,
+        periodType: "MONTHLY",
+        periodStart,
+      },
+    },
+    create: { studentProfileId, periodType: "MONTHLY", periodStart, totalAssignments: assignments.length, completedCount, score },
+    update: { totalAssignments: assignments.length, completedCount, score },
+  });
+}
+
 export interface GetStudentAssignmentsOptions {
   status?: "PENDING" | "HALF_DONE" | "FULLY_DONE" | "ALL";
   page?: number;
@@ -288,6 +319,11 @@ export async function updateAssignmentStatus(
         completedAt,
       },
     });
+
+    // Persist the assignment points in the request itself. The queue remains
+    // responsible for recalculating the overall leaderboard, but a delayed or
+    // unavailable worker can no longer leave a completed assignment at 0.
+    await refreshCurrentAssignmentScore(profile.id);
 
     // Revalidate paths so cached UI updates immediately
     revalidatePath("/student");

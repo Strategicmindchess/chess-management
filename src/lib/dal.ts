@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { isDynamicServerError } from "next/dist/client/components/hooks-server-context";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
 import { ROLE_HOME_PATH } from "@/lib/constants";
@@ -18,6 +19,7 @@ export const verifySession = cache(async () => {
     const { accessToken, refreshToken } = await readAuthCookies();
     session = await resolveSession(accessToken, refreshToken);
   } catch (error) {
+    if (isDynamicServerError(error)) throw error;
     console.error("Error verifying session:", error);
   }
 
@@ -47,6 +49,11 @@ export const getCurrentUser = cache(async () => {
         role: true,
         phone: true,
         isActive: true,
+        studentProfile: {
+          select: {
+            enrollments: { select: { id: true }, take: 1 },
+          },
+        },
       },
     });
   } catch (error) {
@@ -57,7 +64,10 @@ export const getCurrentUser = cache(async () => {
     redirect("/api/auth/clear-session");
   }
 
-  return user;
+  const hasBatch = Boolean(user.studentProfile?.enrollments?.length);
+  const { studentProfile: _omit, ...rest } = user;
+
+  return { ...rest, hasBatch };
 });
 
 /**

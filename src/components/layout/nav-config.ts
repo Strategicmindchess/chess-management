@@ -14,6 +14,7 @@ import {
   Send,
   Shield,
   GraduationCap,
+  Award,
 } from "lucide-react";
 import { Role } from "@/lib/enums";
 
@@ -21,6 +22,10 @@ export interface NavSubItem {
   href: string;
   label: string;
   badge?: string;
+  /** If true, hidden for STUDENTS who are not yet enrolled in any batch (members). */
+  batchOnly?: boolean;
+  /** If true, visible only for members (STUDENTS with no batch yet). */
+  memberOnly?: boolean;
 }
 
 export interface NavItem {
@@ -29,6 +34,10 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
   subItems?: NavSubItem[];
+  /** If true, hidden for STUDENTS who are not yet enrolled in any batch (members). */
+  batchOnly?: boolean;
+  /** If true, visible only for members (STUDENTS with no batch yet). */
+  memberOnly?: boolean;
 }
 
 export interface NavSection {
@@ -58,6 +67,7 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
           ],
         },
         { href: "/admin/courses", label: "Courses & Videos", icon: PlaySquare },
+        { href: "/admin/certificates", label: "Certificate Studio", icon: Award },
       ],
     },
     {
@@ -113,7 +123,16 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
     {
       title: "Operations & Tools",
       items: [
-        { href: "/admin/tickets", label: "Support Tickets", icon: ClipboardCheck },
+        {
+          href: "/admin/tickets",
+          label: "Support Tickets",
+          icon: ClipboardCheck,
+          subItems: [
+            { href: "/admin/tickets", label: "All Tickets" },
+            { href: "/admin/tickets/demo-bookings", label: "Demo Bookings" },
+            { href: "/admin/tickets/masterclass-bookings", label: "Masterclass Bookings" },
+          ],
+        },
         {
           href: "/admin/communications",
           label: "Communications",
@@ -174,16 +193,24 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       title: "Learning Portal",
       items: [
         { href: "/student", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/student/my-classes", label: "My Classroom", icon: CalendarDays },
-        { href: "/student/assignments", label: "Assignments", icon: GraduationCap },
+        { href: "/student/my-classes", label: "My Classroom", icon: CalendarDays, batchOnly: true },
+        { href: "/student/assignments", label: "Assignments", icon: GraduationCap, batchOnly: true },
         { href: "/student/courses", label: "Courses", icon: PlaySquare },
+      ],
+    },
+    {
+      title: "Book a Class",
+      items: [
+        { href: "/student/demo-class", label: "Book Demo Class", icon: CalendarDays, memberOnly: true },
+        { href: "/student/masterclass", label: "Book Masterclass", icon: GraduationCap, memberOnly: true },
       ],
     },
     {
       title: "Progress & Community",
       items: [
-        { href: "/student/leaderboard", label: "Leaderboard", icon: Trophy },
-        { href: "/student/profile", label: "Student Passport", icon: Shield },
+        { href: "/student/leaderboard", label: "Leaderboard", icon: Trophy, batchOnly: true },
+        { href: "/student/profile", label: "Student Passport", icon: Shield, batchOnly: true },
+        { href: "/student/certificates", label: "Certificates", icon: Award, batchOnly: true },
         { href: "/student/earn", label: "Earn with SMC", icon: Gift },
       ],
     },

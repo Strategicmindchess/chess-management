@@ -7,16 +7,16 @@ import Link from "next/link";
 import { ChevronRight, CalendarDays, Users } from "lucide-react";
 import { Suspense } from "react";
 import { AttendanceSearchBar } from "@/components/admin/attendance/search-bar";
+import { DateWiseAttendance } from "@/components/admin/attendance/date-wise-attendance";
 
 export default async function AttendanceBatchListPage({
   searchParams
 }: {
-  searchParams: Promise<{ query?: string }>;
+  searchParams: Promise<{ query?: string; date?: string; status?: string }>;
 }) {
   await requireRole([Role.ADMIN]);
   
-  const { query } = await searchParams;
-
+  const { query, date, status } = await searchParams;
   const batches = await prisma.batch.findMany({
     where: { 
       isActive: true,
@@ -30,7 +30,9 @@ export default async function AttendanceBatchListPage({
   });
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-8 max-w-5xl">
+      <DateWiseAttendance date={date} status={status} />
+      <section className="space-y-6">
       <div className="flex justify-between items-end border-b border-slate-200 dark:border-slate-800 dark:border-slate-800 pb-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white dark:text-white">Attendance by Batch</h1>
@@ -81,7 +83,9 @@ export default async function AttendanceBatchListPage({
           </Link>
         ))}
       </div>
+      </section>
     </div>
   );
 }
+
 

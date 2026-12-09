@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/dal";
+import { requireBatchStudent } from "@/lib/member";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -7,6 +8,7 @@ import { ClassSessionCard } from "@/components/dashboard/class-session-card";
 
 export default async function StudentUpcomingClassesPage() {
   const user = await requireRole([Role.STUDENT]);
+  await requireBatchStudent(user.id);
 
   const studentProfile = await prisma.studentProfile.findUnique({
     where: { userId: user.id }

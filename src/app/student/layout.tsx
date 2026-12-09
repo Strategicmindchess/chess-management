@@ -18,8 +18,9 @@ export default async function StudentLayout({
       roleLabel={ROLE_LABEL.STUDENT}
       userName={user.name}
       userEmail={user.email}
+      hasBatch={user.hasBatch}
     >
-      <MandatoryFeedbackModal />
+      {user.hasBatch && <MandatoryFeedbackModal />}
       {children}
     </DashboardShell>
   );
