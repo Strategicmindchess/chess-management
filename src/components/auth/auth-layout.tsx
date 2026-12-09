@@ -18,8 +18,9 @@ export function AuthLayout({
 
       <div className="relative w-full max-w-md">
         <div className="mb-6 text-center text-[#382316] dark:text-[#f8efe2]">
-          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-[#eadcc8] bg-[#382316] shadow-md">
-            <Image src="/image.png" alt="SMC Logo" width={64} height={64} className="h-full w-full object-contain" />
+          <div className="mx-auto mb-3 inline-flex h-[84px] items-center justify-center overflow-hidden rounded-2xl border border-[#eadcc8] bg-[#1c1108] px-4 shadow-md">
+            {/* Logo is white-on-black; screen blending drops the black onto the dark tile. */}
+            <Image src="/image.png" alt="SMC Logo" width={302} height={171} className="h-[84px] w-auto object-contain mix-blend-screen" priority />
           </div>
           <p className="text-sm font-medium text-[#695746] dark:text-[#d0bda5]">
             Strategic Mind Chess
