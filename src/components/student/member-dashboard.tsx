@@ -1,3 +1,4 @@
+import { AcademyDocumentCard } from "@/components/academy-document-card";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, GraduationCap, Gift, Sparkles } from "lucide-react";
 import { format } from "date-fns";
@@ -97,6 +98,11 @@ export function MemberDashboard({ firstName }: Props) {
           enrolls you in a batch, you&apos;ll see your classes, assignments, leaderboard and
           chocolate challenge right here.
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <AcademyDocumentCard title="SMC Chess Level Assessment" description="View or download the chess level assessment before your demo or masterclass." document="level-assessment" />
+        <AcademyDocumentCard title="Holiday Policy 2027" description="Check the academy's official holiday policy for 2027." document="holiday-policy" />
       </div>
 
       {/* Action cards */}

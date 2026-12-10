@@ -2,6 +2,9 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/member-documents/*": ["./docs/member-documents/*.pdf"],
+  },
   turbopack: {
     root: path.join(__dirname),
   },

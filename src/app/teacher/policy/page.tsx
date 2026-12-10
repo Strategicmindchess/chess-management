@@ -25,7 +25,7 @@ export default async function CoachPolicyPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">Compliance &amp; Penalty Policy</h1>
         <p className="text-slate-600 dark:text-slate-400 text-sm">
-          Review all academy rules carefully. These policies are enforced automatically via the portal.
+          Review all academy rules carefully. View or download the latest official policy documents below.
         </p>
       </div>
 
