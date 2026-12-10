@@ -7,9 +7,12 @@ import { recordClassJoinTime } from "@/actions/join-class-actions";
 export function JoinClassButton({
   meetLink,
   classInstanceId,
+  highlighted = true,
 }: {
   meetLink: string;
   classInstanceId: string;
+  /** Solid gold when the class is live; outlined otherwise. */
+  highlighted?: boolean;
 }) {
   const [clicked, setClicked] = useState(false);
 
@@ -27,9 +30,9 @@ export function JoinClassButton({
       target="_blank"
       rel="noopener noreferrer"
       onClick={handleClick}
-      className="inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 h-10 px-4 text-sm bg-amber-400 hover:bg-amber-500 text-amber-950 w-full sm:w-auto shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+      className={`inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[15px] font-semibold transition ${highlighted ? "bg-[#c8892a] text-white shadow-[0_6px_14px_-4px_rgba(168,116,18,0.55)] hover:bg-[#b07720]" : "border border-[#1a1714]/70 bg-white text-[#1a1714] hover:bg-[#f8f1e6]"}`}
     >
-      <Video className="w-4 h-4 mr-2" /> Join
+      <Video className="h-5 w-5" /> Join Class
     </a>
   );
 }

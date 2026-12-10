@@ -1,8 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { getISTDayBounds } from "@/lib/timezone";
-import { CalendarDays, ArrowRight, Users, Video } from "lucide-react";
+import { getISTDayBounds, isClassLive, isClassPast, formatClassTiming } from "@/lib/timezone";
+import { CalendarDays, ArrowRight, Users } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { JoinClassButton } from "./join-class-button";
 import { NotifyStudentsButton } from "@/components/coach/notify-students-button";
 
@@ -45,50 +44,55 @@ export async function TodayBatches({ coachUserId }: { coachUserId: string }) {
   });
 
   return (
-    <div className="group rounded-2xl bg-white dark:bg-[#2b1d15]/90 backdrop-blur-xl border border-slate-200/90 dark:border-purple-500/20 p-6 flex flex-col relative overflow-hidden shadow-xs hover:shadow-md dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:border-purple-300 dark:hover:border-purple-500/50 transition-all h-full">
-      <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-[30px] -mr-10 -mt-10 pointer-events-none" />
-      <div className="flex items-center justify-between mb-6 relative z-10">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="w-5 h-5 text-brand-600 dark:text-brand-400" />
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Today's Batches</h2>
+    <div className="smc-card flex h-full flex-col p-5 sm:p-6">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <CalendarDays className="h-7 w-7 shrink-0 text-[#1a1714]" strokeWidth={1.6} />
+          <h2 className="smc-serif text-[22px] font-bold sm:text-[26px]">Today&apos;s Classes</h2>
         </div>
-        <Link href="/teacher/batches" className="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 flex items-center gap-1 font-semibold">
-          View All <ArrowRight className="w-4 h-4" />
+        <Link href="/teacher/batches" className="flex shrink-0 items-center gap-1.5 text-[15px] font-semibold text-[#1a1714] hover:text-[#a87412]">
+          View All <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
 
-      <div className="space-y-3 flex-1 flex flex-col justify-start relative z-10">
+      <div className="flex flex-1 flex-col gap-3">
         {todaysClasses.length === 0 ? (
-          <div className="flex flex-col items-center justify-center flex-1 py-8 text-center bg-slate-50 dark:bg-slate-900/30 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-            <p className="text-slate-500 dark:text-slate-400 font-medium">No classes scheduled for today.</p>
+          <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#e7dac6] bg-[#fbf6ee] py-10 text-center">
+            <CalendarDays className="mb-2 h-9 w-9 text-[#c9b597]" />
+            <p className="font-medium text-[#7a6e62]">No classes scheduled for today.</p>
           </div>
         ) : (
           todaysClasses.map((cls) => {
-            const nowTime = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
-            const isLive = nowTime >= cls.startTime && nowTime <= cls.endTime;
-            const isPast = nowTime > cls.endTime;
+            const isLive = isClassLive(cls.date, cls.startTime, cls.endTime);
+            const isPast = !isLive && isClassPast(cls.date, cls.endTime);
 
             return (
-              <div key={cls.id} className={`bg-slate-50/80 hover:bg-slate-100/70 dark:bg-slate-900/50 dark:hover:bg-slate-900/80 border ${isLive ? 'border-emerald-300 dark:border-emerald-500/30 shadow-xs dark:shadow-[0_0_15px_rgba(16,185,129,0.15)]' : 'border-slate-200/80 dark:border-slate-800'} rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors`}>
-                <div className="flex items-center gap-3">
-                  <div className={`px-3 py-1 rounded-full text-xs font-bold border ${isLive
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/30'
-                    : isPast
-                      ? 'bg-slate-200/80 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                      : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30'
-                    }`}>
-                    {isLive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-1.5 animate-pulse" />}
-                    {isLive ? 'Live' : isPast ? 'Past' : 'Upcoming'}
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5 font-medium">{cls.startTime} – {cls.endTime}</p>
-                    <p className="text-slate-900 dark:text-white font-semibold">{cls.batch.name}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1 font-medium">
-                      <Users className="w-3.5 h-3.5" /> {cls.batch.students.length} Students
+              <div
+                key={cls.id}
+                className={`flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center ${isLive ? "bg-[#f8eedd]" : "bg-transparent"}`}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-4">
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-bold ${
+                      isLive
+                        ? "bg-[#e3f4e1] text-[#1d7a35]"
+                        : isPast
+                          ? "bg-[#efe7dc] text-[#7a6e62]"
+                          : "bg-[#ece6f7] text-[#5b4a99]"
+                    }`}
+                  >
+                    {isLive && <span className="h-2 w-2 animate-pulse rounded-full bg-[#22a447]" />}
+                    {isLive ? "Live Now" : isPast ? "Done" : "Upcoming"}
+                  </span>
+                  <div className="min-w-0 border-l-2 border-[#e0a43a] pl-4">
+                    <p className="whitespace-nowrap text-[13px] font-medium text-[#4a4038]">{formatClassTiming(cls.startTime, cls.endTime)}</p>
+                    <p className="line-clamp-2 break-words text-[17px] font-bold leading-snug text-[#1a1714]">{cls.batch.name}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-[13px] font-medium text-[#4a4038]">
+                      <Users className="h-4 w-4" /> {cls.batch.students.length} Students
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                   <NotifyStudentsButton
                     classInstanceId={cls.id}
                     batchId={cls.batchId}
@@ -107,11 +111,9 @@ export async function TodayBatches({ coachUserId }: { coachUserId: string }) {
                     isCancelled={cls.status === 'CANCELLED'}
                   />
                   {cls.batch.meetLink ? (
-                    <JoinClassButton meetLink={cls.batch.meetLink} classInstanceId={cls.id} />
+                    <JoinClassButton meetLink={cls.batch.meetLink} classInstanceId={cls.id} highlighted={isLive} />
                   ) : (
-                    <Button variant="secondary" className="bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 w-full sm:w-auto cursor-not-allowed">
-                      No Link
-                    </Button>
+                    <span className="rounded-full border border-[#e7dac6] px-4 py-2 text-sm font-semibold text-[#a8957f]">No Link</span>
                   )}
                 </div>
               </div>
@@ -125,11 +127,11 @@ export async function TodayBatches({ coachUserId }: { coachUserId: string }) {
 
 export function TodayBatchesSkeleton() {
   return (
-    <div className="group rounded-2xl bg-white dark:bg-[#2b1d15]/90 backdrop-blur-xl border border-slate-200 dark:border-purple-500/20 p-6 flex flex-col relative overflow-hidden shadow-xs h-full">
+    <div className="smc-card flex h-full flex-col p-5 sm:p-6">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
           <CalendarDays className="w-5 h-5 text-brand-400/50" />
-          <h2 className="text-lg font-bold text-slate-400 dark:text-white/50">Today's Batches</h2>
+          <h2 className="smc-serif text-[22px] font-bold sm:text-[26px]">Today&apos;s Classes</h2>
         </div>
       </div>
       <div className="space-y-3 flex-1">

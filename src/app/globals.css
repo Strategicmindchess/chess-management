@@ -428,9 +428,18 @@ body {
     transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Common component defaults follow the warm SMC chess-club reference. */
-main h1, main h2, main h3 {
+/* Common component defaults follow the warm SMC chess-club reference.
+   In the base layer so a colour set on the heading itself always wins —
+   otherwise headings on dark boxes were forced dark-on-dark. */
+@layer base {
+  main h1, main h2, main h3 {
     color: var(--text-primary);
+  }
+}
+
+/* Headings on dark boxes (the ones given white text) read in SMC gold. */
+main :is(h1, h2, h3, h4).text-white {
+  color: #f3c669;
 }
 
 main input:focus, main select:focus, main textarea:focus {

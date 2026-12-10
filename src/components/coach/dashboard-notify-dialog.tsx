@@ -30,27 +30,27 @@ export function DashboardNotifyDialog({ classes }: DashboardNotifyDialogProps) {
       {/* Quick Action Card on Teacher Dashboard */}
       <div
         onClick={() => setOpen(true)}
-        className="group rounded-xl bg-amber-950/30 border border-amber-900/50 p-5 hover:bg-amber-900/30 hover:border-amber-500/50 transition-all flex flex-col justify-between cursor-pointer"
+        className="smc-card group flex cursor-pointer flex-col justify-between !rounded-2xl p-5 transition hover:-translate-y-0.5"
         role="button"
         tabIndex={0}
       >
         <div>
-          <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center mb-4 border border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
-            <Bell className="w-5 h-5 text-amber-400" />
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#fbe8c4]">
+            <Bell className="h-5 w-5 text-[#a87412]" />
           </div>
-          <h3 className="text-white font-bold mb-1 flex items-center gap-2">
+          <h3 className="flex items-center gap-2 text-[17px] font-bold text-[#1a1714]">
             <span>Notify Batch</span>
-            <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+            <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[#e3f4e1] text-[#1d7a35]">
               WhatsApp
             </span>
           </h3>
-          <p className="text-sm text-slate-400">Send instant 1-hour class reminder to enrolled students</p>
+          <p className="mt-1 text-[14px] text-[#4a4038]">Send instant 1-hour class reminder to enrolled students</p>
         </div>
         <div className="mt-4 flex items-center justify-between">
-          <span className="text-xs text-amber-400/80 font-medium">
+          <span className="text-xs font-semibold text-[#a87412]">
             {classes.length} {classes.length === 1 ? 'class' : 'classes'} today
           </span>
-          <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500 group-hover:text-white transition-colors">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fbe8c4] text-[#a87412] transition group-hover:bg-[#e0a43a] group-hover:text-white">
             <ArrowRight className="w-4 h-4" />
           </div>
         </div>

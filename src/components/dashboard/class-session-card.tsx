@@ -56,7 +56,7 @@ export function ClassSessionCard({ role, session, isUpcoming = false }: ClassSes
           <h2 className="text-lg font-bold text-white">{batch.name}</h2>
           {role === 'student' && batch.coach && (
             <p className="text-slate-300 text-sm mt-0.5">
-              Coach: <span className="font-semibold text-white">{batch.coach.user.name}</span>
+              Coach: <span className="font-semibold text-[#f3c669]">{batch.coach.user.name}</span>
             </p>
           )}
         </div>
