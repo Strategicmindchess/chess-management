@@ -26,6 +26,10 @@ export async function recordClassJoinTime(classInstanceId: string) {
       throw new Error("No coach assigned to this class");
     }
 
+    const coach = await prisma.coachProfile.findUnique({ where: { userId: user.id }, select: { id: true } });
+    if (!coach || coach.id !== effectiveCoachProfileId || instance.status === "CANCELLED") {
+      throw new Error("This class is not assigned to you");
+    }
     const now = new Date();
 
     // Use a transaction to ensure both records are updated

@@ -77,6 +77,17 @@ export const updateBatchSchema = z.object({
   studentIds: z.array(z.string()),
 });
 
+// Empty input deliberately restores the batch link; omitted input preserves the override.
+export const sessionMeetingLinkSchema = z.string().trim().max(2048)
+  .refine(value => {
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password;
+    } catch { return false; }
+  }, "Enter a valid http or https meeting URL.")
+  .transform(value => value || null).nullable().optional();
+
 export const createClassInstanceSchema = z.object({
   batchId: z.string().min(1),
   date: z.string().min(1),
@@ -86,6 +97,7 @@ export const createClassInstanceSchema = z.object({
   sessionNumber: z.coerce.number().int().min(1).optional().nullable(),
   coachProfileId: z.string().optional().nullable(),
   coachPay: z.coerce.number().int().min(0).optional().nullable(),
+  meetLinkOverride: sessionMeetingLinkSchema,
 }).refine(data => data.endTime > data.startTime, {
   message: "End time must be after start time.",
   path: ["endTime"],
@@ -100,6 +112,7 @@ export const updateClassInstanceSchema = z.object({
   sessionNumber: z.coerce.number().int().min(1).optional().nullable(),
   coachProfileId: z.string().optional().nullable(),
   coachPay: z.coerce.number().int().min(0).optional().nullable(),
+  meetLinkOverride: sessionMeetingLinkSchema,
 }).refine(data => data.newEndTime > data.newStartTime, {
   message: "End time must be after start time.",
   path: ["newEndTime"],

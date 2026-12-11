@@ -153,4 +153,20 @@ describe('Student Meeting Gating & Join Flow', () => {
       }),
     });
   });
+  it.each([null, { id: 'existing', status: 'ACTIVE', meetingUrl: 'https://meet.google.com/old' }])('session override wins over batch and existing meeting (%j)', async meetingSession => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 13, 12, 0));
+      mockPrisma.studentProfile.findUnique.mockResolvedValue({ id: 'student-profile-1' });
+      mockPrisma.meetingParticipant.upsert.mockResolvedValue({ id: 'participant-1' });
+      mockPrisma.classInstance.findUnique.mockResolvedValue({
+        id: 'inst-1', status: 'SCHEDULED', date: new Date(), startTime: '12:00', endTime: '13:00',
+        meetLinkOverride: 'https://meet.google.com/substitute',
+        batch: { meetLink: 'https://meet.google.com/batch', students: [{ studentProfileId: 'student-profile-1' }] },
+        meetingSession,
+      });
+      expect((await joinMeeting('inst-1')).meetingUrl).toBe('https://meet.google.com/substitute');
+    } finally { vi.useRealTimers(); }
+  });
+
 });

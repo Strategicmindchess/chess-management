@@ -14,6 +14,7 @@ export type BatchSession = {
   sessionNumber?: number | null;
   coachProfileId?: string | null;
   coachPay?: number | null;
+  meetLinkOverride?: string | null;
   coachName?: string | null;
 };
 

@@ -182,7 +182,7 @@ export async function prepareManualNotification(data: any) {
     
     if (data.type === 'CLASS_REMINDER') {
       templateName = 'class_remainder_daily';
-      templateParams = [instance.batch.name, instance.startTime, instance.batch.meetLink || ''];
+      templateParams = [instance.batch.name, instance.startTime, instance.meetLinkOverride || instance.batch.meetLink || ''];
       templatePreview = `Hello Student 👋, Your chess session for *${templateParams[0]}* is starting at ${templateParams[1]}! Link: ${templateParams[2]} [JOIN CLASS Button Included]`;
     } else if (data.type === 'CLASS_CANCELLED') {
       templateName = 'smc_class_cancelled';

@@ -25,6 +25,7 @@ interface Session {
   sessionNumber?: number | null;
   coachProfileId?: string | null;
   coachPay?: number | null;
+  meetLinkOverride?: string | null;
   coachName?: string | null;
 }
 
@@ -65,6 +66,7 @@ export function ManageSessionsDialog({
   const [editLectureName, setEditLectureName] = useState<string>("");
   const [editSessionNumber, setEditSessionNumber] = useState<string>("");
   const [editCoachProfileId, setEditCoachProfileId] = useState<string>("");
+  const [editMeetLink, setEditMeetLink] = useState("");
   const [editCoachPay, setEditCoachPay] = useState<string>("");
 
   const [isPending, startTransition] = useTransition();
@@ -112,6 +114,7 @@ export function ManageSessionsDialog({
 
   function openUpdateDialog(session: Session) {
     setSelectedSession(session);
+    setEditMeetLink(session.meetLinkOverride || "");
     setEditStartTime(session.startTime);
     setEditEndTime(session.endTime);
     setEditDate(formatInTimeZone(new Date(session.date), 'Asia/Kolkata', 'yyyy-MM-dd'));
@@ -128,6 +131,7 @@ export function ManageSessionsDialog({
 
   function openRescheduleDialog(session: Session) {
     setSelectedSession(session);
+    setEditMeetLink(session.meetLinkOverride || "");
     setEditStartTime(session.startTime);
     setEditEndTime(session.endTime);
     setEditDate(formatInTimeZone(new Date(session.date), 'Asia/Kolkata', 'yyyy-MM-dd'));
@@ -135,6 +139,7 @@ export function ManageSessionsDialog({
   }
 
   function openCreateDialog() {
+    setEditMeetLink("");
     setEditStartTime("");
     setEditEndTime("");
     setEditDate("");
@@ -158,6 +163,7 @@ export function ManageSessionsDialog({
         newDate: editDate,
         newStartTime: editStartTime,
         newEndTime: editEndTime,
+        meetLinkOverride: editMeetLink,
         lectureName: editLectureName || null,
         sessionNumber: editSessionNumber ? parseInt(editSessionNumber, 10) : null,
         coachProfileId: editCoachProfileId ? editCoachProfileId : null,
@@ -209,6 +215,7 @@ export function ManageSessionsDialog({
         date: editDate,
         startTime: editStartTime,
         endTime: editEndTime,
+        meetLinkOverride: editMeetLink,
         lectureName: editLectureName || null,
         sessionNumber: editSessionNumber ? parseInt(editSessionNumber, 10) : null,
         coachProfileId: editCoachProfileId ? editCoachProfileId : null,
@@ -531,6 +538,11 @@ export function ManageSessionsDialog({
                     ))}
                   </Select>
                 </div>
+                <div className="col-span-2 space-y-1">
+                  <Label htmlFor="update-meeting-link">Meeting link for this session (optional)</Label>
+                  <Input id="update-meeting-link" type="url" maxLength={2048} value={editMeetLink} onChange={e => setEditMeetLink(e.target.value)} placeholder="https://meet.google.com/xxx-xxxx-xxx" />
+                  <p className="text-xs text-slate-500">Only this session. Leave blank to use the batch meeting link.</p>
+                </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="update-pay" className="text-xs font-medium">Session Payout Rate (₹)</Label>
                   <Input
@@ -683,7 +695,12 @@ export function ManageSessionsDialog({
                   ))}
                 </Select>
               </div>
-              <div className="space-y-1.5">
+              <div className="col-span-2 space-y-1">
+                  <Label htmlFor="create-meeting-link">Meeting link for this session (optional)</Label>
+                  <Input id="create-meeting-link" type="url" maxLength={2048} value={editMeetLink} onChange={e => setEditMeetLink(e.target.value)} placeholder="https://meet.google.com/xxx-xxxx-xxx" />
+                  <p className="text-xs text-slate-500">Only this session. Leave blank to use the batch meeting link.</p>
+                </div>
+                <div className="space-y-1.5">
                 <Label htmlFor="create-pay" className="text-xs font-medium">Session Payout Rate (₹)</Label>
                 <Input
                   id="create-pay"

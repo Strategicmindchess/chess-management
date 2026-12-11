@@ -72,7 +72,7 @@ export async function startOrGetMeeting(
         'Returning existing active meeting session'
       );
       return {
-        meetingUrl: existing.meetingUrl,
+        meetingUrl: instance.meetLinkOverride || existing.meetingUrl,
         meetingSessionId: existing.id,
         isNew: false,
       };
@@ -82,7 +82,7 @@ export async function startOrGetMeeting(
   // 4. Create initial MeetingSession record in PENDING state
   // Use a temporary unique placeholder for googleSpaceId
   const tempSpaceId = `pending-${classInstanceId}-${Date.now()}`;
-  const fallbackUrl = instance.batch.meetLink || `https://meet.google.com/new`;
+  const fallbackUrl = instance.meetLinkOverride || instance.batch.meetLink || `https://meet.google.com/new`;
 
   let pendingSession;
   try {
@@ -109,7 +109,7 @@ export async function startOrGetMeeting(
   // 5. Create Meet Space via Google Meet API — OUTSIDE any database transaction
   let spaceData: { spaceId: string; meetingUrl: string; name: string };
   try {
-    if (isMeetConfigured()) {
+    if (isMeetConfigured() && !instance.meetLinkOverride) {
       spaceData = await createMeetSpace(`SMC Batch: ${instance.batch.name}`);
     } else {
       // Fallback mode if credentials are not yet configured on this instance
@@ -119,7 +119,7 @@ export async function startOrGetMeeting(
       );
       spaceData = {
         spaceId: `smc-${instance.batch.code.toLowerCase()}-${Date.now()}`,
-        meetingUrl: instance.batch.meetLink,
+        meetingUrl: instance.meetLinkOverride || instance.batch.meetLink,
         name: `spaces/smc-${instance.batch.code.toLowerCase()}`,
       };
     }

@@ -25,7 +25,7 @@ export async function getTeacherDashboardData(coachProfileId: string) {
     include: {
       batch: {
         include: {
-          students: { include: { student: { include: { user: true } } } }
+          students: { where: { student: { user: { isActive: true } } }, include: { student: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } } } }
         }
       }
     },
@@ -47,7 +47,7 @@ export async function getTeacherDashboardData(coachProfileId: string) {
     include: {
       batch: {
         include: {
-          students: { include: { student: { include: { user: true } } } }
+          students: { where: { student: { user: { isActive: true } } }, include: { student: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } } } }
         }
       }
     },

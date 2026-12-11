@@ -29,10 +29,11 @@ export async function TodayBatches({ coachUserId }: { coachUserId: string }) {
       batch: {
         include: {
           students: {
+            where: { student: { user: { isActive: true } } },
             include: {
               student: {
                 include: {
-                  user: true,
+                  user: { select: { id: true, name: true, email: true, phone: true } },
                 },
               },
             },
@@ -98,7 +99,7 @@ export async function TodayBatches({ coachUserId }: { coachUserId: string }) {
                     batchId={cls.batchId}
                     batchName={cls.batch.name}
                     batchCode={cls.batch.code}
-                    meetLink={cls.batch.meetLink}
+                    meetLink={(cls.meetLinkOverride || cls.batch.meetLink)}
                     students={cls.batch.students.map((bs) => ({
                       id: bs.student.id,
                       name: bs.student.user?.name || bs.student.parentName || 'Student',
@@ -110,8 +111,8 @@ export async function TodayBatches({ coachUserId }: { coachUserId: string }) {
                     isToday={true}
                     isCancelled={cls.status === 'CANCELLED'}
                   />
-                  {cls.batch.meetLink ? (
-                    <JoinClassButton meetLink={cls.batch.meetLink} classInstanceId={cls.id} highlighted={isLive} />
+                  {(cls.meetLinkOverride || cls.batch.meetLink) ? (
+                    <JoinClassButton meetLink={(cls.meetLinkOverride || cls.batch.meetLink)} classInstanceId={cls.id} highlighted={isLive} />
                   ) : (
                     <span className="rounded-full border border-[#e7dac6] px-4 py-2 text-sm font-semibold text-[#a8957f]">No Link</span>
                   )}

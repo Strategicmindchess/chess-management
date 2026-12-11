@@ -128,7 +128,7 @@ export function ClassSessionCard({ role, session, isUpcoming = false }: ClassSes
                         Opens later
                       </div>
                     ) : (
-                      <StartBatchButton meetLink={batch.meetLink} batchName={batch.name} classInstanceId={session.id} />
+                      <StartBatchButton meetLink={session.meetLinkOverride || batch.meetLink} batchName={batch.name} classInstanceId={session.id} />
                     )}
                   </div>
                 </div>
@@ -163,7 +163,7 @@ export function ClassSessionCard({ role, session, isUpcoming = false }: ClassSes
                 </span>
               ) : (
                 <JoinClassButton
-                  meetLink={batch.meetLink}
+                  meetLink={session.meetLinkOverride || batch.meetLink}
                   nextInstance={session}
                 />
               )}

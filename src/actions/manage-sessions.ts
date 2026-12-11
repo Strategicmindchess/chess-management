@@ -43,11 +43,12 @@ export async function getBatchSessions(batchId: string) {
         sessionNumber: inst.sessionNumber,
         coachProfileId: inst.coachProfileId,
         coachPay: inst.coachPay,
+        meetLinkOverride: inst.meetLinkOverride,
       })),
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error fetching batch sessions:', err);
-    return { success: false, error: err.message || 'Failed to fetch sessions.' };
+    return { success: false, error: 'Failed to fetch sessions.' };
   }
 }
 
@@ -62,7 +63,7 @@ export async function createClassInstance(input: z.infer<typeof createClassInsta
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' };
   }
 
-    const { batchId, date, startTime, endTime, lectureName, sessionNumber, coachProfileId: inputCoachId, coachPay: inputCoachPay } = parsed.data;
+    const { batchId, date, startTime, endTime, lectureName, sessionNumber, coachProfileId: inputCoachId, coachPay: inputCoachPay, meetLinkOverride } = parsed.data;
 
   try {
     const normalizedDate = fromZonedTime(startOfDay(toZonedTime(new Date(date), TIME_ZONE)), TIME_ZONE);
@@ -100,18 +101,21 @@ export async function createClassInstance(input: z.infer<typeof createClassInsta
         startTime,
         endTime,
         status: 'SCHEDULED',
+        meetLinkOverride,
         lectureName: lectureName || null,
         sessionNumber: sessionNumber || null,
         ...(targetCoachId !== undefined ? { coachProfileId: targetCoachId } : {}),
         ...(targetCoachPay !== undefined ? { coachPay: targetCoachPay } : {}),
-      } as any,
+      },
     });
 
     revalidatePath('/admin/batches');
+    revalidatePath('/teacher', 'layout');
+    revalidatePath('/student', 'layout');
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error creating class instance:', err);
-    return { success: false, error: err.message || 'Failed to create class instance.' };
+    return { success: false, error: 'Failed to create class instance.' };
   }
 }
 
@@ -126,7 +130,7 @@ export async function updateClassInstance(input: z.infer<typeof updateClassInsta
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' };
   }
 
-  const { instanceId, newDate, newStartTime, newEndTime, lectureName, sessionNumber, coachProfileId, coachPay } = parsed.data;
+  const { instanceId, newDate, newStartTime, newEndTime, lectureName, sessionNumber, coachProfileId, coachPay, meetLinkOverride } = parsed.data;
 
   try {
     const instance = await prisma.classInstance.findUnique({
@@ -165,18 +169,21 @@ export async function updateClassInstance(input: z.infer<typeof updateClassInsta
         date: normalizedDate,
         startTime: newStartTime,
         endTime: newEndTime,
+        meetLinkOverride,
         lectureName: lectureName || null,
         sessionNumber: sessionNumber || null,
         ...(coachProfileId !== undefined ? { coachProfileId } : {}),
         ...(coachPay !== undefined ? { coachPay } : {}),
-      } as any,
+      },
     });
 
     revalidatePath('/admin/batches');
+    revalidatePath('/teacher', 'layout');
+    revalidatePath('/student', 'layout');
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error updating class instance:', err);
-    return { success: false, error: err.message || 'Failed to update class instance.' };
+    return { success: false, error: 'Failed to update class instance.' };
   }
 }
 
@@ -232,6 +239,8 @@ export async function rescheduleClassInstance(input: z.infer<typeof rescheduleCl
     });
 
     revalidatePath('/admin/batches');
+    revalidatePath('/teacher', 'layout');
+    revalidatePath('/student', 'layout');
 
     try {
       const { sendNotification } = await import('@/lib/whatsapp-notifications');
@@ -245,9 +254,9 @@ export async function rescheduleClassInstance(input: z.infer<typeof rescheduleCl
     }
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error rescheduling class instance:', err);
-    return { success: false, error: err.message || 'Failed to reschedule class instance.' };
+    return { success: false, error: 'Failed to reschedule class instance.' };
   }
 }
 
@@ -271,6 +280,8 @@ export async function cancelClassInstance(instanceId: string) {
     });
 
     revalidatePath('/admin/batches');
+    revalidatePath('/teacher', 'layout');
+    revalidatePath('/student', 'layout');
 
     try {
       const { sendNotification } = await import('@/lib/whatsapp-notifications');
@@ -280,9 +291,9 @@ export async function cancelClassInstance(instanceId: string) {
     }
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error cancelling class instance:', err);
-    return { success: false, error: err.message || 'Failed to cancel class instance.' };
+    return { success: false, error: 'Failed to cancel class instance.' };
   }
 }
 
@@ -317,10 +328,12 @@ export async function bulkUpdateClassTimings(input: z.infer<typeof bulkUpdateCla
     });
 
     revalidatePath('/admin/batches');
+    revalidatePath('/teacher', 'layout');
+    revalidatePath('/student', 'layout');
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error bulk updating class timings:', err);
-    return { success: false, error: err.message || 'Failed to update timings.' };
+    return { success: false, error: 'Failed to update timings.' };
   }
 }
 

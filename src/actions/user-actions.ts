@@ -109,6 +109,7 @@ export async function setUserActiveState(
 
   revalidatePath("/admin/users");
   revalidatePath("/admin/batches");
+  revalidatePath("/teacher", "layout");
   return { success: true };
 }
 

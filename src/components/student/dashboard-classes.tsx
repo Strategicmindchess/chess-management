@@ -59,7 +59,7 @@ export function StudentDashboardClasses() {
                 {!cancelled && (
                   isLive ? (
                     <a
-                      href={instance.batch.meetLink || "#"}
+                      href={instance.meetLinkOverride || instance.batch.meetLink || "#"}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#e0a032] to-[#c98516] px-5 text-[15px] font-bold text-white shadow-[0_6px_14px_-6px_rgba(180,110,10,0.7)] transition hover:brightness-105"

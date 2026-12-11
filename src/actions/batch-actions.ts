@@ -466,6 +466,7 @@ export async function getCoachStudents(): Promise<any> {
       where: { coachProfileId: coach.id, isActive: true },
       include: {
         students: {
+          where: { student: { user: { isActive: true } } },
           include: {
             student: {
               include: {

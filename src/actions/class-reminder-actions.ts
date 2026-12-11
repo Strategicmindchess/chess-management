@@ -269,7 +269,7 @@ export async function getAdminTodayClassesAction(targetDay: 'TODAY' | 'TOMORROW'
       })),
       reminderSentAt: (inst as any).reminderSentAt ? (inst as any).reminderSentAt.toISOString() : null,
       reminderSentByName: (inst as any).reminderSentBy ? (userMap.get((inst as any).reminderSentBy) || 'Admin') : null,
-      meetLink: inst.batch.meetLink,
+      meetLink: inst.meetLinkOverride || inst.batch.meetLink,
       batchType: inst.batch.type,
       attendanceMarked: inst.status === 'COMPLETED',
     };

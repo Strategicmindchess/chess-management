@@ -36,6 +36,7 @@ model ClassInstance {
   classLogId         String?                  @unique
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
+  meetLinkOverride   String?
   lectureName        String?
   /// 1-based session number matching the syllabus (e.g. 4 = "Lecture 4")
   sessionNumber      Int?

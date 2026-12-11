@@ -192,4 +192,17 @@ describe('Meeting Authorization & Session Creation', () => {
     );
     expect(mockCreateMeetSpace).not.toHaveBeenCalled();
   });
+  it('uses the substitute session link even when an older meeting is active', async () => {
+    mockPrisma.classInstance.findUnique.mockResolvedValue({
+      id: 'inst-1', status: 'SCHEDULED', meetLinkOverride: 'https://meet.google.com/substitute',
+      coach: { id: 'substitute', userId: 'substitute-user' },
+      batch: { coach: { id: 'primary', userId: 'primary-user' } },
+      meetingSession: { id: 'old-session', status: 'ACTIVE', meetingUrl: 'https://meet.google.com/old' },
+    });
+    mockPrisma.user.findUnique.mockResolvedValue({ role: 'TEACHER' });
+    const result = await startOrGetMeeting('inst-1', 'substitute-user');
+    expect(result.meetingUrl).toBe('https://meet.google.com/substitute');
+    expect(mockCreateMeetSpace).not.toHaveBeenCalled();
+  });
+
 });

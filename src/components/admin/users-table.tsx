@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export interface UserRow {
   phone: string | null;
   role: Role;
   isActive: boolean;
+  registeredAt?: string;
   city?: string | null;
   chessComRating?: number | null;
   lichessRating?: number | null;
@@ -38,23 +39,27 @@ export function UsersTable({
   currentPage,
   totalPages,
   searchParams,
+  memberView = false,
 }: {
   users: UserRow[];
   currentPage?: number;
   totalPages?: number;
   searchParams?: Record<string, string>;
+  memberView?: boolean;
 }) {
   const router = useRouter();
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
   const [navigatingId, setNavigatingId] = useState<string | null>(null);
   const [searchValue, setSearchValue] = useState(searchParams?.query || "");
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSearchRef = useRef(searchParams?.query || "");
+  useEffect(() => () => { if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current); }, []);
 
   if (users.length === 0 && !searchParams?.query) {
     return (
       <EmptyState
-        title="No users yet"
-        description="Create a coach or student account to get started."
+        title={memberView ? "No new members" : "No users yet"}
+        description={memberView ? "New registrations without a batch will appear here." : "Create a coach or student account to get started."}
       />
     );
   }
@@ -72,11 +77,14 @@ export function UsersTable({
             onSubmit={(e) => {
               e.preventDefault();
               const formData = new FormData(e.currentTarget);
-              const query = formData.get("query") as string;
+              if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+              const query = String(formData.get("query") ?? "").trim().slice(0, 120);
+              if (query === lastSearchRef.current) return;
+              lastSearchRef.current = query;
               const params = new URLSearchParams();
               if (searchParams?.role) params.set("role", searchParams.role);
               if (query) params.set("query", query);
-              window.location.href = `/admin/users?${params.toString()}`;
+              window.location.assign(`/admin/users?${params.toString()}`);
             }}
             className="flex w-full gap-2"
           >
@@ -93,7 +101,7 @@ export function UsersTable({
                   if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
                   searchTimeoutRef.current = setTimeout(() => {
                     form.requestSubmit();
-                  }, 500);
+                  }, 300);
                 }
               }}
             />
@@ -109,8 +117,7 @@ export function UsersTable({
                 <TableHeaderCell>Phone</TableHeaderCell>
                 <TableHeaderCell>Role</TableHeaderCell>
                 <TableHeaderCell>City</TableHeaderCell>
-                <TableHeaderCell>Chess.com</TableHeaderCell>
-                <TableHeaderCell>Lichess</TableHeaderCell>
+                {memberView ? <TableHeaderCell>Joined</TableHeaderCell> : <><TableHeaderCell>Chess.com</TableHeaderCell><TableHeaderCell>Lichess</TableHeaderCell></>}
                 <TableHeaderCell>Status</TableHeaderCell>
                 <TableHeaderCell className="text-right">Actions</TableHeaderCell>
               </tr>
@@ -138,10 +145,10 @@ export function UsersTable({
                   <TableCell className="text-slate-600 dark:text-slate-300">{user.email}</TableCell>
                   <TableCell className="text-slate-500 dark:text-slate-400">{user.phone || "—"}</TableCell>
                   <TableCell>
-                    <Badge variant="brand">{ROLE_LABEL[user.role]}</Badge>
+                    <Badge variant="brand">{memberView ? "Member" : ROLE_LABEL[user.role]}</Badge>
                   </TableCell>
                   <TableCell className="text-slate-600 dark:text-slate-300">{user.city || "—"}</TableCell>
-                  <TableCell className="text-slate-600 dark:text-slate-300 font-mono text-xs">
+                  {memberView ? <TableCell className="whitespace-nowrap text-slate-600 dark:text-slate-300">{user.registeredAt ? new Date(user.registeredAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—"}</TableCell> : <><TableCell className="text-slate-600 dark:text-slate-300 font-mono text-xs">
                     {user.chessComRating ? (
                       <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{user.chessComRating}</span>
                     ) : "—"}
@@ -150,7 +157,7 @@ export function UsersTable({
                     {user.lichessRating ? (
                       <span className="text-blue-600 dark:text-blue-400 font-semibold">{user.lichessRating}</span>
                     ) : "—"}
-                  </TableCell>
+                  </TableCell></>}
                   <TableCell>
                     <Badge variant={user.isActive ? "success" : "neutral"}>
                       {user.isActive ? "Active" : "Inactive"}

@@ -100,10 +100,12 @@ export function MemberDashboard({ firstName }: Props) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <AcademyDocumentCard title="SMC Chess Level Assessment" description="View or download the chess level assessment before your demo or masterclass." document="level-assessment" />
-        <AcademyDocumentCard title="Holiday Policy 2027" description="Check the academy's official holiday policy for 2027." document="holiday-policy" />
-      </div>
+      <AcademyDocumentCard
+        title="SMC Chess Level Assessment"
+        description="Explore the chess level assessment before your demo or masterclass. Open the PDF to view it on your screen, or download a copy."
+        document="level-assessment"
+        featured
+      />
 
       {/* Action cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

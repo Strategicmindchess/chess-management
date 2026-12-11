@@ -251,7 +251,7 @@ export async function sendClassReminderService(
           r.name,
           instance.batch.name,
           classTime,
-          instance.batch.meetLink || '',
+          instance.meetLinkOverride || instance.batch.meetLink || '',
         ],
       }),
     onProgress

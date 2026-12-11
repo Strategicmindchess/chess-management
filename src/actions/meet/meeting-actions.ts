@@ -129,8 +129,8 @@ export async function joinMeeting(classInstanceId: string): Promise<JoinMeetingR
     const session = instance.meetingSession;
     if (!session || session.status === 'FAILED') {
       // Fallback to static batch meetLink if teacher hasn't created space yet
-      if (instance.batch.meetLink) {
-        return { success: true, meetingUrl: instance.batch.meetLink };
+      if (instance.meetLinkOverride || instance.batch.meetLink) {
+        return { success: true, meetingUrl: instance.meetLinkOverride || instance.batch.meetLink };
       }
       return { success: false, error: 'Meeting has not been started by the coach yet' };
     }
@@ -176,7 +176,7 @@ export async function joinMeeting(classInstanceId: string): Promise<JoinMeetingR
 
     return {
       success: true,
-      meetingUrl: session.meetingUrl || instance.batch.meetLink,
+      meetingUrl: instance.meetLinkOverride || session.meetingUrl || instance.batch.meetLink,
     };
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : 'Failed to join meeting';

@@ -32,6 +32,7 @@ export let GET = withLogging(async function(_req: NextRequest, { params }: { par
       sessionNumber: inst.sessionNumber,
       coachProfileId: inst.coachProfileId,
       coachPay: inst.coachPay,
+      meetLinkOverride: inst.meetLinkOverride,
       coachName: inst.coach?.user?.name || null,
     }));
 
@@ -41,9 +42,10 @@ export let GET = withLogging(async function(_req: NextRequest, { params }: { par
     });
     const students = enrollments.map(({ student }) => ({ id: student.id, name: student.user.name }));
     return NextResponse.json({ sessions, students });
-    } catch (err: any) {
+    } catch (err: unknown) {
+    console.error("Failed to fetch batch sessions:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to fetch sessions" },
+      { error: "Unable to load sessions. Please retry." },
       { status: 500 }
     );
     }

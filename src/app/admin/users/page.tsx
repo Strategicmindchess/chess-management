@@ -14,6 +14,7 @@ const TABS = [
   { label: "All", value: "ALL" as const },
   { label: "Coaches", value: Role.TEACHER },
   { label: "Students", value: Role.STUDENT },
+  { label: "New Members", value: "MEMBER" as const },
 ];
 
 export default async function AdminUsersPage({
@@ -23,32 +24,43 @@ export default async function AdminUsersPage({
 }) {
   await requireRole([Role.ADMIN]);
 
-  const { role, page, query } = await searchParams;
+  const { role, page, query: rawQuery } = await searchParams;
+  const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 120) : "";
   const activeTab =
-    role === Role.TEACHER || role === Role.STUDENT ? role : "ALL";
+    role === Role.TEACHER || role === Role.STUDENT || role === "MEMBER" ? role : "ALL";
+  const memberView = activeTab === "MEMBER";
 
-  const currentPage = Math.max(1, parseInt(page || "1", 10));
+  const parsedPage = Number(page || "1");
+  const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const take = 20;
-  const skip = (currentPage - 1) * take;
 
   const whereClause: import("@/generated/prisma/client").Prisma.UserWhereInput =
     activeTab === "ALL"
       ? { role: { in: [Role.TEACHER, Role.STUDENT] }, emailVerified: true }
-      : { role: activeTab, emailVerified: true };
+      : { role: memberView ? Role.STUDENT : activeTab, emailVerified: true };
 
-  if (query) {
+  if (memberView) {
     whereClause.OR = [
-      { name: { contains: query, mode: "insensitive" } },
-      { email: { contains: query, mode: "insensitive" } },
+      { studentProfile: { is: null } },
+      { studentProfile: { is: { enrollments: { none: {} } } } },
     ];
   }
 
-  const [usersData, totalUsers] = await Promise.all([
-    prisma.user.findMany({
+  if (query) {
+    whereClause.AND = [{ OR: [
+      { name: { contains: query, mode: "insensitive" } },
+      { email: { contains: query, mode: "insensitive" } },
+    ] }];
+  }
+
+  const totalUsers = await prisma.user.count({ where: whereClause });
+  const totalPages = Math.ceil(totalUsers / take);
+  const currentPage = Math.min(requestedPage, Math.max(1, totalPages));
+  const usersData = await prisma.user.findMany({
       where: whereClause,
-      orderBy: [{ isActive: "desc" }, { name: "asc" }],
+      orderBy: memberView ? [{ createdAt: "desc" }, { id: "desc" }] : [{ isActive: "desc" }, { name: "asc" }, { id: "asc" }],
       take,
-      skip,
+      skip: (currentPage - 1) * take,
       select: {
         id: true,
         name: true,
@@ -56,12 +68,11 @@ export default async function AdminUsersPage({
         phone: true,
         role: true,
         isActive: true,
+        createdAt: true,
         studentProfile: { select: { city: true, chessComRating: true, lichessRating: true } },
         coachProfile: { select: { city: true, bio: true, experience: true, chessComRating: true, lichessRating: true } },
       },
-    }),
-    prisma.user.count({ where: whereClause }),
-  ]);
+    });
 
   const users = usersData.map((u) => ({
     id: u.id,
@@ -70,6 +81,7 @@ export default async function AdminUsersPage({
     phone: u.phone,
     role: u.role,
     isActive: u.isActive,
+    registeredAt: u.createdAt.toISOString(),
     city: u.studentProfile?.city || u.coachProfile?.city || null,
     chessComRating: u.studentProfile?.chessComRating ?? u.coachProfile?.chessComRating ?? null,
     lichessRating: u.studentProfile?.lichessRating ?? u.coachProfile?.lichessRating ?? null,
@@ -77,7 +89,6 @@ export default async function AdminUsersPage({
     experience: u.coachProfile?.experience ?? null,
   }));
 
-  const totalPages = Math.ceil(totalUsers / take);
 
   return (
     <div className="space-y-6">
@@ -119,11 +130,14 @@ export default async function AdminUsersPage({
           })}
         </div>
         <div className="p-0">
-          <UsersTable 
+          {memberView && <p className="border-b border-slate-100 px-5 py-3 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">{totalUsers} verified members awaiting batch enrollment · Newest registrations first</p>}
+          <UsersTable
+            key={activeTab}
             users={users} 
+            memberView={memberView}
             currentPage={currentPage}
             totalPages={totalPages}
-            searchParams={{ ...(role ? { role } : {}), ...(query ? { query } : {}) }}
+            searchParams={{ ...(activeTab !== "ALL" ? { role: activeTab } : {}), ...(query ? { query } : {}) }}
           />
         </div>
       </Card>
