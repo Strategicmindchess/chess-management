@@ -82,8 +82,8 @@ export function Topbar({
       </div>
 
       <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-6">
-        {/* Logo is white-on-black; screen blending drops the black onto the dark header. */}
-        <Image src="/image.png" alt="SMC — Let's Chessmate" width={302} height={171} className="-my-2 h-[64px] w-auto shrink-0 object-contain mix-blend-screen sm:h-[92px]" priority />
+        {/* SMC logo: light artwork on a transparent background for the dark header. */}
+        <Image src="/smc-logo.png" alt="SMC — Let's Chessmate" width={456} height={220} className="h-[46px] w-auto shrink-0 object-contain sm:h-[64px]" priority />
         <div className="hidden h-12 w-[2px] rounded-full bg-[#d9a441] sm:block" />
         <p className="smc-serif hidden truncate text-[26px] font-medium tracking-wide text-[#fff8ed] sm:block">Strategic Mind Chess Pvt Ltd</p>
       </div>

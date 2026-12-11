@@ -18,9 +18,9 @@ export function AuthLayout({
 
       <div className="relative w-full max-w-md">
         <div className="mb-6 text-center text-[#382316] dark:text-[#f8efe2]">
-          <div className="mx-auto mb-3 inline-flex h-[84px] items-center justify-center overflow-hidden rounded-2xl border border-[#eadcc8] bg-[#1c1108] px-4 shadow-md">
-            {/* Logo is white-on-black; screen blending drops the black onto the dark tile. */}
-            <Image src="/image.png" alt="SMC Logo" width={302} height={171} className="h-[84px] w-auto object-contain mix-blend-screen" priority />
+          <div className="mx-auto mb-3 inline-flex items-center justify-center overflow-hidden rounded-2xl border border-[#eadcc8] bg-[#1c1108] px-6 py-4 shadow-md">
+            {/* SMC logo: light artwork on a transparent background, shown on a dark tile. */}
+            <Image src="/smc-logo.png" alt="SMC — Let's Chessmate" width={456} height={220} className="h-[64px] w-auto object-contain" priority />
           </div>
           <p className="text-sm font-medium text-[#695746] dark:text-[#d0bda5]">
             Strategic Mind Chess
