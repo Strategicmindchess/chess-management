@@ -1,0 +1,600 @@
+import "server-only";
+
+import { Chess } from "chess.js";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { prisma } from "@/lib/prisma";
+import { Prisma, type PuzzleComplexity } from "@/generated/prisma/client";
+import { TIME_ZONE } from "@/lib/timezone";
+import {
+  COMPLEXITY_KEYS,
+  DEFAULT_LEVELS,
+  DEFAULT_MULTIPLIERS,
+  LEVEL_KEYS,
+  computePoints,
+  type LevelKey,
+  type PuzzleLevel,
+} from "./config";
+
+// ─── Settings ────────────────────────────────────────────────────────────────
+
+export type PuzzleSettingsData = {
+  systemEnabled: boolean;
+  leaderboardEnabled: boolean;
+  levels: PuzzleLevel[];
+  multipliers: Record<PuzzleComplexity, number>;
+  minAttemptsForAccuracyBadge: number;
+};
+
+function normaliseLevels(raw: unknown): PuzzleLevel[] {
+  const list = Array.isArray(raw) ? (raw as Partial<PuzzleLevel>[]) : [];
+  return DEFAULT_LEVELS.map((d) => {
+    const s = list.find((l) => l?.key === d.key) ?? {};
+    return {
+      key: d.key,
+      label: typeof s.label === "string" && s.label.trim() ? s.label.trim() : d.label,
+      minRating: Number.isFinite(s.minRating) ? Number(s.minRating) : d.minRating,
+      maxRating: Number.isFinite(s.maxRating) ? Number(s.maxRating) : d.maxRating,
+      basePoints: Number.isFinite(s.basePoints) ? Number(s.basePoints) : d.basePoints,
+      enabled: typeof s.enabled === "boolean" ? s.enabled : d.enabled,
+    };
+  });
+}
+
+function normaliseMultipliers(raw: unknown): Record<PuzzleComplexity, number> {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out = { ...DEFAULT_MULTIPLIERS };
+  for (const k of COMPLEXITY_KEYS) {
+    const v = Number(obj[k]);
+    if (Number.isFinite(v) && v >= 0) out[k] = v;
+  }
+  return out;
+}
+
+export async function getPuzzleSettings(): Promise<PuzzleSettingsData> {
+  const row =
+    (await prisma.puzzleSettings.findUnique({ where: { id: 1 } })) ??
+    (await prisma.puzzleSettings.upsert({
+      where: { id: 1 },
+      update: {},
+      create: { id: 1, levels: DEFAULT_LEVELS as unknown as Prisma.InputJsonValue, multipliers: DEFAULT_MULTIPLIERS },
+    }));
+  return {
+    systemEnabled: row.systemEnabled,
+    leaderboardEnabled: row.leaderboardEnabled,
+    levels: normaliseLevels(row.levels),
+    multipliers: normaliseMultipliers(row.multipliers),
+    minAttemptsForAccuracyBadge: row.minAttemptsForAccuracyBadge,
+  };
+}
+
+export async function savePuzzleSettings(actorUserId: string, next: PuzzleSettingsData) {
+  const before = await getPuzzleSettings();
+  const levels = normaliseLevels(next.levels);
+  for (const l of levels) {
+    if (l.minRating > l.maxRating) throw new Error(`${l.label}: the lowest rating must not be above the highest.`);
+    if (l.basePoints < 0) throw new Error(`${l.label}: base points cannot be negative.`);
+  }
+  const multipliers = normaliseMultipliers(next.multipliers);
+  const minAttempts = Math.max(1, Math.round(Number(next.minAttemptsForAccuracyBadge) || 20));
+  await prisma.$transaction([
+    prisma.puzzleSettings.upsert({
+      where: { id: 1 },
+      update: {
+        systemEnabled: !!next.systemEnabled,
+        leaderboardEnabled: !!next.leaderboardEnabled,
+        levels: levels as unknown as Prisma.InputJsonValue,
+        multipliers,
+        minAttemptsForAccuracyBadge: minAttempts,
+      },
+      create: {
+        id: 1,
+        systemEnabled: !!next.systemEnabled,
+        leaderboardEnabled: !!next.leaderboardEnabled,
+        levels: levels as unknown as Prisma.InputJsonValue,
+        multipliers,
+        minAttemptsForAccuracyBadge: minAttempts,
+      },
+    }),
+    prisma.puzzleAuditLog.create({
+      data: {
+        actorUserId,
+        action: "SETTINGS_UPDATED",
+        details: { before, after: { ...next, levels, multipliers, minAttemptsForAccuracyBadge: minAttempts } } as unknown as Prisma.InputJsonValue,
+      },
+    }),
+  ]);
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** IST calendar day as a DATE value (midnight UTC of that date). */
+function istDay(d = new Date()): Date {
+  return new Date(`${formatInTimeZone(d, TIME_ZONE, "yyyy-MM-dd")}T00:00:00Z`);
+}
+
+function uciParts(uci: string) {
+  return { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.length > 4 ? uci[4] : undefined };
+}
+
+/** Replay the first `count` moves of a puzzle from its starting FEN. */
+function positionAfter(fen: string, moves: string[], count: number): Chess {
+  const chess = new Chess(fen);
+  for (let i = 0; i < count; i++) chess.move(uciParts(moves[i]));
+  return chess;
+}
+
+const num = (d: Prisma.Decimal | number | null | undefined) => (d == null ? 0 : Number(d));
+
+/** Serialise all puzzle writes for one student so repeated clicks can't double up. */
+async function lockStudent(tx: Prisma.TransactionClient, studentProfileId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"puzzle:" + studentProfileId}))`;
+}
+
+// ─── Serving puzzles ─────────────────────────────────────────────────────────
+
+export type PuzzleView = {
+  attemptId: string;
+  fen: string;
+  /** Moves already shown on the board: the opponent's setup move plus any solved part. */
+  playedMoves: string[];
+  playerColor: "white" | "black";
+  level: LevelKey;
+  levelLabel: string;
+  rating: number;
+  movesPlayed: number;
+  totalPlayerMoves: number;
+};
+
+function toView(
+  attempt: { id: string; level: string; puzzleRating: number; movesPlayed: number },
+  puzzle: { fen: string; moves: string },
+  levels: PuzzleLevel[],
+): PuzzleView {
+  const moves = puzzle.moves.split(" ");
+  // After the opponent's setup move, the side to move is the solver.
+  const afterSetup = positionAfter(puzzle.fen, moves, 1);
+  const level = levels.find((l) => l.key === attempt.level);
+  return {
+    attemptId: attempt.id,
+    fen: puzzle.fen,
+    playedMoves: moves.slice(0, 1 + 2 * attempt.movesPlayed),
+    playerColor: afterSetup.turn() === "w" ? "white" : "black",
+    level: attempt.level as LevelKey,
+    levelLabel: level?.label ?? attempt.level,
+    rating: attempt.puzzleRating,
+    movesPlayed: attempt.movesPlayed,
+    totalPlayerMoves: Math.floor(moves.length / 2),
+  };
+}
+
+/** The student's unfinished puzzle, if any (so a refresh resumes it). */
+export async function getActivePuzzle(studentProfileId: string): Promise<PuzzleView | null> {
+  const settings = await getPuzzleSettings();
+  const attempt = await prisma.puzzleAttempt.findFirst({
+    where: { studentProfileId, status: "IN_PROGRESS" },
+    orderBy: { startedAt: "desc" },
+    include: { puzzle: { select: { fen: true, moves: true } } },
+  });
+  return attempt ? toView(attempt, attempt.puzzle, settings.levels) : null;
+}
+
+/**
+ * Give the student a puzzle at the chosen level. The server picks the puzzle,
+ * its rating and its class. Asking again for the same level while a puzzle is
+ * unfinished returns that same puzzle (idempotent).
+ */
+export async function startPuzzle(studentProfileId: string, levelKey: string): Promise<PuzzleView> {
+  const settings = await getPuzzleSettings();
+  if (!settings.systemEnabled) throw new Error("Puzzles are paused right now. Please check back soon.");
+  if (!LEVEL_KEYS.includes(levelKey as LevelKey)) throw new Error("Unknown level.");
+  const level = settings.levels.find((l) => l.key === levelKey)!;
+  if (!level.enabled) throw new Error(`${level.label} puzzles are not available right now.`);
+
+  return prisma.$transaction(async (tx) => {
+    await lockStudent(tx, studentProfileId);
+
+    const open = await tx.puzzleAttempt.findMany({
+      where: { studentProfileId, status: "IN_PROGRESS" },
+      include: { puzzle: { select: { fen: true, moves: true } } },
+    });
+    const same = open.find((a) => a.level === levelKey);
+    if (same) return toView(same, same.puzzle, settings.levels);
+
+    // Switching level: an untouched puzzle is simply dropped; one the student
+    // already started counts as an incorrect attempt.
+    for (const a of open) {
+      if (a.movesPlayed === 0) {
+        await tx.puzzleAttempt.delete({ where: { id: a.id } });
+      } else {
+        await tx.puzzleAttempt.update({ where: { id: a.id }, data: { status: "FAILED", finishedAt: new Date() } });
+        await bumpDaily(tx, studentProfileId, { attempts: 1, incorrect: 1 });
+      }
+    }
+
+    // Prefer puzzles the student has never seen; then ones they failed before.
+    let rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT p.id FROM puzzles p
+      WHERE p."isActive" AND p.rating BETWEEN ${level.minRating} AND ${level.maxRating}
+        AND NOT EXISTS (SELECT 1 FROM puzzle_attempts a WHERE a."puzzleId" = p.id AND a."studentProfileId" = ${studentProfileId})
+      ORDER BY random() LIMIT 1`;
+    if (rows.length === 0) {
+      rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT p.id FROM puzzles p
+        WHERE p."isActive" AND p.rating BETWEEN ${level.minRating} AND ${level.maxRating}
+          AND NOT EXISTS (SELECT 1 FROM puzzle_scores s WHERE s."puzzleId" = p.id AND s."studentProfileId" = ${studentProfileId})
+        ORDER BY random() LIMIT 1`;
+    }
+    if (rows.length === 0) throw new Error(`You've solved every ${level.label} puzzle we have. Try another level!`);
+
+    const puzzle = await tx.puzzle.findUniqueOrThrow({ where: { id: rows[0].id } });
+    const attempt = await tx.puzzleAttempt.create({
+      data: {
+        studentProfileId,
+        puzzleId: puzzle.id,
+        level: level.key,
+        puzzleRating: puzzle.rating,
+        complexity: puzzle.complexityOverride ?? puzzle.autoComplexity,
+      },
+    });
+    return toView(attempt, puzzle, settings.levels);
+  });
+}
+
+async function bumpDaily(
+  tx: Prisma.TransactionClient,
+  studentProfileId: string,
+  inc: { attempts?: number; correct?: number; incorrect?: number; points?: number },
+) {
+  const day = istDay();
+  await tx.puzzleDailyActivity.upsert({
+    where: { studentProfileId_day: { studentProfileId, day } },
+    create: {
+      studentProfileId,
+      day,
+      attempts: inc.attempts ?? 0,
+      correct: inc.correct ?? 0,
+      incorrect: inc.incorrect ?? 0,
+      points: new Prisma.Decimal(inc.points ?? 0),
+    },
+    update: {
+      attempts: { increment: inc.attempts ?? 0 },
+      correct: { increment: inc.correct ?? 0 },
+      incorrect: { increment: inc.incorrect ?? 0 },
+      points: { increment: new Prisma.Decimal(inc.points ?? 0) },
+    },
+  });
+}
+
+// ─── Moves (server-side validation and scoring) ─────────────────────────────
+
+export type MoveResult =
+  | { result: "correct"; reply: string; movesPlayed: number }
+  | { result: "solved"; points: number; firstSolve: boolean; summary: FinishedSummary }
+  | { result: "wrong"; solution: string[]; summary: FinishedSummary };
+
+export type FinishedSummary = {
+  puzzleId: string;
+  rating: number;
+  themes: string[];
+  complexity: PuzzleComplexity;
+};
+
+/**
+ * Check one of the student's moves. `ply` is the index of the student's move
+ * (0 = their first move). Re-sending a move that was already processed gives
+ * the same answer and changes nothing.
+ */
+export async function submitPuzzleMove(
+  studentProfileId: string,
+  attemptId: string,
+  ply: number,
+  uci: string,
+): Promise<MoveResult> {
+  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) throw new Error("Invalid move.");
+  const settings = await getPuzzleSettings();
+
+  return prisma.$transaction(async (tx) => {
+    await lockStudent(tx, studentProfileId);
+    const attempt = await tx.puzzleAttempt.findUnique({ where: { id: attemptId }, include: { puzzle: true } });
+    if (!attempt || attempt.studentProfileId !== studentProfileId) throw new Error("Puzzle not found.");
+
+    const moves = attempt.puzzle.moves.split(" ");
+    const summary: FinishedSummary = {
+      puzzleId: attempt.puzzleId,
+      rating: attempt.puzzleRating,
+      themes: attempt.puzzle.themes,
+      complexity: attempt.complexity,
+    };
+
+    // Repeated request for a move already handled: answer the same way.
+    if (attempt.status === "SOLVED") {
+      return { result: "solved", points: num(attempt.points), firstSolve: num(attempt.points) > 0, summary };
+    }
+    if (attempt.status === "FAILED") {
+      return { result: "wrong", solution: moves.slice(1 + 2 * attempt.movesPlayed), summary };
+    }
+    if (ply < attempt.movesPlayed) {
+      return { result: "correct", reply: moves[2 + 2 * ply], movesPlayed: attempt.movesPlayed };
+    }
+    if (ply !== attempt.movesPlayed) throw new Error("The board is out of step. Please reload the puzzle.");
+
+    const idx = 1 + 2 * ply; // index of the expected move in `moves`
+    const chess = positionAfter(attempt.puzzle.fen, moves, idx);
+    let played;
+    try {
+      played = chess.move(uciParts(uci));
+    } catch {
+      throw new Error("That move isn't legal here.");
+    }
+    // Lichess rule: any move that delivers checkmate solves the puzzle.
+    const correct = uci === moves[idx] || chess.isCheckmate();
+    const lastMove = idx >= moves.length - 1 || chess.isCheckmate();
+
+    if (!correct) {
+      await tx.puzzleAttempt.update({
+        where: { id: attempt.id },
+        data: { status: "FAILED", wrongMove: played.lan, finishedAt: new Date() },
+      });
+      await bumpDaily(tx, studentProfileId, { attempts: 1, incorrect: 1 });
+      return { result: "wrong", solution: moves.slice(idx), summary };
+    }
+
+    if (!lastMove) {
+      await tx.puzzleAttempt.update({ where: { id: attempt.id }, data: { movesPlayed: ply + 1 } });
+      return { result: "correct", reply: moves[idx + 1], movesPlayed: ply + 1 };
+    }
+
+    // Solved. Points only for the first correct solve of this puzzle.
+    const level = settings.levels.find((l) => l.key === attempt.level);
+    const base = level?.basePoints ?? 0;
+    const mult = settings.multipliers[attempt.complexity] ?? 1;
+    const points = computePoints(base, mult);
+    const already = await tx.puzzleScore.findUnique({
+      where: { studentProfileId_puzzleId: { studentProfileId, puzzleId: attempt.puzzleId } },
+      select: { id: true },
+    });
+    const now = new Date();
+    if (!already) {
+      await tx.puzzleScore.create({
+        data: {
+          studentProfileId,
+          puzzleId: attempt.puzzleId,
+          attemptId: attempt.id,
+          level: attempt.level,
+          complexity: attempt.complexity,
+          basePoints: new Prisma.Decimal(base),
+          multiplier: new Prisma.Decimal(mult),
+          points: new Prisma.Decimal(points),
+          solvedAt: now,
+        },
+      });
+    }
+    const earned = already ? 0 : points;
+    await tx.puzzleAttempt.update({
+      where: { id: attempt.id },
+      data: { status: "SOLVED", movesPlayed: ply + 1, points: new Prisma.Decimal(earned), finishedAt: now },
+    });
+    await bumpDaily(tx, studentProfileId, { attempts: 1, correct: 1, points: earned });
+    return { result: "solved", points: earned, firstSolve: !already, summary };
+  });
+}
+
+/** Remaining solution for a finished (failed) attempt — used by "View solution". */
+export async function getSolution(studentProfileId: string, attemptId: string) {
+  const attempt = await prisma.puzzleAttempt.findUnique({ where: { id: attemptId }, include: { puzzle: true } });
+  if (!attempt || attempt.studentProfileId !== studentProfileId || attempt.status === "IN_PROGRESS") return null;
+  return attempt.puzzle.moves.split(" ");
+}
+
+// ─── Periods ─────────────────────────────────────────────────────────────────
+
+export type Period = "WEEKLY" | "MONTHLY" | "OVERALL";
+
+/** Start (and optional end) of a period in IST. */
+export function periodRange(period: Period, monthKey?: string): { from: Date | null; to: Date | null } {
+  const now = new Date();
+  if (period === "OVERALL") return { from: null, to: null };
+  if (period === "MONTHLY") {
+    const key = monthKey ?? formatInTimeZone(now, TIME_ZONE, "yyyy-MM");
+    const [y, m] = key.split("-").map(Number);
+    const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+    return {
+      from: fromZonedTime(`${key}-01T00:00:00`, TIME_ZONE),
+      to: monthKey ? fromZonedTime(`${next}-01T00:00:00`, TIME_ZONE) : null,
+    };
+  }
+  // Week starts on Monday (IST).
+  const isoDow = Number(formatInTimeZone(now, TIME_ZONE, "i")); // 1 = Mon … 7 = Sun
+  const today = formatInTimeZone(now, TIME_ZONE, "yyyy-MM-dd");
+  const start = new Date(`${today}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - (isoDow - 1));
+  return { from: fromZonedTime(`${start.toISOString().slice(0, 10)}T00:00:00`, TIME_ZONE), to: null };
+}
+
+function rangeWhere(field: string, r: { from: Date | null; to: Date | null }) {
+  if (!r.from && !r.to) return {};
+  return { [field]: { ...(r.from ? { gte: r.from } : {}), ...(r.to ? { lt: r.to } : {}) } };
+}
+
+// ─── Per-student aggregates ──────────────────────────────────────────────────
+
+export type StudentRow = {
+  studentProfileId: string;
+  name: string;
+  photoUrl: string | null;
+  points: number;
+  uniqueSolves: number;
+  attempts: number;
+  correct: number;
+  incorrect: number;
+  accuracy: number; // 0–100
+  activeDays: number;
+};
+
+/** Totals per student for a date range (points include admin corrections). */
+export async function studentTotals(r: { from: Date | null; to: Date | null }, studentIds?: string[]): Promise<StudentRow[]> {
+  const only = studentIds ? { studentProfileId: { in: studentIds } } : {};
+  const [scores, attempts, adjustments, days] = await Promise.all([
+    prisma.puzzleScore.groupBy({
+      by: ["studentProfileId"],
+      where: { ...only, ...rangeWhere("solvedAt", r) },
+      _sum: { points: true },
+      _count: { _all: true },
+    }),
+    prisma.puzzleAttempt.groupBy({
+      by: ["studentProfileId", "status"],
+      where: { ...only, status: { not: "IN_PROGRESS" }, ...rangeWhere("finishedAt", r) },
+      _count: { _all: true },
+    }),
+    prisma.puzzleScoreAdjustment.groupBy({
+      by: ["studentProfileId"],
+      where: { ...only, ...rangeWhere("createdAt", r) },
+      _sum: { points: true },
+    }),
+    prisma.puzzleDailyActivity.groupBy({
+      by: ["studentProfileId"],
+      where: { ...only, attempts: { gt: 0 }, ...rangeWhere("day", { from: r.from ? istDay(r.from) : null, to: r.to ? istDay(r.to) : null }) },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const map = new Map<string, StudentRow>();
+  const row = (id: string) => {
+    let x = map.get(id);
+    if (!x) {
+      x = { studentProfileId: id, name: "", photoUrl: null, points: 0, uniqueSolves: 0, attempts: 0, correct: 0, incorrect: 0, accuracy: 0, activeDays: 0 };
+      map.set(id, x);
+    }
+    return x;
+  };
+  for (const s of scores) {
+    const x = row(s.studentProfileId);
+    x.points += num(s._sum.points);
+    x.uniqueSolves = s._count._all;
+  }
+  for (const a of attempts) {
+    const x = row(a.studentProfileId);
+    x.attempts += a._count._all;
+    if (a.status === "SOLVED") x.correct += a._count._all;
+    else x.incorrect += a._count._all;
+  }
+  for (const a of adjustments) row(a.studentProfileId).points += num(a._sum.points);
+  for (const d of days) row(d.studentProfileId).activeDays = d._count._all;
+
+  const ids = [...map.keys()];
+  if (ids.length) {
+    const profiles = await prisma.studentProfile.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, user: { select: { name: true, profilePictureUrl: true } } },
+    });
+    for (const p of profiles) {
+      const x = map.get(p.id)!;
+      x.name = p.user.name;
+      x.photoUrl = p.user.profilePictureUrl;
+    }
+  }
+  for (const x of map.values()) {
+    x.points = Math.round(x.points * 10000) / 10000;
+    x.accuracy = x.attempts ? Math.round((x.correct / x.attempts) * 1000) / 10 : 0;
+  }
+  return [...map.values()].filter((x) => x.name);
+}
+
+/** Ranked by points, then unique correct solves, then accuracy (brief §5). */
+export function rankRows(rows: StudentRow[]) {
+  return [...rows]
+    .filter((r) => r.attempts > 0 || r.points !== 0)
+    .sort((a, b) => b.points - a.points || b.uniqueSolves - a.uniqueSolves || b.accuracy - a.accuracy || a.name.localeCompare(b.name))
+    .map((r, i) => ({ ...r, rank: i + 1 }));
+}
+
+export type RankedRow = ReturnType<typeof rankRows>[number];
+
+export async function getLeaderboard(period: Period, monthKey?: string) {
+  const settings = await getPuzzleSettings();
+  const rows = rankRows(await studentTotals(periodRange(period, monthKey)));
+  const minAttempts = settings.minAttemptsForAccuracyBadge;
+  const pick = (score: (r: RankedRow) => number, eligible: (r: RankedRow) => boolean = () => true) => {
+    const best = rows.filter(eligible).sort((a, b) => score(b) - score(a))[0];
+    return best && score(best) > 0 ? { name: best.name, photoUrl: best.photoUrl, value: score(best) } : null;
+  };
+  return {
+    rows,
+    badges: {
+      mostActive: pick((r) => r.uniqueSolves),
+      highestAccuracy: pick((r) => r.accuracy, (r) => r.attempts >= minAttempts),
+      consistentSolver: pick((r) => r.activeDays),
+    },
+    minAttemptsForAccuracyBadge: minAttempts,
+    leaderboardEnabled: settings.leaderboardEnabled,
+  };
+}
+
+// ─── Student stats ───────────────────────────────────────────────────────────
+
+export async function getStudentStats(studentProfileId: string) {
+  const settings = await getPuzzleSettings();
+  const [overall] = await studentTotals({ from: null, to: null }, [studentProfileId]);
+  const byLevel = await prisma.puzzleAttempt.groupBy({
+    by: ["level", "status"],
+    where: { studentProfileId, status: { not: "IN_PROGRESS" } },
+    _count: { _all: true },
+    _sum: { points: true },
+  });
+  const levels = settings.levels.map((l) => {
+    const rows = byLevel.filter((b) => b.level === l.key);
+    const attempts = rows.reduce((s, r) => s + r._count._all, 0);
+    const correct = rows.filter((r) => r.status === "SOLVED").reduce((s, r) => s + r._count._all, 0);
+    return {
+      key: l.key,
+      label: l.label,
+      attempts,
+      correct,
+      incorrect: attempts - correct,
+      accuracy: attempts ? Math.round((correct / attempts) * 1000) / 10 : 0,
+      points: Math.round(rows.reduce((s, r) => s + num(r._sum.points), 0) * 10) / 10,
+    };
+  });
+
+  const since = new Date(Date.now() - 29 * 86400000);
+  const daily = await prisma.puzzleDailyActivity.findMany({
+    where: { studentProfileId, day: { gte: istDay(since) } },
+    orderBy: { day: "asc" },
+  });
+  const dailyMap = new Map(daily.map((d) => [d.day.toISOString().slice(0, 10), d]));
+  const last30 = Array.from({ length: 30 }, (_, i) => {
+    const key = istDay(new Date(since.getTime() + i * 86400000)).toISOString().slice(0, 10);
+    const d = dailyMap.get(key);
+    return { day: key, attempts: d?.attempts ?? 0, correct: d?.correct ?? 0, points: num(d?.points) };
+  });
+
+  const monthly = await prisma.$queryRaw<{ month: string; attempts: bigint; correct: bigint; points: Prisma.Decimal | null }[]>`
+    SELECT to_char(day, 'YYYY-MM') AS month, SUM(attempts) AS attempts, SUM(correct) AS correct, SUM(points) AS points
+    FROM puzzle_daily_activity WHERE "studentProfileId" = ${studentProfileId}
+    GROUP BY 1 ORDER BY 1 DESC LIMIT 6`;
+
+  const history = await prisma.puzzleAttempt.findMany({
+    where: { studentProfileId, status: { not: "IN_PROGRESS" } },
+    orderBy: { finishedAt: "desc" },
+    take: 25,
+    select: { id: true, puzzleId: true, level: true, puzzleRating: true, complexity: true, status: true, points: true, finishedAt: true, puzzle: { select: { themes: true } } },
+  });
+
+  return {
+    totals: overall ?? { points: 0, uniqueSolves: 0, attempts: 0, correct: 0, incorrect: 0, accuracy: 0, activeDays: 0 },
+    levels,
+    last30,
+    monthly: monthly.reverse().map((m) => ({ month: m.month, attempts: Number(m.attempts), correct: Number(m.correct), points: num(m.points) })),
+    history: history.map((h) => ({
+      id: h.id,
+      puzzleId: h.puzzleId,
+      level: settings.levels.find((l) => l.key === h.level)?.label ?? h.level,
+      rating: h.puzzleRating,
+      complexity: h.complexity,
+      solved: h.status === "SOLVED",
+      points: num(h.points),
+      finishedAt: h.finishedAt?.toISOString() ?? null,
+      themes: h.puzzle.themes,
+    })),
+  };
+}

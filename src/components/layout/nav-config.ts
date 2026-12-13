@@ -15,6 +15,7 @@ import {
   Shield,
   GraduationCap,
   Award,
+  Puzzle,
 } from "lucide-react";
 import { Role } from "@/lib/enums";
 
@@ -123,6 +124,7 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
     {
       title: "Operations & Tools",
       items: [
+        { href: "/admin/puzzles", label: "Puzzle Management", icon: Puzzle },
         {
           href: "/admin/tickets",
           label: "Support Tickets",
@@ -212,6 +214,12 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
         { href: "/student/profile", label: "Student Passport", icon: Shield, batchOnly: true },
         { href: "/student/certificates", label: "Certificates", icon: Award, batchOnly: true },
         { href: "/student/earn", label: "Earn with SMC", icon: Gift },
+      ],
+    },
+    {
+      title: "Puzzles",
+      items: [
+        { href: "/student/puzzles", label: "Puzzles", icon: Puzzle },
       ],
     },
     {

@@ -1,0 +1,164 @@
+// ─── SMC Puzzle System (Phase 1) ─────────────────────────────────────────────
+// Puzzles come from the Lichess puzzle database (CC0). All stats and scoring
+// live here, never on Lichess. Scoring is done only on the server:
+//   points = level base points × complexity multiplier
+// awarded once per (student, puzzle), and only for a correct solve.
+
+/// One final complexity class per puzzle (no stacking across themes).
+enum PuzzleComplexity {
+  MATE_IN_1
+  MATE_IN_2
+  FREE_CAPTURE
+  SIMPLE_TACTIC
+  STANDARD_COMBINATION
+  ADVANCED_COMBINATION
+  DEEP_CALCULATION
+}
+
+enum PuzzleAttemptStatus {
+  IN_PROGRESS
+  SOLVED
+  FAILED
+}
+
+/// Puzzle Master: imported from the Lichess puzzle database.
+model Puzzle {
+  /// Lichess puzzle id
+  id              String           @id
+  /// Position before the opponent's setup move (Lichess format)
+  fen             String
+  /// UCI moves: first is the opponent's setup move, then the solution
+  moves           String
+  rating          Int
+  ratingDeviation Int              @default(0)
+  popularity      Int              @default(0)
+  nbPlays         Int              @default(0)
+  themes          String[]
+  openingTags     String[]         @default([])
+  /// Class derived from the Lichess themes at import time
+  autoComplexity  PuzzleComplexity
+  /// Admin override; when set it replaces autoComplexity
+  complexityOverride PuzzleComplexity?
+  isActive        Boolean          @default(true)
+  importedAt      DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  attempts PuzzleAttempt[]
+  scores   PuzzleScore[]
+
+  @@index([rating])
+  @@index([isActive, rating])
+  @@map("puzzles")
+}
+
+/// Puzzle Attempts: one row per time a student is served a puzzle.
+model PuzzleAttempt {
+  id               String              @id @default(cuid())
+  studentProfileId String
+  puzzleId         String
+  /// Level key the student picked (EASIEST … HARDEST)
+  level            String
+  puzzleRating     Int
+  complexity       PuzzleComplexity
+  status           PuzzleAttemptStatus @default(IN_PROGRESS)
+  /// How many of the student's solution moves have been played correctly
+  movesPlayed      Int                 @default(0)
+  /// The wrong move, if any (UCI)
+  wrongMove        String?
+  /// Points this attempt earned (0 for wrong, repeat or unscored solves)
+  points           Decimal             @default(0) @db.Decimal(10, 4)
+  startedAt        DateTime            @default(now())
+  finishedAt       DateTime?
+
+  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  puzzle  Puzzle         @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+
+  @@index([studentProfileId, startedAt])
+  @@index([studentProfileId, status])
+  @@index([finishedAt])
+  @@map("puzzle_attempts")
+}
+
+/// Puzzle Scores: the single scored solve per (student, puzzle).
+model PuzzleScore {
+  id               String           @id @default(cuid())
+  studentProfileId String
+  puzzleId         String
+  attemptId        String           @unique
+  level            String
+  complexity       PuzzleComplexity
+  basePoints       Decimal          @db.Decimal(10, 4)
+  multiplier       Decimal          @db.Decimal(10, 4)
+  points           Decimal          @db.Decimal(10, 4)
+  solvedAt         DateTime         @default(now())
+
+  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  puzzle  Puzzle         @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+
+  @@unique([studentProfileId, puzzleId])
+  @@index([solvedAt])
+  @@map("puzzle_scores")
+}
+
+/// Daily Activity: per-student totals for each IST day.
+model PuzzleDailyActivity {
+  id               String   @id @default(cuid())
+  studentProfileId String
+  /// IST calendar day, stored as midnight UTC of that date
+  day              DateTime @db.Date
+  attempts         Int      @default(0)
+  correct          Int      @default(0)
+  incorrect        Int      @default(0)
+  points           Decimal  @default(0) @db.Decimal(10, 4)
+
+  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([studentProfileId, day])
+  @@index([day])
+  @@map("puzzle_daily_activity")
+}
+
+/// Manual score corrections by admins. Counted in leaderboards; every one
+/// is also written to the audit log.
+model PuzzleScoreAdjustment {
+  id               String   @id @default(cuid())
+  studentProfileId String
+  points           Decimal  @db.Decimal(10, 4)
+  reason           String
+  adminUserId      String
+  createdAt        DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@index([studentProfileId])
+  @@index([createdAt])
+  @@map("puzzle_score_adjustments")
+}
+
+/// Admin-configurable settings (single row, id = 1).
+model PuzzleSettings {
+  id                 Int      @id @default(1)
+  systemEnabled      Boolean  @default(true)
+  leaderboardEnabled Boolean  @default(true)
+  /// [{ key, label, minRating, maxRating, basePoints, enabled }]
+  levels             Json
+  /// { MATE_IN_1: 0.2, … }
+  multipliers        Json
+  /// Minimum attempts before a student qualifies for the accuracy badge
+  minAttemptsForAccuracyBadge Int @default(20)
+  updatedAt          DateTime @updatedAt
+
+  @@map("puzzle_settings")
+}
+
+/// Audit log for settings changes, class overrides and score corrections.
+model PuzzleAuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String
+  action      String
+  details     Json
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("puzzle_audit_logs")
+}

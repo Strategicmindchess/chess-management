@@ -88,6 +88,10 @@ model StudentProfile {
   tournamentScores      TournamentScore[]         @relation("StudentTournament")
   attendanceRecords     AttendanceRecord[]
   enrollments           BatchStudent[]
+  puzzleAttempts        PuzzleAttempt[]
+  puzzleScores          PuzzleScore[]
+  puzzleDailyActivity   PuzzleDailyActivity[]
+  puzzleAdjustments     PuzzleScoreAdjustment[]
   chocolateEligibility  ChocolateEligibility[]    @relation("StudentChocolateEligibility")
   chocolateQuestions    ChocolateQuestionRecord[] @relation("StudentChocolateQuestions")
   classFeedbacks        ClassFeedback[]
