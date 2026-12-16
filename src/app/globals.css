@@ -445,3 +445,34 @@ main :is(h1, h2, h3, h4).text-white {
 main input:focus, main select:focus, main textarea:focus {
     --tw-ring-color: #d99418;
 }
+
+/* ─── Chess board colour options (see src/components/chess/board-theme.tsx) ─── */
+.smc-board-wood cg-board,
+.smc-board-blue cg-board {
+  background-image: none;
+  background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%;
+}
+.smc-board-wood { --sq-light: #f0cca1; --sq-dark: #c16a37; }
+.smc-board-blue { --sq-light: #eae9d2; --sq-dark: #4b7399; }
+.smc-board-wood .orientation-white .ranks :nth-child(odd),
+.smc-board-wood .orientation-white .files :nth-child(even),
+.smc-board-wood .orientation-black .ranks :nth-child(even),
+.smc-board-wood .orientation-black .files :nth-child(odd),
+.smc-board-blue .orientation-white .ranks :nth-child(odd),
+.smc-board-blue .orientation-white .files :nth-child(even),
+.smc-board-blue .orientation-black .ranks :nth-child(even),
+.smc-board-blue .orientation-black .files :nth-child(odd) {
+  color: var(--sq-dark);
+  font-weight: 700;
+}
+.smc-board-wood .orientation-white .ranks :nth-child(even),
+.smc-board-wood .orientation-white .files :nth-child(odd),
+.smc-board-wood .orientation-black .ranks :nth-child(odd),
+.smc-board-wood .orientation-black .files :nth-child(even),
+.smc-board-blue .orientation-white .ranks :nth-child(even),
+.smc-board-blue .orientation-white .files :nth-child(odd),
+.smc-board-blue .orientation-black .ranks :nth-child(odd),
+.smc-board-blue .orientation-black .files :nth-child(even) {
+  color: var(--sq-light);
+  font-weight: 700;
+}

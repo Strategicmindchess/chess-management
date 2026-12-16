@@ -23,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { PuzzleBoard, type PuzzleBoardHandle } from "./puzzle-board";
+import { BoardThemePicker } from "@/components/chess/board-theme";
 import {
   getMyPuzzleStatsAction,
   getPuzzleLeaderboardAction,
@@ -432,6 +433,8 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
       </div>
 
       {error && <p className="rounded-xl bg-[#fdecea] px-4 py-3 text-sm font-medium text-[#a1281b]">{error}</p>}
+
+      <BoardThemePicker className="justify-end" />
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[auto_1fr]">
         {/* Board, with the result right underneath so phones see it without scrolling */}

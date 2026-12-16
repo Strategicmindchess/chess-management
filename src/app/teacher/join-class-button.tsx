@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Video } from "lucide-react";
 import { recordClassJoinTime } from "@/actions/join-class-actions";
 
@@ -15,6 +16,7 @@ export function JoinClassButton({
   highlighted?: boolean;
 }) {
   const [clicked, setClicked] = useState(false);
+  const router = useRouter();
 
   const handleClick = () => {
     // We don't want to spam the server if they click multiple times quickly
@@ -22,6 +24,8 @@ export function JoinClassButton({
       setClicked(true);
       recordClassJoinTime(classInstanceId).catch(console.error);
     }
+    // Meet opens in a new tab; this tab becomes the live classroom.
+    router.push(`/teacher/classroom/${classInstanceId}`);
   };
 
   return (

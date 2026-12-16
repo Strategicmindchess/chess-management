@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 interface JoinClassButtonProps {
   meetLink: string;
@@ -13,7 +14,8 @@ interface JoinClassButtonProps {
   } | null;
 }
 
-export function JoinClassButton({ meetLink, nextInstance }: JoinClassButtonProps) {
+export function JoinClassButton({ meetLink, nextInstance, classInstanceId }: JoinClassButtonProps & { classInstanceId?: string }) {
+  const router = useRouter();
   const [isActive, setIsActive] = useState(false);
   const [reason, setReason] = useState<string | null>("Checking schedule...");
 
@@ -84,6 +86,8 @@ export function JoinClassButton({ meetLink, nextInstance }: JoinClassButtonProps
       href={meetLink}
       target="_blank"
       rel="noreferrer"
+      // Meet opens in a new tab; this tab becomes the live classroom.
+      onClick={() => classInstanceId && router.push(`/student/classroom/${classInstanceId}`)}
       className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 bg-brand-50 px-3 py-1.5 rounded-md hover:bg-brand-100 transition-colors"
     >
       Join Class <ExternalLink className="h-3.5 w-3.5" />

@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  Radio,
   LayoutDashboard,
   Users,
   IndianRupee,
@@ -125,6 +126,7 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       title: "Operations & Tools",
       items: [
         { href: "/admin/puzzles", label: "Puzzle Management", icon: Puzzle },
+        { href: "/admin/classrooms", label: "Live Classrooms", icon: Radio },
         {
           href: "/admin/tickets",
           label: "Support Tickets",

@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { recordClassJoinTime } from "@/actions/join-class-actions";
 
 export function StartBatchButton({ meetLink, batchName, classInstanceId }: { meetLink: string; batchName: string, classInstanceId: string }) {
   const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
 
   const handleClick = async () => {
     console.log(`[Start Batch] Batch: ${batchName}, MeetLink: ${meetLink}`);
@@ -23,6 +25,7 @@ export function StartBatchButton({ meetLink, batchName, classInstanceId }: { mee
       } else {
         console.warn("No meet link provided for this batch.");
       }
+      router.push(`/teacher/classroom/${classInstanceId}`);
     }
   };
 

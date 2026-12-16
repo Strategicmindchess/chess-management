@@ -1,9 +1,11 @@
-import { ArrowRight, ArrowUp, ArrowDown, BarChart3, CalendarDays, Puzzle, Target, Timer, Trophy, Crown } from "lucide-react";
+import { ArrowRight, ArrowUp, ArrowDown, BarChart3, CalendarDays, Puzzle, Target, Trophy, Crown } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { StudentDashboardClasses } from "@/components/student/dashboard-classes";
 import { StudentChocolateCard } from "@/components/student/chocolate-card";
 import type { LeaderboardRow } from "@/actions/leaderboard/leaderboard-actions";
+import { DashboardPuzzleCard } from "@/components/student/dashboard-puzzle-card";
+import type { PuzzleView } from "@/lib/puzzles/service";
 
 export type AssignmentProgress = {
   total: number;
@@ -24,11 +26,13 @@ export function StudentDashboardView({
   chocolateStatus,
   leaderboardEntries,
   myEntry,
+  puzzleCard,
 }: {
   progress: AssignmentProgress;
   chocolateStatus: Parameters<typeof StudentChocolateCard>[0]["status"] | null;
   leaderboardEntries: LeaderboardRow[];
   myEntry: LeaderboardRow | null;
+  puzzleCard: { levels: { key: string; label: string; enabled: boolean }[]; puzzle: PuzzleView | null; enabled: boolean } | null;
 }) {
   const rating = myEntry?.rawStats.ratingEnd ?? 0;
   const ratingDelta = rating > 0 ? rating - (myEntry?.rawStats.ratingStart ?? rating) : 0;
@@ -116,26 +120,22 @@ export function StudentDashboardView({
           </span>
         </a>
 
-        <a
-          href="https://lichess.org/training"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="smc-card group relative flex items-center gap-4 overflow-hidden !rounded-[22px] p-5 sm:gap-5 sm:p-6"
-        >
-          <Puzzle aria-hidden className="pointer-events-none absolute right-16 top-1/2 h-28 w-28 -translate-y-1/2 rotate-12 text-[#f3e3c8] opacity-50 dark:text-white/5" />
-          <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#fbe8c4] text-[#3a2210] sm:h-[84px] sm:w-[84px]">
-            <Puzzle className="h-8 w-8 sm:h-10 sm:w-10" fill="currentColor" />
-          </span>
-          <div className="relative min-w-0 flex-1">
-            <h2 className="text-[22px] font-bold leading-tight text-[#1a1714] dark:text-white sm:text-[26px]">Solve Puzzles</h2>
-            <p className="mt-1 flex items-center gap-2 text-[15px] text-[#1a1714] dark:text-slate-300 sm:text-[17px]">
-              <Timer className="h-5 w-5" /> Lichess
-            </p>
-          </div>
-          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5">
-            <ArrowRight className="h-5 w-5" />
-          </span>
-        </a>
+        {puzzleCard ? (
+          <DashboardPuzzleCard levels={puzzleCard.levels} initialPuzzle={puzzleCard.puzzle} enabled={puzzleCard.enabled} />
+        ) : (
+          <Link
+            href="/student/puzzles"
+            className="smc-card group relative flex items-center gap-4 overflow-hidden !rounded-[22px] p-5 sm:gap-5 sm:p-6"
+          >
+            <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#fbe8c4] text-[#3a2210] sm:h-[84px] sm:w-[84px]">
+              <Puzzle className="h-8 w-8 sm:h-10 sm:w-10" fill="currentColor" />
+            </span>
+            <h2 className="relative min-w-0 flex-1 text-[22px] font-bold leading-tight text-[#1a1714] sm:text-[26px]">Solve Puzzles</h2>
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5">
+              <ArrowRight className="h-5 w-5" />
+            </span>
+          </Link>
+        )}
       </div>
 
       {/* ── Today's class + assignment progress ────────────────── */}

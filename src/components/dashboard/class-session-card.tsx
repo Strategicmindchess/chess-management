@@ -165,6 +165,7 @@ export function ClassSessionCard({ role, session, isUpcoming = false }: ClassSes
                 <JoinClassButton
                   meetLink={session.meetLinkOverride || batch.meetLink}
                   nextInstance={session}
+                  classInstanceId={session.id}
                 />
               )}
             </div>

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CalendarDays, Video, UserRound } from "lucide-react";
 import { useStudentMyClasses } from "@/hooks/use-student-my-classes";
 import { formatClassTiming, getClassDateLabel, isClassLive } from "@/lib/timezone";
 
 export function StudentDashboardClasses() {
   const { data, isLoading, error } = useStudentMyClasses();
+  const router = useRouter();
   const displayInstances = [...(data?.todayInstances ?? []), ...(data?.upcomingInstances ?? [])].slice(0, 2);
 
   return (
@@ -62,6 +64,8 @@ export function StudentDashboardClasses() {
                       href={instance.meetLinkOverride || instance.batch.meetLink || "#"}
                       target="_blank"
                       rel="noopener noreferrer"
+                      // Meet opens in a new tab; this tab becomes the live classroom.
+                      onClick={() => router.push(`/student/classroom/${instance.id}`)}
                       className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#e0a032] to-[#c98516] px-5 text-[15px] font-bold text-white shadow-[0_6px_14px_-6px_rgba(180,110,10,0.7)] transition hover:brightness-105"
                     >
                       <Video className="h-5 w-5" /> Join Class

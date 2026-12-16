@@ -1,0 +1,290 @@
+// ─── SMC Interactive Classroom ───────────────────────────────────────────────
+// A live classroom per class instance: Live Board, a mini tournament played on
+// Lichess, Puzzle Racer / Puzzle Royale (using the SMC puzzle bank), stars and
+// a class leaderboard. These tables only reference existing records by id, so
+// nothing in the existing schema changes. Answers and results are validated on
+// the server; `version` bumps on every change so open screens refresh live.
+
+enum ClassroomStatus {
+  OPEN
+  ENDED
+}
+
+enum LivePositionStatus {
+  LIVE
+  CLOSED
+}
+
+enum ClassTournamentStatus {
+  RUNNING
+  FINISHED
+}
+
+enum ClassGameStatus {
+  CREATED   // Lichess challenge created, waiting for both players
+  STARTED
+  FINISHED
+  ABORTED   // aborted / never started on Lichess
+  ERROR     // Lichess could not be reached; coach can retry or enter a result
+  BYE
+}
+
+enum ClassPuzzleMode {
+  RACER
+  ROYALE
+}
+
+enum ClassChallengeStatus {
+  RUNNING
+  FINISHED
+}
+
+/// One live classroom per class instance (unique session id).
+model ClassroomSession {
+  id               String          @id @default(cuid())
+  classInstanceId  String          @unique
+  batchId          String
+  status           ClassroomStatus @default(OPEN)
+  /// Bumped on every change; open screens refetch when it moves.
+  version          Int             @default(0)
+  /// Live Board scoring (coach can change)
+  pointsCorrect    Int             @default(10)
+  pointsFirstBonus Int             @default(3)
+  pointsWrong      Int             @default(0)
+  openedAt         DateTime        @default(now())
+  endedAt          DateTime?
+
+  positions   LivePosition[]
+  tournaments ClassTournament[]
+  challenges  ClassPuzzleChallenge[]
+  presence    ClassroomPresence[]
+
+  @@index([batchId, openedAt])
+  @@map("classroom_sessions")
+}
+
+/// Who has the classroom open (for "connected" counts).
+model ClassroomPresence {
+  id               String           @id @default(cuid())
+  sessionId        String
+  userId           String
+  studentProfileId String?
+  role             String
+  lastSeenAt       DateTime         @default(now())
+  session          ClassroomSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@map("classroom_presence")
+}
+
+/// A position the coach publishes on the Live Board.
+model LivePosition {
+  id               String             @id @default(cuid())
+  sessionId        String
+  seq              Int
+  fen              String
+  orientation      String             @default("white")
+  /// Accepted answers: an array of lines, each line an array of UCI moves.
+  answers          Json
+  hint             String?
+  hintShown        Boolean            @default(false)
+  solutionShown    Boolean            @default(false)
+  status           LivePositionStatus @default(LIVE)
+  pointsCorrect    Int
+  pointsFirstBonus Int
+  pointsWrong      Int
+  publishedAt      DateTime           @default(now())
+  closedAt         DateTime?
+  createdByUserId  String
+  session          ClassroomSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  submissions      LiveAnswer[]
+
+  @@unique([sessionId, seq])
+  @@map("live_positions")
+}
+
+/// One answer per student per position (duplicates are blocked).
+model LiveAnswer {
+  id               String       @id @default(cuid())
+  positionId       String
+  studentProfileId String
+  moves            String
+  san              String
+  correct          Boolean
+  firstCorrect     Boolean      @default(false)
+  points           Int
+  submittedAt      DateTime     @default(now())
+  position         LivePosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
+  @@unique([positionId, studentProfileId])
+  @@index([studentProfileId])
+  @@map("live_answers")
+}
+
+/// Mini tournament; games are played on Lichess.
+model ClassTournament {
+  id              String                @id @default(cuid())
+  sessionId       String
+  batchId         String
+  timeControl     String
+  rounds          Int
+  currentRound    Int                   @default(0)
+  status          ClassTournamentStatus @default(RUNNING)
+  coachPlays      Boolean               @default(false)
+  createdByUserId String
+  createdAt       DateTime              @default(now())
+  finishedAt      DateTime?
+  session         ClassroomSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  players         ClassTournamentPlayer[]
+  games           ClassTournamentGame[]
+
+  @@index([batchId, createdAt])
+  @@map("class_tournaments")
+}
+
+model ClassTournamentPlayer {
+  id               String          @id @default(cuid())
+  tournamentId     String
+  /// null for the coach
+  studentProfileId String?
+  isCoach          Boolean         @default(false)
+  name             String
+  lichessUsername  String
+  seed             Int
+  tournament       ClassTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@index([tournamentId])
+  @@map("class_tournament_players")
+}
+
+model ClassTournamentGame {
+  id            String          @id @default(cuid())
+  tournamentId  String
+  round         Int
+  board         Int
+  whiteId       String
+  /// null = bye for the white player
+  blackId       String?
+  status        ClassGameStatus
+  lichessGameId String?
+  url           String?
+  urlWhite      String?
+  urlBlack      String?
+  /// "1-0", "0-1", "1/2-1/2" or "bye"
+  result        String?
+  pgn           String?         @db.Text
+  manual        Boolean         @default(false)
+  error         String?
+  syncedAt      DateTime?
+  finishedAt    DateTime?
+  tournament    ClassTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@index([tournamentId, round])
+  @@map("class_tournament_games")
+}
+
+/// Puzzle Racer (one shared set) or Puzzle Royale (Swiss rounds), from the SMC puzzle bank.
+model ClassPuzzleChallenge {
+  id              String               @id @default(cuid())
+  sessionId       String
+  batchId         String
+  mode            ClassPuzzleMode
+  theme           String?
+  level           String
+  /// puzzles per round
+  puzzleCount     Int
+  /// seconds per round
+  timeLimitSec    Int
+  rounds          Int                  @default(1)
+  currentRound    Int                  @default(1)
+  status          ClassChallengeStatus @default(RUNNING)
+  /// all rounds back to back: round r uses puzzleIds[(r-1)*count, r*count)
+  puzzleIds       String[]
+  /// Royale: who plays, and the Swiss pairings per round [{round, a, b}]
+  participants    String[]             @default([])
+  pairings        Json                 @default("[]")
+  roundStartedAt  DateTime             @default(now())
+  roundEndsAt     DateTime
+  createdByUserId String
+  createdAt       DateTime             @default(now())
+  finishedAt      DateTime?
+  session         ClassroomSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  entries         ClassPuzzleEntry[]
+
+  @@index([batchId, createdAt])
+  @@map("class_puzzle_challenges")
+}
+
+/// One student's run through one round of a challenge.
+model ClassPuzzleEntry {
+  id               String               @id @default(cuid())
+  challengeId      String
+  studentProfileId String
+  round            Int
+  /// index of the current puzzle within the round
+  index            Int                  @default(0)
+  /// student moves already played in the current puzzle
+  movesPlayed      Int                  @default(0)
+  solved           Int                  @default(0)
+  attempted        Int                  @default(0)
+  startedAt        DateTime             @default(now())
+  finishedAt       DateTime?
+  challenge        ClassPuzzleChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, studentProfileId, round])
+  @@map("class_puzzle_entries")
+}
+
+/// Stars awarded by the coach (kept apart from activity points).
+model ClassStar {
+  id               String   @id @default(cuid())
+  batchId          String
+  sessionId        String?
+  studentProfileId String
+  count            Int
+  reason           String
+  awardedByUserId  String
+  createdAt        DateTime @default(now())
+
+  @@index([batchId, createdAt])
+  @@index([studentProfileId])
+  @@map("class_stars")
+}
+
+/// The batch leaderboard counts activity after the latest reset; history is kept.
+model ClassScoreReset {
+  id        String   @id @default(cuid())
+  batchId   String
+  byUserId  String
+  createdAt DateTime @default(now())
+
+  @@index([batchId, createdAt])
+  @@map("class_score_resets")
+}
+
+/// Audit trail of stars, score changes and classroom actions.
+model ClassroomAudit {
+  id          String   @id @default(cuid())
+  batchId     String
+  sessionId   String?
+  actorUserId String
+  action      String
+  detail      Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([batchId, createdAt])
+  @@index([createdAt])
+  @@map("classroom_audit")
+}
+
+/// Super Admin switches for the classroom (single row, id "default").
+model ClassroomSettings {
+  id                    String   @id @default("default")
+  enabled               Boolean  @default(true)
+  coachesCanAwardStars  Boolean  @default(true)
+  coachesCanResetScores Boolean  @default(true)
+  updatedAt             DateTime @updatedAt
+  updatedByUserId       String?
+
+  @@map("classroom_settings")
+}
