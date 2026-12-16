@@ -3,7 +3,7 @@ import "server-only";
 import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
-import { TIME_ZONE } from "@/lib/timezone";
+import { TIME_ZONE, getISTDayBounds, isClassLive, isClassPast } from "@/lib/timezone";
 import { getPuzzleSettings } from "@/lib/puzzles/service";
 import { themeLabel } from "@/lib/puzzles/config";
 import { bump } from "./live";
@@ -90,6 +90,14 @@ export async function openClassroom(viewer: Viewer, classInstanceId: string): Pr
       create: { classInstanceId, batchId: instance.batch.id },
       update: {},
     });
+  } else if (session.status === "ENDED" && instance.status !== "CANCELLED" && !isClassPast(instance.date, instance.endTime)) {
+    // The classroom stays open for the whole class time: if it was closed
+    // early (someone left with the old "End class" button), open it again.
+    session = await prisma.classroomSession.update({
+      where: { id: session.id },
+      data: { status: "OPEN", endedAt: null, version: { increment: 1 } },
+    });
+    await bump(session.id).catch(() => undefined);
   }
   return buildCtx(viewer, session, instance);
 }
@@ -779,6 +787,9 @@ export async function resetBatchScores(ctx: Ctx) {
 export async function endClass(ctx: Ctx) {
   requireManage(ctx);
   requireOpen(ctx);
+  if (!isClassPast(ctx.instance.date, ctx.instance.endTime)) {
+    throw new ClassroomError("The classroom stays open until the class time is over.");
+  }
   await prisma.$transaction([
     prisma.livePosition.updateMany({ where: { sessionId: ctx.session.id, status: "LIVE" }, data: { status: "CLOSED", closedAt: new Date() } }),
     prisma.classPuzzleChallenge.updateMany({ where: { sessionId: ctx.session.id, status: "RUNNING" }, data: { status: "FINISHED", finishedAt: new Date() } }),
@@ -786,6 +797,36 @@ export async function endClass(ctx: Ctx) {
   ]);
   await audit(ctx, "CLASS_ENDED", {});
   await bump(ctx.session.id);
+}
+
+// ─── Live class for the "Rejoin classroom" bar ──────────────────────────────
+
+export type LiveClassLink = { classInstanceId: string; batchName: string; startTime: string; endTime: string; meetLink: string | null };
+
+/**
+ * Today’s classes that are on right now (from 10 minutes before the start to
+ * the end time) for this coach or student, whatever their attendance status,
+ * so the way back into the classroom never disappears during the class.
+ */
+export async function liveClassesFor(viewer: Viewer): Promise<LiveClassLink[]> {
+  if (viewer.role === "ADMIN") return [];
+  if (viewer.role === "TEACHER" && !viewer.coachProfileId) return [];
+  if (viewer.role === "STUDENT" && !viewer.studentProfileId) return [];
+  const settings = await getClassroomSettings();
+  if (!settings.enabled) return [];
+  const { today, tomorrow } = getISTDayBounds();
+  const who: Prisma.ClassInstanceWhereInput =
+    viewer.role === "TEACHER"
+      ? { OR: [{ coachProfileId: viewer.coachProfileId }, { coachProfileId: null, batch: { coachProfileId: viewer.coachProfileId } }] }
+      : { batch: { students: { some: { studentProfileId: viewer.studentProfileId! } } } };
+  const rows = await prisma.classInstance.findMany({
+    where: { AND: [{ date: { gte: today, lt: tomorrow }, status: { not: "CANCELLED" }, batch: { isActive: true } }, who] },
+    select: { id: true, date: true, startTime: true, endTime: true, meetLinkOverride: true, batch: { select: { name: true, meetLink: true } } },
+    orderBy: { startTime: "asc" },
+  });
+  return rows
+    .filter((r) => isClassLive(r.date, r.startTime, r.endTime))
+    .map((r) => ({ classInstanceId: r.id, batchName: r.batch.name, startTime: r.startTime, endTime: r.endTime, meetLink: r.meetLinkOverride || r.batch.meetLink || null }));
 }
 
 // ─── Leaderboard ────────────────────────────────────────────────────────────

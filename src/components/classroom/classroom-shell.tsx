@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, LogOut, Puzzle, Radio, Swords, Trophy, Users, Video, Wifi, WifiOff } from "lucide-react";
-import { endClassAction, getClassroomStateAction } from "@/actions/classroom-actions";
+import { getClassroomStateAction } from "@/actions/classroom-actions";
 import { formatClassTiming } from "@/lib/timezone";
 import { LiveBoardCoach, LiveBoardStudent } from "./live-board";
 import { TournamentPanel } from "./tournament-panel";
 import { PuzzlesPanel } from "./puzzles-panel";
 import { LeaderboardPanel } from "./leaderboard-panel";
-import { Btn, Chip, type State } from "./ui";
+import { Chip, type State } from "./ui";
 
 type Tab = "live" | "tournament" | "puzzles" | "leaderboard";
 
@@ -94,8 +94,6 @@ function useClassroom(initial: State) {
 export function ClassroomShell({ initial, backHref }: { initial: State; backHref: string }) {
   const { state, refresh, online } = useClassroom(initial);
   const [tab, setTab] = useState<Tab>("live");
-  const [confirmEnd, setConfirmEnd] = useState(false);
-  const [pending, start] = useTransition();
   const manage = state.viewer.canManage;
   const s = state.session;
   const ended = s.status === "ENDED";
@@ -147,16 +145,15 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
               <Video className="h-4 w-4" /> Google Meet
             </a>
           )}
-          {manage && !ended && (
-            confirmEnd ? (
-              <span className="flex items-center gap-1">
-                <Btn tone="danger" disabled={pending} onClick={() => start(async () => { await endClassAction(s.id); setConfirmEnd(false); refresh(); })}>End for everyone</Btn>
-                <Btn tone="ghost" onClick={() => setConfirmEnd(false)}>Cancel</Btn>
-              </span>
-            ) : (
-              <Btn onClick={() => setConfirmEnd(true)}><LogOut className="h-4 w-4" /> End class</Btn>
-            )
-          )}
+          {/* Leaving only takes you back: the classroom stays open for everyone
+              until the class time is over, and you can come back any time. */}
+          <Link
+            href={backHref}
+            title="You can come back any time until the class ends"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#1a1714]/25 bg-white px-4 text-[14px] font-semibold text-[#1a1714] transition hover:bg-[#f8f1e6]"
+          >
+            <LogOut className="h-4 w-4" /> Leave
+          </Link>
         </div>
       </div>
 
