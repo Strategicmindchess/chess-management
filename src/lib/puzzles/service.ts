@@ -50,7 +50,19 @@ function normaliseMultipliers(raw: unknown): Record<PuzzleComplexity, number> {
   return out;
 }
 
+// Settings change rarely; keep them for a short while so each move costs one
+// fewer database round trip. Saving settings clears the cache.
+let settingsCache: { at: number; data: PuzzleSettingsData } | null = null;
+const SETTINGS_TTL_MS = 30_000;
+
 export async function getPuzzleSettings(): Promise<PuzzleSettingsData> {
+  if (settingsCache && Date.now() - settingsCache.at < SETTINGS_TTL_MS) return settingsCache.data;
+  const data = await loadPuzzleSettings();
+  settingsCache = { at: Date.now(), data };
+  return data;
+}
+
+async function loadPuzzleSettings(): Promise<PuzzleSettingsData> {
   const row =
     (await prisma.puzzleSettings.findUnique({ where: { id: 1 } })) ??
     (await prisma.puzzleSettings.upsert({
@@ -68,7 +80,8 @@ export async function getPuzzleSettings(): Promise<PuzzleSettingsData> {
 }
 
 export async function savePuzzleSettings(actorUserId: string, next: PuzzleSettingsData) {
-  const before = await getPuzzleSettings();
+  settingsCache = null;
+  const before = await loadPuzzleSettings();
   const levels = normaliseLevels(next.levels);
   for (const l of levels) {
     if (l.minRating > l.maxRating) throw new Error(`${l.label}: the lowest rating must not be above the highest.`);
@@ -103,6 +116,7 @@ export async function savePuzzleSettings(actorUserId: string, next: PuzzleSettin
       },
     }),
   ]);
+  settingsCache = null;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -270,13 +284,20 @@ async function bumpDaily(
 export type MoveResult =
   | { result: "correct"; reply: string; movesPlayed: number }
   | { result: "solved"; points: number; firstSolve: boolean; summary: FinishedSummary }
-  | { result: "wrong"; solution: string[]; summary: FinishedSummary };
+  | { result: "wrong"; summary: FinishedSummary }
+  /** The puzzle was already finished elsewhere (another tab, or the level was changed). */
+  | { result: "closed"; summary: FinishedSummary | null };
 
 export type FinishedSummary = {
   puzzleId: string;
   rating: number;
   themes: string[];
   complexity: PuzzleComplexity;
+  /** Full line from the puzzle's start position (setup move first). Only sent once the puzzle is over. */
+  line: string[];
+  /** For a wrong answer: index in `line` of the best move, and the move the student played instead. */
+  wrongIndex?: number;
+  wrongMove?: string;
 };
 
 /**
@@ -296,7 +317,9 @@ export async function submitPuzzleMove(
   return prisma.$transaction(async (tx) => {
     await lockStudent(tx, studentProfileId);
     const attempt = await tx.puzzleAttempt.findUnique({ where: { id: attemptId }, include: { puzzle: true } });
-    if (!attempt || attempt.studentProfileId !== studentProfileId) throw new Error("Puzzle not found.");
+    // An untouched puzzle is removed when the student switches level (maybe in another tab).
+    if (!attempt) return { result: "closed", summary: null };
+    if (attempt.studentProfileId !== studentProfileId) throw new Error("Puzzle not found.");
 
     const moves = attempt.puzzle.moves.split(" ");
     const summary: FinishedSummary = {
@@ -304,14 +327,26 @@ export async function submitPuzzleMove(
       rating: attempt.puzzleRating,
       themes: attempt.puzzle.themes,
       complexity: attempt.complexity,
+      line: moves,
     };
+    const failedSummary = (): FinishedSummary => ({
+      ...summary,
+      wrongIndex: 1 + 2 * attempt.movesPlayed,
+      wrongMove: attempt.wrongMove ?? undefined,
+    });
 
-    // Repeated request for a move already handled: answer the same way.
+    // A finished puzzle. If this is a repeat of the very request that
+    // finished it, answer the same way; otherwise the puzzle was closed
+    // elsewhere (another tab, or a level change) — never call it "wrong".
     if (attempt.status === "SOLVED") {
-      return { result: "solved", points: num(attempt.points), firstSolve: num(attempt.points) > 0, summary };
+      if (ply === attempt.movesPlayed - 1) {
+        return { result: "solved", points: num(attempt.points), firstSolve: num(attempt.points) > 0, summary };
+      }
+      return { result: "closed", summary };
     }
     if (attempt.status === "FAILED") {
-      return { result: "wrong", solution: moves.slice(1 + 2 * attempt.movesPlayed), summary };
+      if (ply === attempt.movesPlayed && attempt.wrongMove === uci) return { result: "wrong", summary: failedSummary() };
+      return { result: "closed", summary: failedSummary() };
     }
     if (ply < attempt.movesPlayed) {
       return { result: "correct", reply: moves[2 + 2 * ply], movesPlayed: attempt.movesPlayed };
@@ -336,7 +371,7 @@ export async function submitPuzzleMove(
         data: { status: "FAILED", wrongMove: played.lan, finishedAt: new Date() },
       });
       await bumpDaily(tx, studentProfileId, { attempts: 1, incorrect: 1 });
-      return { result: "wrong", solution: moves.slice(idx), summary };
+      return { result: "wrong", summary: { ...summary, wrongIndex: idx, wrongMove: played.lan } };
     }
 
     if (!lastMove) {
@@ -375,15 +410,10 @@ export async function submitPuzzleMove(
       data: { status: "SOLVED", movesPlayed: ply + 1, points: new Prisma.Decimal(earned), finishedAt: now },
     });
     await bumpDaily(tx, studentProfileId, { attempts: 1, correct: 1, points: earned });
-    return { result: "solved", points: earned, firstSolve: !already, summary };
+    // If the student found a different checkmate, review their own final move.
+    const line = uci === moves[idx] ? moves : [...moves.slice(0, idx), uci];
+    return { result: "solved", points: earned, firstSolve: !already, summary: { ...summary, line } };
   });
-}
-
-/** Remaining solution for a finished (failed) attempt — used by "View solution". */
-export async function getSolution(studentProfileId: string, attemptId: string) {
-  const attempt = await prisma.puzzleAttempt.findUnique({ where: { id: attemptId }, include: { puzzle: true } });
-  if (!attempt || attempt.studentProfileId !== studentProfileId || attempt.status === "IN_PROGRESS") return null;
-  return attempt.puzzle.moves.split(" ");
 }
 
 // ─── Periods ─────────────────────────────────────────────────────────────────

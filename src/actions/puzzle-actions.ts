@@ -8,7 +8,6 @@ import { Prisma, type PuzzleComplexity } from "@/generated/prisma/client";
 import { COMPLEXITY_KEYS } from "@/lib/puzzles/config";
 import {
   getLeaderboard,
-  getSolution,
   getStudentStats,
   savePuzzleSettings,
   startPuzzle,
@@ -49,10 +48,6 @@ export async function submitPuzzleMoveAction(attemptId: string, ply: number, uci
     if (!Number.isInteger(ply) || ply < 0 || ply > 40) throw new Error("Invalid move number.");
     return submitPuzzleMove(await currentStudentProfileId(), String(attemptId), ply, String(uci));
   });
-}
-
-export async function getPuzzleSolutionAction(attemptId: string) {
-  return wrap(async () => getSolution(await currentStudentProfileId(), String(attemptId)));
 }
 
 export async function getMyPuzzleStatsAction() {

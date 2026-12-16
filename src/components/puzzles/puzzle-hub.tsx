@@ -3,10 +3,15 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Chess, type Square } from "chess.js";
 import type { Key } from "chessground/types";
+import type { DrawShape } from "chessground/draw";
 import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Crown,
   Eye,
   Flame,
@@ -21,7 +26,6 @@ import { PuzzleBoard, type PuzzleBoardHandle } from "./puzzle-board";
 import {
   getMyPuzzleStatsAction,
   getPuzzleLeaderboardAction,
-  getPuzzleSolutionAction,
   startPuzzleAction,
   submitPuzzleMoveAction,
 } from "@/actions/puzzle-actions";
@@ -106,24 +110,76 @@ export function PuzzleHub({
 
 // ─── Solve ───────────────────────────────────────────────────────────────────
 
-type Phase = "idle" | "loading" | "playing" | "waiting" | "solved" | "failed";
+type Phase = "idle" | "loading" | "playing" | "waiting" | "solved" | "failed" | "closed";
+type Feedback = { tone: "good" | "bad" | "info"; title: string; text?: string } | null;
+
+/** After a puzzle: every position of the line, so the student can step through it. */
+type Review = {
+  fens: string[]; // fens[i] = position after the first i moves of `line`
+  sans: string[]; // sans[i] = SAN of line[i]
+  line: string[];
+  index: number;
+  wrongIndex?: number;
+  wrongMove?: string;
+  wrongSan?: string;
+  showBest: boolean;
+};
+
+/** Last position the student may step to: before "View solution", not past their mistake. */
+const maxIndex = (r: Review) => (r.wrongIndex !== undefined && !r.showBest ? r.wrongIndex : r.fens.length - 1);
+
+function buildReview(startFen: string, summary: FinishedSummary): Review {
+  const c = new Chess(startFen);
+  const fens = [c.fen()];
+  const sans: string[] = [];
+  for (const m of summary.line) {
+    const mv = c.move(parts(m));
+    sans.push(mv.san);
+    fens.push(c.fen());
+  }
+  let wrongSan: string | undefined;
+  if (summary.wrongIndex !== undefined && summary.wrongMove) {
+    try {
+      wrongSan = new Chess(fens[summary.wrongIndex]).move(parts(summary.wrongMove)).san;
+    } catch {
+      wrongSan = summary.wrongMove;
+    }
+  }
+  return {
+    fens,
+    sans,
+    line: summary.line,
+    index: summary.wrongIndex ?? summary.line.length,
+    wrongIndex: summary.wrongIndex,
+    wrongMove: summary.wrongMove,
+    wrongSan,
+    showBest: false,
+  };
+}
 
 function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuzzle: PuzzleView | null }) {
   const board = useRef<PuzzleBoardHandle>(null);
   const chess = useRef(new Chess());
+  const busyRef = useRef(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [puzzle, setPuzzle] = useState<PuzzleView | null>(initialPuzzle);
   const [level, setLevel] = useState<string>(initialPuzzle?.level ?? levels.find((l) => l.enabled)?.key ?? "EASY");
   const [phase, setPhase] = useState<Phase>(initialPuzzle ? "playing" : "idle");
   const [ply, setPly] = useState(initialPuzzle?.movesPlayed ?? 0);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback>(null);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ points: number; firstSolve: boolean } | null>(null);
   const [summary, setSummary] = useState<FinishedSummary | null>(null);
-  const [solution, setSolution] = useState<string[] | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
   const [, startTransition] = useTransition();
 
+  const clearTimers = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
+  const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
+
   const draw = useCallback(
-    (movable: boolean, lastUci?: string) => {
+    (movable: boolean, lastUci?: string, shapes?: DrawShape[]) => {
       const c = chess.current;
       if (!puzzle) return;
       board.current?.set({
@@ -134,10 +190,35 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
         dests: destsOf(c),
         lastMove: lastUci ? [lastUci.slice(0, 2) as Key, lastUci.slice(2, 4) as Key] : undefined,
         check: c.inCheck(),
+        shapes,
       });
     },
     [puzzle],
   );
+
+  // Show one position of the finished puzzle.
+  const showReview = useCallback(
+    (r: Review) => {
+      if (!puzzle) return;
+      const c = new Chess(r.fens[r.index]);
+      chess.current = c;
+      const last = r.index > 0 ? r.line[r.index - 1] : undefined;
+      const shapes: DrawShape[] = [];
+      if (r.wrongIndex !== undefined && r.index === r.wrongIndex) {
+        if (r.wrongMove) shapes.push({ orig: r.wrongMove.slice(0, 2) as Key, dest: r.wrongMove.slice(2, 4) as Key, brush: "red" });
+        if (r.showBest) {
+          const best = r.line[r.wrongIndex];
+          shapes.push({ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: "green" });
+        }
+      }
+      draw(false, last, shapes);
+    },
+    [puzzle, draw],
+  );
+
+  useEffect(() => {
+    if (review) showReview(review);
+  }, [review, showReview]);
 
   // Set up the board whenever a new puzzle arrives.
   useEffect(() => {
@@ -156,23 +237,28 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
       c.move(parts(setup));
       for (const m of solved) c.move(parts(m));
       draw(true, puzzle.playedMoves[puzzle.playedMoves.length - 1]);
+      busyRef.current = false;
     }, 450);
     return () => clearTimeout(t);
   }, [puzzle, draw]);
 
+  useEffect(() => clearTimers, []);
+
   const loadPuzzle = (lvl: string) => {
+    clearTimers();
+    busyRef.current = true;
     setLevel(lvl);
     setPhase("loading");
     setError(null);
-    setMessage(null);
-    setResult(null);
+    setFeedback(null);
     setSummary(null);
-    setSolution(null);
+    setReview(null);
     startTransition(async () => {
       const res = await startPuzzleAction(lvl);
       if (!res.ok) {
         setError(res.error);
         setPhase(puzzle ? "playing" : "idle");
+        busyRef.current = false;
         return;
       }
       setPly(res.data.movesPlayed);
@@ -182,7 +268,10 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
   };
 
   const onMove = (from: Key, to: Key) => {
-    if (!puzzle || phase !== "playing") return;
+    if (!puzzle || phase !== "playing" || busyRef.current) {
+      draw(phase === "playing");
+      return;
+    }
     const c = chess.current;
     const piece = c.get(from as Square);
     const promotion = piece?.type === "p" && (to[1] === "8" || to[1] === "1") ? "q" : undefined;
@@ -193,10 +282,11 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
       draw(true);
       return;
     }
+    busyRef.current = true;
     const played = uci(move);
     draw(false, played);
     setPhase("waiting");
-    setMessage(null);
+    setFeedback({ tone: "info", title: "Checking your move…" });
     const thisPly = ply;
     startTransition(async () => {
       const res = await submitPuzzleMoveAction(puzzle.attemptId, thisPly, played);
@@ -204,71 +294,120 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
         c.undo();
         draw(true);
         setPhase("playing");
+        setFeedback(null);
         setError(res.error);
+        busyRef.current = false;
         return;
       }
-      handleResult(res.data, played);
+      handleResult(res.data, played, move.san);
     });
   };
 
-  const handleResult = (r: MoveResult, played: string) => {
+  const handleResult = (r: MoveResult, played: string, san: string) => {
     const c = chess.current;
     if (r.result === "correct") {
       setPly(r.movesPlayed);
-      setMessage("Good move! Keep going…");
-      setTimeout(() => {
+      setFeedback({ tone: "good", title: `${san} is correct!`, text: "Keep going — find the next best move." });
+      draw(false, played, [{ orig: played.slice(2, 4) as Key, brush: "green" }]);
+      later(() => {
         c.move(parts(r.reply));
         draw(true, r.reply);
         setPhase("playing");
-      }, 380);
-    } else if (r.result === "solved") {
+        busyRef.current = false;
+      }, 300);
+      return;
+    }
+    if (!puzzle) return;
+    setSummary(r.summary);
+    busyRef.current = false;
+    if (r.result === "solved") {
       setPhase("solved");
-      setResult({ points: r.points, firstSolve: r.firstSolve });
-      setSummary(r.summary);
-      setMessage(null);
-      draw(false, played);
-    } else {
-      // Show the wrong move briefly, then take it back.
+      setFeedback({
+        tone: "good",
+        title: "Solved!",
+        text: r.firstSolve
+          ? `You earned +${formatPoints(r.points)} points.`
+          : "You've solved this puzzle before, so no new points this time.",
+      });
+      draw(false, played, [{ orig: played.slice(2, 4) as Key, brush: "green" }]);
+      later(() => setReview(buildReview(puzzle.fen, r.summary)), 700);
+    } else if (r.result === "wrong") {
       setPhase("failed");
-      setSummary(r.summary);
-      setSolution(r.solution);
-      setMessage(null);
-      setTimeout(() => {
-        c.undo();
-        draw(false);
-      }, 700);
+      const rv = buildReview(puzzle.fen, r.summary);
+      setFeedback({
+        tone: "bad",
+        title: "Not quite",
+        text: `${rv.wrongSan ?? san} isn't the best move here. No points for this one.`,
+      });
+      draw(false, played, [{ orig: played.slice(2, 4) as Key, brush: "red" }]);
+      // Take the move back and show it as a red arrow.
+      later(() => setReview(rv), 800);
+    } else {
+      setPhase("closed");
+      setFeedback({
+        tone: "info",
+        title: "This puzzle was closed",
+        text: "It was finished in another tab, or you changed level. Load the next puzzle to continue.",
+      });
+      if (r.summary) setReview(buildReview(puzzle.fen, r.summary));
+      else draw(false);
     }
   };
 
-  const showSolution = async () => {
-    if (!puzzle) return;
-    let line = solution;
-    if (!line) {
-      const res = await getPuzzleSolutionAction(puzzle.attemptId);
-      if (!res.ok || !res.data) return;
-      line = res.data.slice(1 + 2 * ply);
+  const goTo = useCallback((i: number) => {
+    clearTimers();
+    setReview((r) => (r ? { ...r, index: Math.max(1, Math.min(maxIndex(r), i)) } : r));
+  }, []);
+
+  const showSolution = () => {
+    if (!review || review.wrongIndex === undefined) return;
+    clearTimers();
+    const start = review.wrongIndex;
+    setReview({ ...review, index: start, showBest: true });
+    setFeedback((f) => (f ? { ...f, text: `The best move was ${review.sans[start]}. Use ◀ ▶ to replay it.` } : f));
+    for (let i = start + 1; i <= review.line.length; i++) {
+      later(() => setReview((r) => (r ? { ...r, index: i } : r)), 900 * (i - start));
     }
-    const c = chess.current;
-    line.forEach((m, i) =>
-      setTimeout(() => {
-        try {
-          c.move(parts(m));
-          draw(false, m);
-        } catch {
-          /* already shown */
-        }
-      }, 600 * (i + 1)),
-    );
-    setSolution([]);
   };
+
+  // ← → Home End to step through the finished puzzle.
+  useEffect(() => {
+    if (!review) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const map: Record<string, number> = {
+        ArrowLeft: review.index - 1,
+        ArrowRight: review.index + 1,
+        Home: 1,
+        End: maxIndex(review),
+      };
+      if (e.key in map) {
+        e.preventDefault();
+        goTo(map[e.key]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [review, goTo]);
 
   const current = levels.find((l) => l.key === level);
   const busy = phase === "loading" || phase === "waiting";
+  const finished = phase === "solved" || phase === "failed" || phase === "closed";
+
+  const tone = {
+    good: "border-[#bfe3c6] bg-[#e8f6ea] text-[#17692f]",
+    bad: "border-[#f2c4bd] bg-[#fdecea] text-[#a1281b]",
+    info: "border-[#efe5d7] bg-[#f8f1e6] text-[#4a4038]",
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Level picker */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Phones: the floating coach button would cover the board here. */}
+      <style>{`@media (max-width: 1023px){[aria-label="Psychology Coach"]{display:none!important}}`}</style>
+
+      {/* Level picker: one swipeable row on phones, a grid on bigger screens */}
+      <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-6">
         {levels.map((l) => {
           const active = l.key === level;
           return (
@@ -277,14 +416,14 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
               type="button"
               disabled={!l.enabled || busy}
               onClick={() => loadPuzzle(l.key)}
-              className={`rounded-2xl border px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`min-w-[112px] shrink-0 snap-start rounded-2xl border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-0 sm:px-4 sm:py-3 ${
                 active
                   ? "border-[#e0a43a] bg-[#fbe8c4] shadow-[0_6px_16px_-8px_rgba(196,136,36,0.6)]"
                   : "border-[#efe5d7] bg-[#fffcf8] hover:border-[#e0a43a]/60"
               }`}
             >
-              <p className="text-[15px] font-bold text-[#1a1714]">{l.label}</p>
-              <p className="text-[12px] text-[#7a6e62]">
+              <p className="text-[14px] font-bold text-[#1a1714] sm:text-[15px]">{l.label}</p>
+              <p className="whitespace-nowrap text-[11px] text-[#7a6e62] sm:text-[12px]">
                 {l.minRating}–{l.maxRating} · {l.basePoints} pt{l.basePoints === 1 ? "" : "s"}
               </p>
             </button>
@@ -294,18 +433,85 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
 
       {error && <p className="rounded-xl bg-[#fdecea] px-4 py-3 text-sm font-medium text-[#a1281b]">{error}</p>}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,560px)_1fr]">
-        {/* Board */}
-        <div className="smc-card relative mx-auto w-full max-w-[560px] p-3 sm:p-4">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[auto_1fr]">
+        {/* Board, with the result right underneath so phones see it without scrolling */}
+        <div className="smc-card relative mx-auto w-full max-w-[560px] p-2 sm:p-4 xl:w-[clamp(420px,calc(100vh_-_410px),560px)] xl:max-w-none">
           <PuzzleBoard ref={board} onMove={onMove} />
           {!puzzle && (
-            <div className="absolute inset-3 flex flex-col items-center justify-center rounded-xl bg-[#faf5ef]/90 text-center sm:inset-4">
+            <div className="absolute inset-2 flex flex-col items-center justify-center rounded-xl bg-[#faf5ef]/90 px-4 text-center sm:inset-4">
               <PuzzleIcon className="mb-3 h-12 w-12 text-[#c8892a]" />
               <p className="smc-serif text-2xl font-bold text-[#1a1714]">Ready for a puzzle?</p>
               <p className="mb-5 mt-1 text-[#4a4038]">Choose a level above, or start with {current?.label ?? "Easy"}.</p>
               <button type="button" onClick={() => loadPuzzle(level)} disabled={busy} className="smc-btn-gold flex items-center gap-2 px-6 py-3">
                 {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Zap className="h-5 w-5" />} Start solving
               </button>
+            </div>
+          )}
+
+          {puzzle && (
+            <div className="mt-2 space-y-2 sm:mt-3">
+              {feedback ? (
+                <div role="status" aria-live="polite" className={`rounded-xl border px-4 py-3 ${tone[feedback.tone]}`}>
+                  <p className="flex items-center gap-2 text-[17px] font-bold">
+                    {feedback.tone === "good" ? (
+                      <CheckCircle2 className="h-5 w-5 shrink-0" />
+                    ) : feedback.tone === "bad" ? (
+                      <XCircle className="h-5 w-5 shrink-0" />
+                    ) : phase === "waiting" ? (
+                      <Loader2 className="h-5 w-5 shrink-0 animate-spin" />
+                    ) : null}
+                    {feedback.title}
+                  </p>
+                  {feedback.text && <p className="mt-0.5 text-[14px] font-medium opacity-90">{feedback.text}</p>}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-[#efe5d7] bg-[#fffcf8] px-4 py-3">
+                  <p className="text-[16px] font-bold text-[#1a1714]">
+                    {phase === "loading" ? "Loading puzzle…" : `Your turn — play as ${puzzle.playerColor === "white" ? "White" : "Black"}`}
+                  </p>
+                  <p className="text-[13px] text-[#7a6e62]">
+                    Move {Math.min(ply + 1, puzzle.totalPlayerMoves)} of {puzzle.totalPlayerMoves} · one wrong move ends the puzzle
+                  </p>
+                </div>
+              )}
+
+              {finished && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {review && (
+                  <div className="flex items-center rounded-full border border-[#e7dac6] bg-white p-0.5">
+                    {[
+                      { icon: ChevronsLeft, label: "First move", to: 1 },
+                      { icon: ChevronLeft, label: "Previous move", to: review.index - 1 },
+                      { icon: ChevronRight, label: "Next move", to: review.index + 1 },
+                      { icon: ChevronsRight, label: "Last move", to: maxIndex(review) },
+                    ].map((b) => (
+                      <button
+                        key={b.label}
+                        type="button"
+                        aria-label={b.label}
+                        title={b.label}
+                        onClick={() => goTo(b.to)}
+                        className="flex h-10 w-10 items-center justify-center rounded-full text-[#1a1714] hover:bg-[#f8f1e6] active:bg-[#fbe8c4]"
+                      >
+                        <b.icon className="h-5 w-5" />
+                      </button>
+                    ))}
+                  </div>
+                  )}
+                  {phase === "failed" && review && !review.showBest && (
+                    <button
+                      type="button"
+                      onClick={showSolution}
+                      className="flex h-11 items-center gap-2 rounded-full border border-[#1a1714]/60 bg-white px-4 font-semibold text-[#1a1714] hover:bg-[#f8f1e6]"
+                    >
+                      <Eye className="h-4 w-4" /> View solution
+                    </button>
+                  )}
+                  <button type="button" onClick={() => loadPuzzle(level)} className="smc-btn-gold flex h-11 items-center gap-2 px-5">
+                    Next puzzle <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -320,40 +526,53 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
                   <span className="rounded-full bg-[#f3ece2] px-3 py-1 text-[13px] font-semibold text-[#4a4038]">Rating {puzzle.rating}</span>
                 </div>
 
-                {phase === "solved" && result ? (
-                  <div className="mt-5">
-                    <p className="flex items-center gap-2 text-[22px] font-bold text-[#1d7a35]">
-                      <CheckCircle2 className="h-7 w-7" /> Solved!
+                {review ? (
+                  <div className="mt-4">
+                    <p className="mb-2 text-[13px] font-semibold text-[#7a6e62]">
+                      Moves — tap one, or use ◀ ▶ (arrow keys on a computer)
                     </p>
-                    <p className="mt-1 text-[#4a4038]">
-                      {result.firstSolve ? (
-                        <>
-                          You earned <span className="font-bold text-[#a87412]">+{formatPoints(result.points)} points</span>.
-                        </>
-                      ) : (
-                        "You've solved this puzzle before, so no new points this time."
-                      )}
-                    </p>
-                  </div>
-                ) : phase === "failed" ? (
-                  <div className="mt-5">
-                    <p className="flex items-center gap-2 text-[22px] font-bold text-[#a1281b]">
-                      <XCircle className="h-7 w-7" /> Not quite
-                    </p>
-                    <p className="mt-1 text-[#4a4038]">That wasn&apos;t the best move. No points for this one — try the next!</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {review.sans.map((s, i) => {
+                        if (i === 0) return null; // opponent's setup move
+                        if (i >= maxIndex(review)) return null; // not revealed yet
+                        const active = review.index === i + 1;
+                        const mine = i % 2 === 1;
+                        const isWrongSpot = review.wrongIndex === i;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => goTo(i + 1)}
+                            className={`rounded-lg border px-2.5 py-1 text-[14px] font-semibold transition ${
+                              active
+                                ? "border-[#e0a43a] bg-[#fbe8c4] text-[#1a1714]"
+                                : isWrongSpot
+                                  ? "border-[#bfe3c6] bg-[#e8f6ea] text-[#17692f]"
+                                  : mine
+                                    ? "border-[#efe5d7] bg-white text-[#1a1714]"
+                                    : "border-transparent bg-[#f3ece2] text-[#4a4038]"
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {review.wrongSan && (
+                      <p className="mt-3 text-[14px] text-[#4a4038]">
+                        You played <span className="font-bold text-[#a1281b]">{review.wrongSan}</span>
+                        {review.showBest && (
+                          <>
+                            {" "}· best was <span className="font-bold text-[#17692f]">{review.sans[review.wrongIndex!]}</span>
+                          </>
+                        )}
+                      </p>
+                    )}
                   </div>
                 ) : (
-                  <div className="mt-5">
-                    <p className="smc-serif text-[22px] font-bold text-[#1a1714]">
-                      {phase === "loading" ? "Loading puzzle…" : `Your turn — play as ${puzzle.playerColor === "white" ? "White" : "Black"}`}
-                    </p>
-                    <p className="mt-1 text-[#4a4038]">
-                      {message ?? "Find the best move. Every move is checked by SMC — one wrong move ends the puzzle."}
-                    </p>
-                    <p className="mt-3 text-[13px] font-semibold text-[#7a6e62]">
-                      Move {Math.min(ply + 1, puzzle.totalPlayerMoves)} of {puzzle.totalPlayerMoves}
-                    </p>
-                  </div>
+                  <p className="mt-4 text-[#4a4038]">
+                    Find the best move for {puzzle.playerColor === "white" ? "White" : "Black"}. Every move is checked by SMC.
+                  </p>
                 )}
 
                 {summary && (
@@ -368,23 +587,6 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
                     </div>
                   </div>
                 )}
-
-                {(phase === "solved" || phase === "failed") && (
-                  <div className="mt-5 flex flex-wrap gap-3">
-                    <button type="button" onClick={() => loadPuzzle(level)} className="smc-btn-gold flex items-center gap-2 px-5 py-2.5">
-                      Next puzzle <ArrowRight className="h-4 w-4" />
-                    </button>
-                    {phase === "failed" && solution && solution.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={showSolution}
-                        className="flex items-center gap-2 rounded-full border border-[#1a1714]/60 bg-white px-5 py-2.5 font-semibold text-[#1a1714] hover:bg-[#f8f1e6]"
-                      >
-                        <Eye className="h-4 w-4" /> View solution
-                      </button>
-                    )}
-                  </div>
-                )}
               </>
             ) : (
               <div>
@@ -397,12 +599,13 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
             )}
           </div>
 
-          <div className="smc-card p-5 text-sm text-[#4a4038] sm:p-6">
+          <div className="smc-card hidden p-5 text-sm text-[#4a4038] sm:block sm:p-6">
             <p className="mb-2 font-bold text-[#1a1714]">Tips</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>The opponent moves first — then it&apos;s your turn.</li>
               <li>Look for checks, captures and threats.</li>
               <li>Pawns promote to a queen automatically.</li>
+              <li>After a puzzle, use ◀ ▶ or the arrow keys to replay the moves.</li>
             </ul>
           </div>
         </div>
