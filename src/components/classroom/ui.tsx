@@ -107,9 +107,15 @@ export function useCountdown(endsAt: string | null, serverNow: string) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!endsAt) return;
-    const t = setInterval(() => setNow(Date.now()), 500);
+    const end = new Date(endsAt).getTime();
+    // Tick only while time remains (a stopped clock costs nothing on phones).
+    const t = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (n + offset >= end) clearInterval(t);
+    }, 500);
     return () => clearInterval(t);
-  }, [endsAt]);
+  }, [endsAt, offset]);
   if (!endsAt) return 0;
   return Math.max(0, Math.ceil((new Date(endsAt).getTime() - (now + offset)) / 1000));
 }
@@ -128,3 +134,72 @@ export function Empty({ icon, title, text }: { icon: ReactNode; title: string; t
 
 export const inputCls =
   "h-10 w-full rounded-xl border border-[#e3d8c9] bg-white px-3 text-[14px] text-[#1a1714] outline-none focus:border-[#d99418]";
+
+/** Green countdown chip (amber under 30s, red under 10s); "No timer" when there is none. */
+export function TimerChip({ endsAt, serverNow, closed }: { endsAt: string | null; serverNow: string; closed?: boolean }) {
+  const left = useCountdown(endsAt, serverNow);
+  if (!endsAt) {
+    return <span className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f3ece2] px-4 text-[14px] font-bold text-[#4a4038]">⏱ No timer</span>;
+  }
+  const done = closed || left <= 0;
+  const tone = done ? "bg-[#efe7dc] text-[#7a6e62]" : left <= 10 ? "bg-[#d9342b] text-white" : left <= 30 ? "bg-[#e7a321] text-white" : "bg-[#1f9d4c] text-white";
+  return (
+    <span className={`inline-flex h-10 min-w-[104px] items-center justify-center gap-2 rounded-full px-4 text-[16px] font-bold tabular-nums shadow-sm transition-colors ${tone}`} aria-live="off">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+        <circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" strokeLinecap="round" />
+      </svg>
+      {closed && left > 0 ? "Closed" : done ? "Time's up" : `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`}
+    </span>
+  );
+}
+
+/** Gold "◆ 10 pts" chip. */
+export function PointsChip({ points, label = "pts" }: { points: number; label?: string }) {
+  return (
+    <span className="inline-flex h-10 items-center gap-2 rounded-full bg-[#fbe8c4] px-4 text-[16px] font-bold text-[#1a1714]">
+      <Gem />
+      {points} {label}
+    </span>
+  );
+}
+
+export function Gem({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path d="M6 3h12l4 6-10 12L2 9z" fill="#f4b223" />
+      <path d="M2 9h20M8.5 3 6 9l6 12 6-12-2.5-6" fill="none" stroke="#c98516" strokeWidth="1.2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Simple dialog: closes on the X, Escape, or a tap outside. */
+export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#1a1714]/45 p-0 sm:items-center sm:p-6" onClick={onClose} role="presentation">
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[24px] bg-[#fdfaf5] p-4 shadow-2xl sm:rounded-[24px] sm:p-6 ${wide ? "sm:max-w-4xl" : "sm:max-w-lg"}`}
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="smc-serif text-[22px] font-bold text-[#1a1714]">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full text-[22px] text-[#4a4038] hover:bg-[#f3ece2]">×</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}

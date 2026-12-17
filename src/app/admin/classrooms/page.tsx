@@ -12,7 +12,10 @@ export const dynamic = "force-dynamic";
 const ACTION_LABEL: Record<string, string> = {
   STARS_AWARDED: "Stars awarded",
   SCORES_RESET: "Batch scores reset",
-  SCORING_CHANGED: "Live Board scoring changed",
+  SCORING_CHANGED: "Practice scoring changed",
+  CHAT_MESSAGE_REMOVED: "Chat message removed",
+  CHAT_ON: "Chat switched on",
+  CHAT_OFF: "Chat paused",
   GAME_RESULT_MANUAL: "Game result entered by hand",
   POSITION_PUBLISHED: "Position published",
   TOURNAMENT_CREATED: "Tournament created",

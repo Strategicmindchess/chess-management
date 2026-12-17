@@ -476,3 +476,16 @@ main input:focus, main select:focus, main textarea:focus {
   color: var(--sq-light);
   font-weight: 700;
 }
+
+/* Phones: frosted-glass blur (backdrop-filter) is repainted on every scroll and
+   animation frame, which makes low-end Android phones stutter. Almost every
+   blurred surface here is already opaque, so switching it off on small screens
+   looks the same and scrolls/opens menus smoothly. Desktop is untouched. */
+@media (max-width: 1023px) {
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

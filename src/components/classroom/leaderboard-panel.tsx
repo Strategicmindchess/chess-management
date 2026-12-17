@@ -46,7 +46,7 @@ export function LeaderboardPanel({ state, refresh }: { state: State; refresh: Re
                 <tr className="text-left text-[12px] text-[#7a6e62]">
                   <th className="py-1 pr-2">#</th>
                   <th className="py-1">Student</th>
-                  <th className="py-1 text-right">Live Board</th>
+                  <th className="py-1 text-right">Practice</th>
                   <th className="py-1 text-right">Tournament</th>
                   <th className="py-1 text-right">Puzzles</th>
                   <th className="py-1 text-right">Total</th>
@@ -69,7 +69,7 @@ export function LeaderboardPanel({ state, refresh }: { state: State; refresh: Re
             </table>
           </div>
           <p className="mt-2 text-[11px] text-[#7a6e62]">
-            {`Live Board as scored by the coach · Tournament ${state.points.tournamentPerPoint} per game point · Racer ${state.points.racerPerSolve} per puzzle · Royale ${state.points.royalePerPoint} per round point. Stars are shown separately and don’t add to points.`}
+            {`Practice puzzles as scored by the coach (2nd try half, 3rd+ a quarter, hint costs points) · Tournament ${state.points.tournamentPerPoint} per game point · Puzzle Run ${state.points.racerPerSolve} per puzzle · Royale ${state.points.royalePerPoint} per round point. Stars are shown separately and don’t add to points.`}
             {scope === "batch" && state.leaderboard.resetAt && ` Counting since ${new Date(state.leaderboard.resetAt).toLocaleDateString("en-IN")}.`}
           </p>
         </Card>

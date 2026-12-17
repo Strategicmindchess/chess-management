@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, LogOut, Puzzle, Radio, Swords, Trophy, Users, Video, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, ChevronDown, ClipboardList, Grid2x2, LogOut, Puzzle, Swords, Upload, Users, Video, WifiOff, Zap } from "lucide-react";
 import { getClassroomStateAction } from "@/actions/classroom-actions";
 import { formatClassTiming } from "@/lib/timezone";
-import { LiveBoardCoach, LiveBoardStudent } from "./live-board";
+import { LiveBoardCoach, LiveBoardStudent, type ImportRequest } from "./live-board";
 import { TournamentPanel } from "./tournament-panel";
 import { PuzzlesPanel } from "./puzzles-panel";
-import { LeaderboardPanel } from "./leaderboard-panel";
-import { Chip, type State } from "./ui";
+import { ChatCard, ClassLeaderboardCard } from "./class-side";
+import { AssignmentReport } from "./assignment-report";
+import { type State } from "./ui";
 
-type Tab = "live" | "tournament" | "puzzles" | "leaderboard";
+type Tab = "practice" | "run" | "tournament" | "assignments";
 
 /**
  * Keeps the classroom state current: a live stream says when anything
@@ -91,12 +92,45 @@ function useClassroom(initial: State) {
   return { state, refresh, online };
 }
 
+type LiveClass = { classInstanceId: string; batchName: string; startTime: string; endTime: string };
+
+/** Coach: switch between their classes that are on right now. */
+function BatchPicker({ name, current, role }: { name: string; current: string; role: "teacher" | "student" | "admin" }) {
+  const [others, setOthers] = useState<LiveClass[]>([]);
+  useEffect(() => {
+    if (role !== "teacher") return;
+    fetch("/api/classroom/current", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { classes: [] }))
+      .then((d: { classes: LiveClass[] }) => setOthers((d.classes ?? []).filter((c) => c.classInstanceId !== current)))
+      .catch(() => undefined);
+  }, [role, current]);
+  const chip = "inline-flex h-9 max-w-full items-center gap-2 rounded-full bg-[#fbe8c4] px-3 text-[13px] font-semibold text-[#1a1714] sm:h-10 sm:px-4 sm:text-[14px]";
+  if (!others.length) return <span className={chip}><span className="truncate">{name}</span></span>;
+  return (
+    <details className="relative">
+      <summary className={`${chip} cursor-pointer list-none`}>
+        <span className="truncate">{name}</span> <ChevronDown className="h-4 w-4 shrink-0" />
+      </summary>
+      <div className="absolute left-0 z-30 mt-2 min-w-[240px] rounded-2xl border border-[#efe5d7] bg-white p-1.5 shadow-xl">
+        <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#7a6e62]">Your classes now</p>
+        {others.map((c) => (
+          <Link key={c.classInstanceId} href={`/teacher/classroom/${c.classInstanceId}`} className="block rounded-xl px-3 py-2 text-[14px] font-semibold text-[#1a1714] hover:bg-[#f8f1e6]">
+            {c.batchName} <span className="block text-[12px] font-normal text-[#7a6e62]">{formatClassTiming(c.startTime, c.endTime)}</span>
+          </Link>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function ClassroomShell({ initial, backHref }: { initial: State; backHref: string }) {
   const { state, refresh, online } = useClassroom(initial);
-  const [tab, setTab] = useState<Tab>("live");
+  const [tab, setTab] = useState<Tab>("practice");
+  const [importReq, setImportReq] = useState<ImportRequest>(null);
   const manage = state.viewer.canManage;
   const s = state.session;
   const ended = s.status === "ENDED";
+  const role = state.viewer.role === "TEACHER" ? "teacher" : state.viewer.role === "STUDENT" ? "student" : "admin";
 
   // Point students at what just started.
   const seen = useRef({ live: state.live?.id, t: state.tournament?.currentRound, p: `${state.puzzles?.id}:${state.puzzles?.currentRound}` });
@@ -104,45 +138,52 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
     if (manage) return;
     const prev = seen.current;
     const now = { live: state.live?.id, t: state.tournament?.currentRound, p: `${state.puzzles?.id}:${state.puzzles?.currentRound}` };
-    if (now.live && now.live !== prev.live && state.live?.status === "LIVE") setTab("live");
-    else if (now.p !== prev.p && state.puzzles?.status === "RUNNING") setTab("puzzles");
+    if (now.live && now.live !== prev.live && state.live?.status === "LIVE") setTab("practice");
+    else if (now.p !== prev.p && state.puzzles?.status === "RUNNING") setTab("run");
     else if (now.t !== prev.t && state.tournament?.status === "RUNNING") setTab("tournament");
     seen.current = now;
   }, [state, manage]);
 
-  const tabs: { key: Tab; label: string; icon: typeof Radio; badge?: boolean }[] = [
-    { key: "live", label: "Live Board", icon: Radio, badge: state.live?.status === "LIVE" },
+  const tabs: { key: Tab; label: string; icon: typeof Puzzle; badge?: boolean }[] = [
+    { key: "practice", label: "Practice (Puzzle)", icon: Puzzle, badge: state.live?.status === "LIVE" },
+    { key: "run", label: "Puzzle Run", icon: Zap, badge: state.puzzles?.status === "RUNNING" },
     { key: "tournament", label: "Tournament", icon: Swords, badge: state.tournament?.status === "RUNNING" },
-    { key: "puzzles", label: "Puzzles", icon: Puzzle, badge: state.puzzles?.status === "RUNNING" },
-    { key: "leaderboard", label: "Leaderboard", icon: Trophy },
+    { key: "assignments", label: "Assignment Report", icon: ClipboardList },
   ];
+  const openImport = (kind: "pgn" | "fen") => {
+    setTab("practice");
+    setImportReq((r) => ({ kind, n: (r?.n ?? 0) + 1 }));
+  };
+  const title = s.lectureName || `${s.batchName} · Live Class`;
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-4 pb-10 sm:space-y-5">
+    <div className="mx-auto max-w-[1440px] space-y-3 pb-10 sm:space-y-4">
       {/* Floating helpers would cover the board on phones. */}
       <style>{`@media (max-width: 1023px){[aria-label="Psychology Coach"]{display:none!important}}`}</style>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <Link href={backHref} className="mb-1 inline-flex items-center gap-1 text-[13px] font-semibold text-[#7a6e62] hover:text-[#1a1714]">
-            <ArrowLeft className="h-4 w-4" /> Back
+      {/* Header bar */}
+      <div className="smc-card flex flex-col gap-3 !rounded-[22px] px-3 py-3 sm:px-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:gap-3">
+          <Link href={backHref} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#1a1714] hover:bg-[#f3ece2]">
+            <ArrowLeft className="h-5 w-5" />
           </Link>
-          <h1 className="smc-page-title smc-serif flex flex-wrap items-center gap-3 text-[28px] font-bold leading-tight sm:text-[36px]">
-            Live Classroom
-            {ended ? <Chip>Class ended</Chip> : <Chip tone="live">LIVE</Chip>}
-          </h1>
-          <p className="smc-page-subtitle mt-1 truncate text-[15px]">
-            {s.batchName}{s.lectureName ? ` · ${s.lectureName}` : ""} · {formatClassTiming(s.startTime, s.endTime)}
-          </p>
+          <h1 className="min-w-0 max-w-full truncate text-[18px] font-bold text-[#1a1714] sm:text-[22px]" title={title}>{title}</h1>
+          <BatchPicker name={s.batchName} current={s.id} role={role} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold ${online ? "bg-[#f3ece2] text-[#4a4038]" : "bg-[#fdecea] text-[#a1281b]"}`}>
-            {online ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
-            {online ? <><Users className="h-4 w-4" /> {state.connected.students}/{state.connected.total} students</> : "Reconnecting…"}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {ended ? (
+            <span className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] sm:h-10 sm:gap-2 sm:px-4 sm:text-[14px] bg-[#efe7dc] font-bold text-[#7a6e62]">Class ended</span>
+          ) : (
+            <span className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] sm:h-10 sm:gap-2 sm:px-4 sm:text-[14px] bg-[#1f9d4c] font-bold text-white sm:text-[15px]">
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-white" /> Live
+            </span>
+          )}
+          <span className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] sm:h-10 sm:gap-2 sm:px-4 sm:text-[14px] font-semibold ${online ? "bg-[#f3ece2] text-[#1a1714]" : "bg-[#fdecea] text-[#a1281b]"}`}>
+            {online ? <><Users className="h-4 w-4 sm:h-5 sm:w-5" /> {state.connected.students}/{state.connected.total}<span className="hidden sm:inline"> Students</span></> : <><WifiOff className="h-4 w-4" /> Reconnecting…</>}
           </span>
           {s.meetLink && !ended && (
-            <a href={s.meetLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#c8892a] px-4 text-[14px] font-semibold text-white shadow-[0_6px_14px_-4px_rgba(168,116,18,0.55)] hover:bg-[#b07720]">
-              <Video className="h-4 w-4" /> Google Meet
+            <a href={s.meetLink} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] sm:h-10 sm:gap-2 sm:px-4 sm:text-[14px] bg-[#c8892a] font-semibold text-white hover:bg-[#b07720]">
+              <Video className="h-4 w-4" /> Meet
             </a>
           )}
           {/* Leaving only takes you back: the classroom stays open for everyone
@@ -150,9 +191,9 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
           <Link
             href={backHref}
             title="You can come back any time until the class ends"
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#1a1714]/25 bg-white px-4 text-[14px] font-semibold text-[#1a1714] transition hover:bg-[#f8f1e6]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] sm:h-10 sm:gap-2 sm:px-4 sm:text-[14px] border-2 border-[#e2554b] bg-white font-semibold text-[#d9342b] transition hover:bg-[#fdecea]"
           >
-            <LogOut className="h-4 w-4" /> Leave
+            Leave<span className="hidden sm:inline"> Class</span> <LogOut className="h-4 w-4" />
           </Link>
         </div>
       </div>
@@ -163,8 +204,9 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
         </p>
       )}
 
-      <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist">
-        <div className="smc-control inline-flex shrink-0 rounded-full p-1">
+      {/* Tabs (+ PGN / FEN for the coach) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="tablist">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -172,26 +214,48 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
               role="tab"
               aria-selected={tab === t.key}
               onClick={() => setTab(t.key)}
-              className={`relative flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition sm:px-4 ${tab === t.key ? "smc-btn-gold" : "text-[#4a4038] hover:text-[#1a1714]"}`}
+              className={`relative flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl px-3 text-[14px] font-semibold transition sm:h-11 sm:px-4 sm:text-[15px] ${
+                tab === t.key
+                  ? "bg-[#fbe8c4] text-[#1a1714] shadow-[inset_0_-3px_0_#e0a43a]"
+                  : "border border-[#efe5d7] bg-white text-[#1a1714] hover:bg-[#f8f1e6]"
+              }`}
             >
-              <t.icon className="h-4 w-4" /> {t.label}
-              {t.badge && tab !== t.key && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#16a34a]" />}
+              <t.icon className={`h-5 w-5 ${tab === t.key ? "text-[#e0a43a]" : ""}`} /> {t.label}
+              {t.badge && tab !== t.key && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#16a34a]" />}
             </button>
           ))}
         </div>
+        {manage && !ended && (
+          <div className="flex gap-2">
+            <button type="button" onClick={() => openImport("pgn")} className="inline-flex h-10 items-center gap-2 rounded-2xl border border-[#efe5d7] bg-white px-3 text-[14px] font-semibold text-[#1a1714] hover:bg-[#f8f1e6] sm:h-11 sm:px-4 sm:text-[15px]">
+              <Upload className="h-5 w-5" /> Upload PGN
+            </button>
+            <button type="button" onClick={() => openImport("fen")} className="inline-flex h-10 items-center gap-2 rounded-2xl border border-[#efe5d7] bg-white px-3 text-[14px] font-semibold text-[#1a1714] hover:bg-[#f8f1e6] sm:h-11 sm:px-4 sm:text-[15px]">
+              <Grid2x2 className="h-5 w-5" /> FEN
+            </button>
+          </div>
+        )}
       </div>
 
-      <div className={tab === "live" ? "" : "hidden"}>
-        {manage ? <LiveBoardCoach state={state} refresh={refresh} /> : <LiveBoardStudent state={state} refresh={refresh} />}
-      </div>
-      <div className={tab === "tournament" ? "" : "hidden"}>
-        <TournamentPanel state={state} refresh={refresh} />
-      </div>
-      <div className={tab === "puzzles" ? "" : "hidden"}>
-        <PuzzlesPanel state={state} refresh={refresh} />
-      </div>
-      <div className={tab === "leaderboard" ? "" : "hidden"}>
-        <LeaderboardPanel state={state} refresh={refresh} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+        <div className="min-w-0">
+          <div className={tab === "practice" ? "" : "hidden"}>
+            {manage ? <LiveBoardCoach state={state} refresh={refresh} importRequest={importReq} /> : <LiveBoardStudent state={state} refresh={refresh} />}
+          </div>
+          <div className={tab === "run" ? "" : "hidden"}>
+            <PuzzlesPanel state={state} refresh={refresh} />
+          </div>
+          <div className={tab === "tournament" ? "" : "hidden"}>
+            <TournamentPanel state={state} refresh={refresh} />
+          </div>
+          <div className={tab === "assignments" ? "" : "hidden"}>
+            <AssignmentReport state={state} active={tab === "assignments"} />
+          </div>
+        </div>
+        <aside className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1">
+          <ClassLeaderboardCard state={state} refresh={refresh} />
+          <ChatCard state={state} refresh={refresh} />
+        </aside>
       </div>
     </div>
   );

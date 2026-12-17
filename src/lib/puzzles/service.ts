@@ -279,6 +279,65 @@ async function bumpDaily(
   });
 }
 
+// ─── Puzzles solved in the live classroom ────────────────────────────────────
+
+/**
+ * Puzzle Run / Royale in the live classroom use the same puzzle bank, so a
+ * finished classroom puzzle is recorded exactly like one on the Puzzles page:
+ * an attempt (counts for accuracy and streaks) and, for the first solve of
+ * that puzzle, its level points. Call inside the classroom transaction.
+ */
+export async function recordClassroomPuzzle(
+  tx: Prisma.TransactionClient,
+  settings: PuzzleSettingsData,
+  input: { studentProfileId: string; puzzleId: string; levelKey: string; solved: boolean; movesPlayed: number; wrongMove?: string | null },
+) {
+  if (!settings.systemEnabled) return;
+  const { studentProfileId, puzzleId } = input;
+  await lockStudent(tx, studentProfileId);
+  const puzzle = await tx.puzzle.findUnique({
+    where: { id: puzzleId },
+    select: { rating: true, complexityOverride: true, autoComplexity: true },
+  });
+  if (!puzzle) return;
+  const complexity = puzzle.complexityOverride ?? puzzle.autoComplexity;
+  const level = settings.levels.find((l) => l.key === input.levelKey);
+  const now = new Date();
+  if (!input.solved) {
+    await tx.puzzleAttempt.create({
+      data: {
+        studentProfileId, puzzleId, level: input.levelKey, puzzleRating: puzzle.rating, complexity,
+        status: "FAILED", movesPlayed: input.movesPlayed, wrongMove: input.wrongMove ?? null, startedAt: now, finishedAt: now,
+      },
+    });
+    await bumpDaily(tx, studentProfileId, { attempts: 1, incorrect: 1 });
+    return;
+  }
+  const base = level?.basePoints ?? 0;
+  const mult = settings.multipliers[complexity] ?? 1;
+  const points = computePoints(base, mult);
+  const already = await tx.puzzleScore.findUnique({
+    where: { studentProfileId_puzzleId: { studentProfileId, puzzleId } },
+    select: { id: true },
+  });
+  const earned = already ? 0 : points;
+  const attempt = await tx.puzzleAttempt.create({
+    data: {
+      studentProfileId, puzzleId, level: input.levelKey, puzzleRating: puzzle.rating, complexity,
+      status: "SOLVED", movesPlayed: input.movesPlayed, points: new Prisma.Decimal(earned), startedAt: now, finishedAt: now,
+    },
+  });
+  if (!already) {
+    await tx.puzzleScore.create({
+      data: {
+        studentProfileId, puzzleId, attemptId: attempt.id, level: input.levelKey, complexity,
+        basePoints: new Prisma.Decimal(base), multiplier: new Prisma.Decimal(mult), points: new Prisma.Decimal(points), solvedAt: now,
+      },
+    });
+  }
+  await bumpDaily(tx, studentProfileId, { attempts: 1, correct: 1, points: earned });
+}
+
 // ─── Moves (server-side validation and scoring) ─────────────────────────────
 
 export type MoveResult =
@@ -464,7 +523,7 @@ export type StudentRow = {
 /** Totals per student for a date range (points include admin corrections). */
 export async function studentTotals(r: { from: Date | null; to: Date | null }, studentIds?: string[]): Promise<StudentRow[]> {
   const only = studentIds ? { studentProfileId: { in: studentIds } } : {};
-  const [scores, attempts, adjustments, days] = await Promise.all([
+  const [scores, attempts, adjustments, days, classLive] = await Promise.all([
     prisma.puzzleScore.groupBy({
       by: ["studentProfileId"],
       where: { ...only, ...rangeWhere("solvedAt", r) },
@@ -484,6 +543,14 @@ export async function studentTotals(r: { from: Date | null; to: Date | null }, s
     prisma.puzzleDailyActivity.groupBy({
       by: ["studentProfileId"],
       where: { ...only, attempts: { gt: 0 }, ...rangeWhere("day", { from: r.from ? istDay(r.from) : null, to: r.to ? istDay(r.to) : null }) },
+      _count: { _all: true },
+    }),
+    // Practice puzzles answered on the live classroom board (coach-made
+    // positions) count too, with the points the student earned in class.
+    prisma.liveAnswer.groupBy({
+      by: ["studentProfileId", "correct"],
+      where: { ...only, ...rangeWhere("submittedAt", r) },
+      _sum: { points: true, attempts: true },
       _count: { _all: true },
     }),
   ]);
@@ -509,6 +576,21 @@ export async function studentTotals(r: { from: Date | null; to: Date | null }, s
     else x.incorrect += a._count._all;
   }
   for (const a of adjustments) row(a.studentProfileId).points += num(a._sum.points);
+  for (const l of classLive) {
+    const tries = l._sum.attempts ?? 0;
+    const points = l._sum.points ?? 0;
+    if (tries === 0 && points === 0) continue;
+    const x = row(l.studentProfileId);
+    x.points += points;
+    x.attempts += tries;
+    if (l.correct) {
+      x.correct += l._count._all;
+      x.incorrect += Math.max(0, tries - l._count._all);
+      x.uniqueSolves += l._count._all;
+    } else {
+      x.incorrect += tries;
+    }
+  }
   for (const d of days) row(d.studentProfileId).activeDays = d._count._all;
 
   const ids = [...map.keys()];

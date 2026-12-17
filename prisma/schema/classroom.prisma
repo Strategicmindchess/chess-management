@@ -21,11 +21,11 @@ enum ClassTournamentStatus {
 }
 
 enum ClassGameStatus {
-  CREATED   // Lichess challenge created, waiting for both players
+  CREATED // Lichess challenge created, waiting for both players
   STARTED
   FINISHED
-  ABORTED   // aborted / never started on Lichess
-  ERROR     // Lichess could not be reached; coach can retry or enter a result
+  ABORTED // aborted / never started on Lichess
+  ERROR // Lichess could not be reached; coach can retry or enter a result
   BYE
 }
 
@@ -51,6 +51,12 @@ model ClassroomSession {
   pointsCorrect    Int             @default(10)
   pointsFirstBonus Int             @default(3)
   pointsWrong      Int             @default(0)
+  /// Points a student loses for taking a hint themselves
+  pointsHint       Int             @default(2)
+  /// Default answer time for a new puzzle, in seconds (0 = no timer)
+  answerTimeSec    Int             @default(120)
+  /// Coach can switch the class chat off
+  chatEnabled      Boolean         @default(true)
   openedAt         DateTime        @default(now())
   endedAt          DateTime?
 
@@ -58,6 +64,7 @@ model ClassroomSession {
   tournaments ClassTournament[]
   challenges  ClassPuzzleChallenge[]
   presence    ClassroomPresence[]
+  chat        ClassChatMessage[]
 
   @@index([batchId, openedAt])
   @@map("classroom_sessions")
@@ -86,6 +93,8 @@ model LivePosition {
   orientation      String             @default("white")
   /// Accepted answers: an array of lines, each line an array of UCI moves.
   answers          Json
+  /// e.g. "Calculation", shown above the board
+  theme            String?
   hint             String?
   hintShown        Boolean            @default(false)
   solutionShown    Boolean            @default(false)
@@ -93,6 +102,10 @@ model LivePosition {
   pointsCorrect    Int
   pointsFirstBonus Int
   pointsWrong      Int
+  pointsHint       Int                @default(2)
+  /// Answer time in seconds (0 = no timer); answers close at endsAt
+  timeLimitSec     Int                @default(0)
+  endsAt           DateTime?
   publishedAt      DateTime           @default(now())
   closedAt         DateTime?
   createdByUserId  String
@@ -103,7 +116,8 @@ model LivePosition {
   @@map("live_positions")
 }
 
-/// One answer per student per position (duplicates are blocked).
+/// One row per student per position: their latest try, how many tries, and
+/// whether they took a hint. Points: 1st try full, 2nd half, 3rd+ a quarter.
 model LiveAnswer {
   id               String       @id @default(cuid())
   positionId       String
@@ -113,6 +127,8 @@ model LiveAnswer {
   correct          Boolean
   firstCorrect     Boolean      @default(false)
   points           Int
+  attempts         Int          @default(1)
+  hintUsed         Boolean      @default(false)
   submittedAt      DateTime     @default(now())
   position         LivePosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
 
@@ -123,18 +139,18 @@ model LiveAnswer {
 
 /// Mini tournament; games are played on Lichess.
 model ClassTournament {
-  id              String                @id @default(cuid())
+  id              String                  @id @default(cuid())
   sessionId       String
   batchId         String
   timeControl     String
   rounds          Int
-  currentRound    Int                   @default(0)
-  status          ClassTournamentStatus @default(RUNNING)
-  coachPlays      Boolean               @default(false)
+  currentRound    Int                     @default(0)
+  status          ClassTournamentStatus   @default(RUNNING)
+  coachPlays      Boolean                 @default(false)
   createdByUserId String
-  createdAt       DateTime              @default(now())
+  createdAt       DateTime                @default(now())
   finishedAt      DateTime?
-  session         ClassroomSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session         ClassroomSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   players         ClassTournamentPlayer[]
   games           ClassTournamentGame[]
 
@@ -278,6 +294,22 @@ model ClassroomAudit {
 }
 
 /// Super Admin switches for the classroom (single row, id "default").
+/// Class chat (coach can delete messages or switch chat off).
+model ClassChatMessage {
+  id        String           @id @default(cuid())
+  sessionId String
+  userId    String
+  name      String
+  role      String
+  text      String
+  createdAt DateTime         @default(now())
+  deletedAt DateTime?
+  session   ClassroomSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("class_chat_messages")
+}
+
 model ClassroomSettings {
   id                    String   @id @default("default")
   enabled               Boolean  @default(true)

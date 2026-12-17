@@ -28,25 +28,58 @@ export async function getClassroomStateAction(sessionId: string) {
 }
 
 // Live Board
-export async function publishPositionAction(sessionId: string, input: { fen: string; orientation: string; answers: string[][]; hint?: string }) {
+export async function publishPositionAction(
+  sessionId: string,
+  input: { fen: string; orientation: string; answers: string[][]; hint?: string; theme?: string; timeLimitSec?: number },
+) {
   return run(sessionId, (ctx) =>
     svc.publishPosition(ctx, {
       fen: str(input?.fen, 120),
       orientation: str(input?.orientation, 5),
       answers: Array.isArray(input?.answers) ? input.answers.slice(0, 10).map(uciList) : [],
       hint: input?.hint ? str(input.hint, 300) : undefined,
+      theme: input?.theme ? str(input.theme, 40) : undefined,
+      timeLimitSec: Number(input?.timeLimitSec),
     }),
   );
 }
-export async function updatePositionAction(sessionId: string, positionId: string, change: "hint" | "solution" | "close") {
-  if (!["hint", "solution", "close"].includes(change)) return { ok: false as const, error: "Unknown action." };
+export async function updatePositionAction(sessionId: string, positionId: string, change: "hint" | "solution" | "close" | "time") {
+  if (!["hint", "solution", "close", "time"].includes(change)) return { ok: false as const, error: "Unknown action." };
   return run(sessionId, (ctx) => svc.updatePosition(ctx, str(positionId, 40), change));
 }
-export async function updateScoringAction(sessionId: string, s: { correct: number; firstBonus: number; wrong: number }) {
-  return run(sessionId, (ctx) => svc.updateScoring(ctx, { correct: Number(s?.correct), firstBonus: Number(s?.firstBonus), wrong: Number(s?.wrong) }));
+export async function updateScoringAction(sessionId: string, s: { correct: number; firstBonus: number; wrong: number; hint?: number; timeSec?: number }) {
+  return run(sessionId, (ctx) =>
+    svc.updateScoring(ctx, {
+      correct: Number(s?.correct),
+      firstBonus: Number(s?.firstBonus),
+      wrong: Number(s?.wrong),
+      hint: s?.hint === undefined ? undefined : Number(s.hint),
+      timeSec: s?.timeSec === undefined ? undefined : Number(s.timeSec),
+    }),
+  );
 }
-export async function submitLiveAnswerAction(sessionId: string, positionId: string, line: string[]) {
-  return run(sessionId, (ctx) => svc.submitLiveAnswer(ctx, str(positionId, 40), uciList(line)));
+export async function submitLiveAnswerAction(sessionId: string, positionId: string, line: string[], triesSoFar?: number) {
+  const tries = Number.isInteger(triesSoFar) && (triesSoFar as number) >= 0 ? (triesSoFar as number) : undefined;
+  return run(sessionId, (ctx) => svc.submitLiveAnswer(ctx, str(positionId, 40), uciList(line), tries));
+}
+export async function takeHintAction(sessionId: string, positionId: string) {
+  return run(sessionId, (ctx) => svc.takeHint(ctx, str(positionId, 40)));
+}
+
+// Chat
+export async function sendChatAction(sessionId: string, text: string) {
+  return run(sessionId, (ctx) => svc.sendChat(ctx, str(text, 300)));
+}
+export async function deleteChatAction(sessionId: string, messageId: string) {
+  return run(sessionId, (ctx) => svc.deleteChat(ctx, str(messageId, 40)));
+}
+export async function setChatEnabledAction(sessionId: string, enabled: boolean) {
+  return run(sessionId, (ctx) => svc.setChatEnabled(ctx, Boolean(enabled)));
+}
+
+// Assignment report (read-only)
+export async function getAssignmentReportAction(sessionId: string) {
+  return run(sessionId, (ctx) => svc.assignmentReport(ctx));
 }
 
 // Tournament

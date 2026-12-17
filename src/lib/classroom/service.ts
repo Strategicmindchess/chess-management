@@ -4,7 +4,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { TIME_ZONE, getISTDayBounds, isClassLive, isClassPast } from "@/lib/timezone";
-import { getPuzzleSettings } from "@/lib/puzzles/service";
+import { getPuzzleSettings, recordClassroomPuzzle } from "@/lib/puzzles/service";
 import { themeLabel } from "@/lib/puzzles/config";
 import { bump } from "./live";
 import { checkFen, checkPuzzleMove, matchAnswer, playLine, swissPairings, type SwissPlayer } from "./chess-logic";
@@ -33,7 +33,7 @@ export type Viewer = {
 export type Ctx = {
   viewer: Viewer;
   canManage: boolean;
-  session: { id: string; status: "OPEN" | "ENDED"; version: number; batchId: string; classInstanceId: string; pointsCorrect: number; pointsFirstBonus: number; pointsWrong: number };
+  session: { id: string; status: "OPEN" | "ENDED"; version: number; batchId: string; classInstanceId: string; pointsCorrect: number; pointsFirstBonus: number; pointsWrong: number; pointsHint: number; answerTimeSec: number; chatEnabled: boolean };
   instance: { id: string; date: Date; startTime: string; endTime: string; lectureName: string | null; meetLink: string };
   batch: { id: string; name: string; code: string; coachProfileId: string | null };
 };
@@ -147,6 +147,7 @@ function buildCtx(
     session: {
       id: session.id, status: session.status, version: session.version, batchId: session.batchId, classInstanceId: session.classInstanceId,
       pointsCorrect: session.pointsCorrect, pointsFirstBonus: session.pointsFirstBonus, pointsWrong: session.pointsWrong,
+      pointsHint: Number(session.pointsHint ?? 2), answerTimeSec: Number(session.answerTimeSec ?? 120), chatEnabled: session.chatEnabled !== false,
     },
     instance: {
       id: instance.id, date: instance.date, startTime: instance.startTime, endTime: instance.endTime, lectureName: instance.lectureName,
@@ -208,19 +209,46 @@ async function roster(batchId: string): Promise<RosterRow[]> {
 
 // ─── Live Board ─────────────────────────────────────────────────────────────
 
-export async function updateScoring(ctx: Ctx, s: { correct: number; firstBonus: number; wrong: number }) {
+const ANSWER_GRACE_MS = 2000;
+export const ANSWER_TIMES = [0, 30, 60, 90, 120, 180, 300, 600];
+
+/** Share of the points for the n-th try: full, then half, then a quarter. */
+const tryShare = (n: number) => (n <= 1 ? 1 : n === 2 ? 0.5 : 0.25);
+
+type PosPoints = { pointsCorrect: number; pointsFirstBonus: number; pointsWrong: number; pointsHint: number };
+
+/** Points for a student's row on one position. */
+export function livePoints(p: PosPoints, a: { correct: boolean; attempts: number; firstCorrect: boolean; hintUsed: boolean }) {
+  let pts = 0;
+  if (a.correct) pts = Math.round(p.pointsCorrect * tryShare(a.attempts)) + (a.firstCorrect ? p.pointsFirstBonus : 0);
+  else if (a.attempts > 0) pts = p.pointsWrong;
+  return pts - (a.hintUsed ? p.pointsHint : 0);
+}
+
+/** What the next correct try would be worth (shown to the student). */
+const nextTryPoints = (p: PosPoints, triesSoFar: number, hintUsed: boolean) =>
+  Math.round(p.pointsCorrect * tryShare(triesSoFar + 1)) - (hintUsed ? p.pointsHint : 0);
+
+const timeIsUp = (p: { endsAt: Date | null }) => Boolean(p.endsAt && Date.now() > p.endsAt.getTime() + ANSWER_GRACE_MS);
+
+export async function updateScoring(ctx: Ctx, s: { correct: number; firstBonus: number; wrong: number; hint?: number; timeSec?: number }) {
   requireManage(ctx);
   requireOpen(ctx);
   const clamp = (n: number) => Math.max(-50, Math.min(100, Math.round(Number(n) || 0)));
+  const hint = Math.max(0, Math.min(50, Math.round(Number(s.hint ?? ctx.session.pointsHint) || 0)));
+  const timeSec = ANSWER_TIMES.includes(Number(s.timeSec)) ? Number(s.timeSec) : ctx.session.answerTimeSec;
   await prisma.classroomSession.update({
     where: { id: ctx.session.id },
-    data: { pointsCorrect: clamp(s.correct), pointsFirstBonus: clamp(s.firstBonus), pointsWrong: clamp(s.wrong) },
+    data: { pointsCorrect: clamp(s.correct), pointsFirstBonus: clamp(s.firstBonus), pointsWrong: clamp(s.wrong), pointsHint: hint, answerTimeSec: timeSec },
   });
-  await audit(ctx, "SCORING_CHANGED", { correct: clamp(s.correct), firstBonus: clamp(s.firstBonus), wrong: clamp(s.wrong) });
+  await audit(ctx, "SCORING_CHANGED", { correct: clamp(s.correct), firstBonus: clamp(s.firstBonus), wrong: clamp(s.wrong), hint, timeSec });
   await bump(ctx.session.id);
 }
 
-export async function publishPosition(ctx: Ctx, input: { fen: string; orientation: string; answers: string[][]; hint?: string }) {
+export async function publishPosition(
+  ctx: Ctx,
+  input: { fen: string; orientation: string; answers: string[][]; hint?: string; theme?: string; timeLimitSec?: number },
+) {
   requireManage(ctx);
   requireOpen(ctx);
   const fenError = checkFen(input.fen);
@@ -230,9 +258,11 @@ export async function publishPosition(ctx: Ctx, input: { fen: string; orientatio
   for (const line of answers) {
     if (line.length > 20 || !playLine(input.fen, line)) throw new ClassroomError("One of the accepted answers is not legal in this position.");
   }
+  const timeLimitSec = ANSWER_TIMES.includes(Number(input.timeLimitSec)) ? Number(input.timeLimitSec) : ctx.session.answerTimeSec;
+  const now = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"classroom:" + ctx.session.id}))`;
-    await tx.livePosition.updateMany({ where: { sessionId: ctx.session.id, status: "LIVE" }, data: { status: "CLOSED", closedAt: new Date() } });
+    await tx.livePosition.updateMany({ where: { sessionId: ctx.session.id, status: "LIVE" }, data: { status: "CLOSED", closedAt: now } });
     const last = await tx.livePosition.findFirst({ where: { sessionId: ctx.session.id }, orderBy: { seq: "desc" }, select: { seq: true } });
     await tx.livePosition.create({
       data: {
@@ -241,35 +271,74 @@ export async function publishPosition(ctx: Ctx, input: { fen: string; orientatio
         fen: input.fen,
         orientation: input.orientation === "black" ? "black" : "white",
         answers,
+        theme: input.theme?.trim().slice(0, 40) || null,
         hint: input.hint?.trim().slice(0, 300) || null,
         pointsCorrect: ctx.session.pointsCorrect,
         pointsFirstBonus: ctx.session.pointsFirstBonus,
         pointsWrong: ctx.session.pointsWrong,
+        pointsHint: ctx.session.pointsHint,
+        timeLimitSec,
+        endsAt: timeLimitSec > 0 ? new Date(now.getTime() + timeLimitSec * 1000) : null,
+        publishedAt: now,
         createdByUserId: ctx.viewer.userId,
       },
     });
   });
-  await audit(ctx, "POSITION_PUBLISHED", { fen: input.fen, answers: answers.length });
+  await audit(ctx, "POSITION_PUBLISHED", { fen: input.fen, answers: answers.length, timeLimitSec });
   await bump(ctx.session.id);
 }
 
-export async function updatePosition(ctx: Ctx, positionId: string, change: "hint" | "solution" | "close") {
+export async function updatePosition(ctx: Ctx, positionId: string, change: "hint" | "solution" | "close" | "time") {
   requireManage(ctx);
   const pos = await prisma.livePosition.findFirst({ where: { id: positionId, sessionId: ctx.session.id } });
   if (!pos) throw new ClassroomError("Position not found.");
+  const closed = { status: "CLOSED" as const, closedAt: pos.closedAt ?? new Date() };
   await prisma.livePosition.update({
     where: { id: pos.id },
     data:
       change === "hint"
         ? { hintShown: true }
         : change === "solution"
-          ? { solutionShown: true, status: "CLOSED", closedAt: pos.closedAt ?? new Date() }
-          : { status: "CLOSED", closedAt: pos.closedAt ?? new Date() },
+          ? { solutionShown: true, ...closed }
+          : change === "time"
+            ? // One more minute on the clock (only while answers are open).
+              pos.status === "LIVE"
+              ? { endsAt: new Date(Math.max(Date.now(), pos.endsAt?.getTime() ?? Date.now()) + 60_000), timeLimitSec: pos.timeLimitSec + 60 }
+              : {}
+            : closed,
   });
   await bump(ctx.session.id);
 }
 
-export async function submitLiveAnswer(ctx: Ctx, positionId: string, line: string[]) {
+/** A student takes the hint for themselves (costs points; the coach can also show it to everyone for free). */
+export async function takeHint(ctx: Ctx, positionId: string) {
+  const studentProfileId = requireStudent(ctx);
+  requireOpen(ctx);
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"live:" + positionId}))`;
+    const pos = await tx.livePosition.findFirst({ where: { id: positionId, sessionId: ctx.session.id } });
+    if (!pos) throw new ClassroomError("Position not found.");
+    if (!pos.hint) throw new ClassroomError("There's no hint for this puzzle.");
+    if (pos.hintShown) return;
+    if (pos.status !== "LIVE" || timeIsUp(pos)) throw new ClassroomError("Answers are closed for this puzzle.");
+    const existing = await tx.liveAnswer.findUnique({ where: { positionId_studentProfileId: { positionId, studentProfileId } } });
+    if (existing?.correct) throw new ClassroomError("You've already solved it!");
+    if (existing?.hintUsed) return;
+    const row = { correct: false, attempts: existing?.attempts ?? 0, firstCorrect: false, hintUsed: true };
+    const points = livePoints(pos, row);
+    if (existing) await tx.liveAnswer.update({ where: { id: existing.id }, data: { hintUsed: true, points } });
+    else await tx.liveAnswer.create({ data: { positionId, studentProfileId, moves: "", san: "", correct: false, attempts: 0, hintUsed: true, points } });
+  });
+  await bump(ctx.session.id);
+}
+
+/**
+ * A student's try. Wrong tries can be retried until the puzzle closes or time
+ * runs out: the 1st correct try earns full points, the 2nd half, the 3rd and
+ * later a quarter. `triesSoFar` is how many tries the student's screen knew
+ * about, so a double tap can't count twice.
+ */
+export async function submitLiveAnswer(ctx: Ctx, positionId: string, line: string[], triesSoFar?: number) {
   const studentProfileId = requireStudent(ctx);
   requireOpen(ctx);
   if (!Array.isArray(line) || line.length === 0 || line.length > 20) throw new ClassroomError("Play your answer on the board first.");
@@ -278,18 +347,114 @@ export async function submitLiveAnswer(ctx: Ctx, positionId: string, line: strin
     const pos = await tx.livePosition.findFirst({ where: { id: positionId, sessionId: ctx.session.id } });
     if (!pos) throw new ClassroomError("Position not found.");
     const existing = await tx.liveAnswer.findUnique({ where: { positionId_studentProfileId: { positionId, studentProfileId } } });
-    if (existing) return { duplicate: true, correct: existing.correct, points: existing.points, firstCorrect: existing.firstCorrect, san: existing.san };
-    if (pos.status !== "LIVE") throw new ClassroomError("Answers are closed for this position.");
+    const sameAsBefore = existing && existing.attempts > 0 && typeof triesSoFar === "number" && triesSoFar < existing.attempts;
+    if (existing?.correct || sameAsBefore) {
+      return { duplicate: true, correct: existing!.correct, points: existing!.points, firstCorrect: existing!.firstCorrect, san: existing!.san, attempts: existing!.attempts };
+    }
+    if (pos.status !== "LIVE") throw new ClassroomError("Answers are closed for this puzzle.");
+    if (timeIsUp(pos)) throw new ClassroomError("Time's up — answers are closed for this puzzle.");
     const m = matchAnswer(pos.fen, line, pos.answers as string[][]);
     if (!m.legal) throw new ClassroomError("That line isn't legal from this position.");
-    const firstCorrect = m.correct && (await tx.liveAnswer.count({ where: { positionId, correct: true } })) === 0;
-    const points = m.correct ? pos.pointsCorrect + (firstCorrect ? pos.pointsFirstBonus : 0) : pos.pointsWrong;
+    const attempts = (existing?.attempts ?? 0) + 1;
+    const hintUsed = existing?.hintUsed ?? false;
+    // Bonus: the first student to solve it on their first try.
+    const firstCorrect = m.correct && attempts === 1 && (await tx.liveAnswer.count({ where: { positionId, firstCorrect: true } })) === 0;
+    const points = livePoints(pos, { correct: m.correct, attempts, firstCorrect, hintUsed });
     const san = m.sans.join(" ");
-    await tx.liveAnswer.create({ data: { positionId, studentProfileId, moves: line.join(" "), san, correct: m.correct, firstCorrect, points } });
-    return { duplicate: false, correct: m.correct, points, firstCorrect, san };
+    const data = { moves: line.join(" "), san, correct: m.correct, firstCorrect, points, attempts, submittedAt: new Date() };
+    if (existing) await tx.liveAnswer.update({ where: { id: existing.id }, data });
+    else await tx.liveAnswer.create({ data: { positionId, studentProfileId, hintUsed, ...data } });
+    return { duplicate: false, correct: m.correct, points, firstCorrect, san, attempts };
   });
   if (!result.duplicate) await bump(ctx.session.id);
   return result;
+}
+
+// ─── Class chat ─────────────────────────────────────────────────────────────
+
+const lastChat = new Map<string, number>();
+
+export async function sendChat(ctx: Ctx, text: string) {
+  requireOpen(ctx);
+  const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!clean) throw new ClassroomError("Type a message first.");
+  if (!ctx.canManage) {
+    const s = await prisma.classroomSession.findUnique({ where: { id: ctx.session.id }, select: { chatEnabled: true } });
+    if (!s?.chatEnabled) throw new ClassroomError("Your coach has paused the chat.");
+  }
+  const key = `${ctx.session.id}:${ctx.viewer.userId}`;
+  const last = lastChat.get(key) ?? 0;
+  if (Date.now() - last < 1500) throw new ClassroomError("Slow down a little 🙂");
+  lastChat.set(key, Date.now());
+  await prisma.classChatMessage.create({
+    data: { sessionId: ctx.session.id, userId: ctx.viewer.userId, name: ctx.viewer.name, role: ctx.canManage ? "COACH" : "STUDENT", text: clean },
+  });
+  await bump(ctx.session.id);
+}
+
+export async function deleteChat(ctx: Ctx, messageId: string) {
+  requireManage(ctx);
+  await prisma.classChatMessage.updateMany({ where: { id: messageId, sessionId: ctx.session.id }, data: { deletedAt: new Date() } });
+  await audit(ctx, "CHAT_MESSAGE_REMOVED", { messageId });
+  await bump(ctx.session.id);
+}
+
+export async function setChatEnabled(ctx: Ctx, enabled: boolean) {
+  requireManage(ctx);
+  await prisma.classroomSession.update({ where: { id: ctx.session.id }, data: { chatEnabled: Boolean(enabled) } });
+  await audit(ctx, enabled ? "CHAT_ON" : "CHAT_OFF", {});
+  await bump(ctx.session.id);
+}
+
+// ─── Assignment report (read-only) ──────────────────────────────────────────
+
+/** Released assignments for this batch and how each student is doing (a student sees only their own). */
+export async function assignmentReport(ctx: Ctx) {
+  const me = ctx.canManage ? null : ctx.viewer.studentProfileId;
+  if (!ctx.canManage && !me) throw new ClassroomError("Not available.");
+  const [assignments, students] = await Promise.all([
+    prisma.batchAssignment.findMany({
+      where: { batchId: ctx.batch.id, releasedAt: { lte: new Date() } },
+      orderBy: [{ releasedAt: "desc" }],
+      take: 40,
+      select: {
+        id: true, releasedAt: true, dueDate: true, lectureNumber: true,
+        resource: { select: { title: true, type: true, url: true } },
+        studentStatuses: { where: me ? { studentProfileId: me } : {}, select: { studentProfileId: true, completionLevel: true } },
+      },
+    }),
+    roster(ctx.batch.id),
+  ]);
+  const people = me ? students.filter((s) => s.studentProfileId === me) : students;
+  const rows = people.map((s) => {
+    let done = 0, half = 0, pending = 0;
+    for (const a of assignments) {
+      const st = a.studentStatuses.find((x) => x.studentProfileId === s.studentProfileId)?.completionLevel ?? "NOT_DONE";
+      if (st === "FULLY_DONE") done++;
+      else if (st === "HALF_DONE") half++;
+      else pending++;
+    }
+    const total = assignments.length;
+    return { studentProfileId: s.studentProfileId, name: s.name, done, half, pending, percent: total ? Math.round(((done + half / 2) / total) * 100) : 0 };
+  });
+  rows.sort((a, b) => b.percent - a.percent || a.name.localeCompare(b.name));
+  return {
+    total: assignments.length,
+    assignments: assignments.map((a) => ({
+      id: a.id,
+      title: a.resource.title,
+      type: a.resource.type,
+      url: me ? a.resource.url : null,
+      lectureNumber: a.lectureNumber,
+      releasedAt: a.releasedAt?.toISOString() ?? null,
+      dueDate: a.dueDate?.toISOString() ?? null,
+      done: a.studentStatuses.filter((x) => x.completionLevel === "FULLY_DONE").length,
+      half: a.studentStatuses.filter((x) => x.completionLevel === "HALF_DONE").length,
+      mine: me ? (a.studentStatuses[0]?.completionLevel ?? "NOT_DONE") : null,
+    })),
+    students: rows,
+    classAverage: rows.length ? Math.round(rows.reduce((n, r) => n + r.percent, 0) / rows.length) : 0,
+  };
 }
 
 // ─── Mini tournament (Lichess) ──────────────────────────────────────────────
@@ -710,6 +875,7 @@ const GRACE_MS = 2000;
 
 export async function challengeMove(ctx: Ctx, challengeId: string, index: number, ply: number, uci: string) {
   const studentProfileId = requireStudent(ctx);
+  const puzzleSettings = await getPuzzleSettings();
   const out = await prisma.$transaction(async (tx) => {
     const c = await tx.classPuzzleChallenge.findFirst({ where: { id: challengeId, sessionId: ctx.session.id } });
     if (!c) throw new ClassroomError("Challenge not found.");
@@ -736,6 +902,15 @@ export async function challengeMove(ctx: Ctx, challengeId: string, index: number
       return { result: "correct" as const, reply: check.reply };
     }
     const solved = check.result === "correct";
+    // Counts on the SMC puzzle leaderboard too, by the same rules as the Puzzles page.
+    await recordClassroomPuzzle(tx, puzzleSettings, {
+      studentProfileId,
+      puzzleId,
+      levelKey: c.level,
+      solved,
+      movesPlayed: solved ? entry.movesPlayed + 1 : entry.movesPlayed,
+      wrongMove: solved ? null : uci,
+    });
     await tx.classPuzzleEntry.update({
       where: { id: entry.id },
       data: {
@@ -916,7 +1091,7 @@ async function scores(batchId: string, filter: { sessionId?: string; since?: Dat
  * screen then only adds its own bits.
  */
 async function loadSharedUncached(ctx: Ctx) {
-  const [students, presence, position, positionsCount, tournament, challenge, lastReset, recentStars, puzzleSettings] = await Promise.all([
+  const [students, presence, position, positionsCount, tournament, challenge, lastReset, recentStars, puzzleSettings, chat] = await Promise.all([
     roster(ctx.batch.id),
     prisma.classroomPresence.findMany({ where: { sessionId: ctx.session.id, lastSeenAt: { gte: new Date(Date.now() - PRESENT_MS) } }, select: { userId: true, role: true } }),
     prisma.livePosition.findFirst({ where: { sessionId: ctx.session.id }, orderBy: { seq: "desc" }, include: { submissions: { orderBy: { submittedAt: "asc" } } } }),
@@ -926,11 +1101,19 @@ async function loadSharedUncached(ctx: Ctx) {
     prisma.classScoreReset.findFirst({ where: { batchId: ctx.batch.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
     prisma.classStar.findMany({ where: { sessionId: ctx.session.id }, orderBy: { createdAt: "desc" }, take: 30 }),
     getPuzzleSettings(),
+    prisma.classChatMessage.findMany({ where: { sessionId: ctx.session.id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 60 }),
   ]);
   const nameOf = new Map(students.map((s) => [s.studentProfileId, s.name]));
   const presentUsers = new Set(presence.map((p) => p.userId));
 
   // Finish a challenge whose time ran out (racer, or the last Royale round).
+  // Close a puzzle whose timer ran out.
+  if (position && position.status === "LIVE" && timeIsUp(position)) {
+    await prisma.livePosition.updateMany({ where: { id: position.id, status: "LIVE" }, data: { status: "CLOSED", closedAt: position.endsAt } });
+    position.status = "CLOSED";
+    position.closedAt = position.endsAt;
+  }
+
   let ch = challenge;
   if (ch && ch.status === "RUNNING" && Date.now() > ch.roundEndsAt.getTime() + GRACE_MS && (ch.mode === "RACER" || ch.currentRound >= ch.rounds)) {
     await prisma.classPuzzleChallenge.updateMany({ where: { id: ch.id, status: "RUNNING" }, data: { status: "FINISHED", finishedAt: new Date() } });
@@ -943,7 +1126,7 @@ async function loadSharedUncached(ctx: Ctx) {
   ]);
 
 
-  return { students, presence, position, positionsCount, tournament, ch, lastReset, recentStars, puzzleSettings, sessionBoard, batchBoard, nameOf, presentUsers };
+  return { students, presence, position, positionsCount, tournament, ch, lastReset, recentStars, puzzleSettings, sessionBoard, batchBoard, nameOf, presentUsers, chat };
 }
 
 type Shared = Awaited<ReturnType<typeof loadSharedUncached>>;
@@ -965,7 +1148,7 @@ function loadShared(ctx: Ctx): Promise<Shared> {
 export async function getClassroomState(ctx: Ctx) {
   const me = ctx.viewer.studentProfileId;
   const manage = ctx.canManage;
-  const { students, position, positionsCount, tournament, ch, lastReset, recentStars, puzzleSettings, sessionBoard, batchBoard, nameOf, presentUsers } =
+  const { students, position, positionsCount, tournament, ch, lastReset, recentStars, puzzleSettings, sessionBoard, batchBoard, nameOf, presentUsers, chat } =
     await loadShared(ctx);
 
   // Live Board
@@ -973,35 +1156,61 @@ export async function getClassroomState(ctx: Ctx) {
   if (position) {
     const mine = me ? position.submissions.find((s) => s.studentProfileId === me) : undefined;
     const showAnswers = manage || position.solutionShown;
+    const answered = position.submissions.filter((s) => s.attempts > 0);
+    const hintVisible = manage || position.hintShown || Boolean(mine?.hintUsed);
     live = {
       id: position.id,
       seq: position.seq,
       fen: position.fen,
       orientation: position.orientation as "white" | "black",
       status: position.status,
-      hint: manage || position.hintShown ? position.hint : null,
+      theme: position.theme,
+      timeLimitSec: position.timeLimitSec,
+      endsAt: position.endsAt?.toISOString() ?? null,
+      hint: hintVisible ? position.hint : null,
       hasHint: Boolean(position.hint),
       hintShown: position.hintShown,
       solutionShown: position.solutionShown,
-      points: { correct: position.pointsCorrect, firstBonus: position.pointsFirstBonus, wrong: position.pointsWrong },
+      points: { correct: position.pointsCorrect, firstBonus: position.pointsFirstBonus, wrong: position.pointsWrong, hint: position.pointsHint },
       answers: showAnswers
         ? (position.answers as string[][]).map((line) => ({ line, san: playLine(position.fen, line)?.sans.join(" ") ?? line.join(" ") }))
         : null,
-      submittedCount: position.submissions.length,
-      correctCount: manage || position.solutionShown ? position.submissions.filter((s) => s.correct).length : null,
-      mine: mine ? { san: mine.san, correct: mine.correct, points: mine.points, firstCorrect: mine.firstCorrect } : null,
+      submittedCount: answered.length,
+      correctCount: manage || position.solutionShown ? answered.filter((s) => s.correct).length : null,
+      mine: mine
+        ? {
+            san: mine.san,
+            correct: mine.correct,
+            points: mine.points,
+            firstCorrect: mine.firstCorrect,
+            attempts: mine.attempts,
+            hintUsed: mine.hintUsed,
+            nextPoints: mine.correct ? null : nextTryPoints(position, mine.attempts, mine.hintUsed),
+          }
+        : null,
       submissions: manage
-        ? position.submissions.map((s) => ({
+        ? answered.map((s) => ({
             name: nameOf.get(s.studentProfileId) ?? "Student",
             san: s.san,
             correct: s.correct,
             points: s.points,
             firstCorrect: s.firstCorrect,
+            attempts: s.attempts,
+            hintUsed: s.hintUsed,
             at: s.submittedAt.toISOString(),
           }))
         : null,
     };
   }
+
+  const chatMessages = [...chat].reverse().map((m) => ({
+    id: m.id,
+    name: m.name,
+    role: m.role as "COACH" | "STUDENT",
+    text: m.text,
+    at: m.createdAt.toISOString(),
+    mine: m.userId === ctx.viewer.userId,
+  }));
 
   // Tournament
   let tourney = null;
@@ -1131,7 +1340,7 @@ export async function getClassroomState(ctx: Ctx) {
   const starTop = top(sessionBoard, (r) => r.stars);
   if (starTop) awards.push({ title: "Top Stars", name: starTop.name, detail: `${starTop.stars} ★` });
   const liveTop = top(sessionBoard, (r) => r.live);
-  if (liveTop) awards.push({ title: "Best Live Board", name: liveTop.name, detail: pts(liveTop.live) });
+  if (liveTop) awards.push({ title: "Best at Practice", name: liveTop.name, detail: pts(liveTop.live) });
   if (tourney?.status === "FINISHED" && tourney.standings[0]) awards.push({ title: "Tournament Winner", name: tourney.standings[0].name, detail: pts(tourney.standings[0].score) });
   if (puzzles?.status === "FINISHED") {
     const w = puzzles.royale?.[0] ?? puzzles.ranking[0];
@@ -1153,7 +1362,8 @@ export async function getClassroomState(ctx: Ctx) {
       startTime: ctx.instance.startTime,
       endTime: ctx.instance.endTime,
       meetLink: ctx.instance.meetLink,
-      scoring: { correct: ctx.session.pointsCorrect, firstBonus: ctx.session.pointsFirstBonus, wrong: ctx.session.pointsWrong },
+      scoring: { correct: ctx.session.pointsCorrect, firstBonus: ctx.session.pointsFirstBonus, wrong: ctx.session.pointsWrong, hint: ctx.session.pointsHint, timeSec: ctx.session.answerTimeSec },
+      chatEnabled: ctx.session.chatEnabled,
     },
     viewer: { role: ctx.viewer.role, canManage: manage, name: ctx.viewer.name, studentProfileId: me },
     connected: {
@@ -1167,6 +1377,8 @@ export async function getClassroomState(ctx: Ctx) {
     themes: PUZZLE_THEMES.map((t) => ({ key: t, label: themeLabel(t) })),
     live,
     positionsCount,
+    chat: chatMessages,
+    answerTimes: ANSWER_TIMES,
     tournament: tourney,
     puzzles,
     leaderboard: { session: sessionBoard, batch: batchBoard, resetAt: lastReset?.createdAt.toISOString() ?? null },
