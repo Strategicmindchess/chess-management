@@ -1,0 +1,146 @@
+// ─── SMC Swiss Tournaments ───────────────────────────────────────────────────
+// Open tournaments for everyone (students, coaches, admins), played on the SMC
+// board with server-kept clocks. Pairing uses the Swiss system (Dutch-style:
+// score groups, top half v bottom half, no repeat opponents, colours
+// alternate, at most one bye per player). Enrolled students earn leaderboard
+// tournament points in proportion to their score.
+
+/// Each user's own SMC tournament rating (Elo, starts at 1500). It changes
+/// only with SMC tournament games: no Lichess/Chess.com account is needed.
+model SwissRating {
+  userId    String   @id
+  rating    Int      @default(1500)
+  games     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("swiss_ratings")
+}
+
+enum SwissStatus {
+  SCHEDULED
+  RUNNING
+  FINISHED
+  CANCELLED
+}
+
+/// Admin settings (single row, id = 1). `slots` is the weekly schedule:
+/// [{ key, kind: "RAPID"|"BLITZ", weekday: 1-7 (Mon-Sun, IST), time: "21:00",
+///    timeControl: "8+0", rounds, enabled }]
+model SwissSettings {
+  id          Int      @id @default(1)
+  enabled     Boolean  @default(true)
+  slots       Json
+  /// Leaderboard points for a perfect score, per kind
+  rapidPoints Int      @default(15)
+  blitzPoints Int      @default(10)
+  /// Create the next tournaments this many days ahead so players can join
+  daysAhead   Int      @default(7)
+  updatedAt   DateTime @updatedAt
+
+  @@map("swiss_settings")
+}
+
+model SwissTournament {
+  id             String      @id @default(cuid())
+  name           String
+  /// RAPID or BLITZ (decides the leaderboard points)
+  kind           String
+  /// e.g. "8+0", "3+1"
+  timeControl    String
+  limitSec       Int
+  incrementSec   Int
+  rounds         Int
+  startsAt       DateTime
+  status         SwissStatus @default(SCHEDULED)
+  currentRound   Int         @default(0)
+  roundStartedAt DateTime?
+  finishedAt     DateTime?
+  /// Leaderboard points for a perfect score (copied from settings when created)
+  maxPoints      Int
+  /// "2026-12-22:tue-rapid" for scheduled ones, so each is created once
+  slotKey        String?     @unique
+  pointsAwarded  Boolean     @default(false)
+  /// Bumped on every change to pairings/standings (live updates)
+  version        Int         @default(0)
+  note           String?
+  createdByUserId String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  players SwissPlayer[]
+  games   SwissGame[]
+  scores  TournamentScore[]
+
+  @@index([status, startsAt])
+  @@map("swiss_tournaments")
+}
+
+model SwissPlayer {
+  id               String   @id @default(cuid())
+  tournamentId     String
+  userId           String
+  name             String
+  /// STUDENT, TEACHER or ADMIN at the time of joining
+  role             String
+  studentProfileId String?
+  /// SMC tournament rating when joining (used for seeding)
+  rating           Int      @default(1500)
+  /// Starting rank (1 = highest rating), set when round 1 is paired
+  seed             Int      @default(0)
+  /// Round in progress when the player joined (0 = before the start)
+  joinedRound      Int      @default(0)
+  /// Not paired any more (left, or missed a game); can come back
+  withdrawn        Boolean  @default(false)
+  /// Removed by an admin for fair play: no pairing, no points, not ranked
+  disqualified     Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  tournament SwissTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, userId])
+  @@index([tournamentId])
+  @@map("swiss_players")
+}
+
+/// One game (or bye) per pairing, played on the SMC board. A bye has no
+/// black player. result: "1-0", "0-1", "1/2-1/2", "bye" (1 point) or "half"
+/// (half-point bye for joining late). Clocks are kept on the server:
+/// whiteMs/blackMs are what each side had when `turnStartedAt` was set.
+model SwissGame {
+  id            String    @id @default(cuid())
+  tournamentId  String
+  round         Int
+  board         Int
+  whiteId       String
+  blackId       String?
+  result        String?
+  /// PLAYING, FINISHED or BYE
+  status        String    @default("PLAYING")
+  /// checkmate, resign, timeout, stalemate, agreement, insufficient,
+  /// repetition, fifty, noshow, bye, half, admin
+  endReason     String?
+  /// Moves in UCI, space separated
+  moves         String    @default("")
+  fen           String    @default("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+  whiteMs       Int       @default(0)
+  blackMs       Int       @default(0)
+  /// When the side to move started thinking (clocks run from the 3rd ply on)
+  turnStartedAt DateTime  @default(now())
+  /// "white" or "black" when a draw is offered
+  drawOffer     String?
+  /// Bumped on every move or change (live updates, stale-write guard)
+  version       Int       @default(0)
+  manual        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  tournament SwissTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, round, whiteId])
+  @@index([tournamentId, round])
+  @@index([status])
+  @@map("swiss_games")
+}

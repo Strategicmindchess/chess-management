@@ -16,6 +16,11 @@ export type BoardState = {
   turnColor: "white" | "black";
   /** Side the student may move, or undefined to lock the board */
   movableColor?: "white" | "black";
+  /**
+   * While it is the other side's turn: let this side queue a premove (needs
+   * the `premoves` prop). It plays itself as soon as the side may move again.
+   */
+  premoveColor?: "white" | "black";
   dests: Map<Key, Key[]>;
   lastMove?: [Key, Key];
   check?: boolean;
@@ -33,14 +38,17 @@ export type PuzzleBoardHandle = {
 export const PuzzleBoard = forwardRef<
   PuzzleBoardHandle,
   {
-    onMove?: (from: Key, to: Key) => void;
+    /** `premove` is true when a queued premove just played itself. */
+    onMove?: (from: Key, to: Key, premove?: boolean) => void;
     /** Called when a square is clicked (used by the board editor). */
     onSelect?: (key: Key) => void;
     /** A picture of the position only: no moves, no coordinates. */
     viewOnly?: boolean;
+    /** Allow premoves (queued while the opponent is to move), like Lichess. */
+    premoves?: boolean;
     className?: string;
   }
->(function PuzzleBoard({ onMove, onSelect, viewOnly = false, className }, ref) {
+>(function PuzzleBoard({ onMove, onSelect, viewOnly = false, premoves = false, className }, ref) {
   const [theme] = useBoardTheme();
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
@@ -49,19 +57,28 @@ export const PuzzleBoard = forwardRef<
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const viewOnlyRef = useRef(viewOnly);
+  const premovesRef = useRef(premoves);
   const lastState = useRef<BoardState | null>(null);
 
   const apply = (s: BoardState) => {
-    api.current?.set({
+    const a = api.current;
+    if (!a) return;
+    const premoveSide = premovesRef.current && !s.movableColor ? s.premoveColor : undefined;
+    // Nothing may move (puzzle over, review): forget any queued premove.
+    if (!s.movableColor && !premoveSide) a.cancelPremove();
+    a.set({
       fen: s.fen,
       orientation: s.orientation,
       turnColor: s.turnColor,
       lastMove: s.lastMove,
       check: s.check ? s.turnColor : false,
-      movable: { color: s.movableColor, dests: s.movableColor ? s.dests : new Map() },
-      selected: undefined,
+      movable: { color: s.movableColor ?? premoveSide, dests: s.movableColor ? s.dests : new Map() },
+      // Keep a piece the player picked up while waiting (it becomes a premove/move).
+      ...(premoveSide ? {} : { selected: undefined }),
     });
-    api.current?.setAutoShapes(s.shapes ?? []);
+    a.setAutoShapes(s.shapes ?? []);
+    // Our turn again: play the queued premove, if it is legal now.
+    if (s.movableColor && premovesRef.current) a.playPremove();
   };
 
   useEffect(() => {
@@ -72,11 +89,13 @@ export const PuzzleBoard = forwardRef<
       viewOnly: viewOnlyRef.current,
       animation: { enabled: true, duration: 200 },
       highlight: { lastMove: true, check: true },
-      premovable: { enabled: false },
+      premovable: { enabled: premovesRef.current, showDests: true, castle: true },
       draggable: { showGhost: true },
+      // Phones: dragging a piece must not scroll the page (keeps the board steady).
+      blockTouchScroll: !viewOnlyRef.current,
       drawable: { enabled: false, visible: true },
       events: { select: (key) => onSelectRef.current?.(key) },
-      movable: { free: false, showDests: true, events: { after: (from, to) => onMoveRef.current?.(from, to) } },
+      movable: { free: false, showDests: true, events: { after: (from, to, meta) => onMoveRef.current?.(from, to, !!meta?.premove) } },
     });
     // If the board is rebuilt (e.g. remounted), show the last position again.
     if (lastState.current) apply(lastState.current);

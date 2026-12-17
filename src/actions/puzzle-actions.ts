@@ -10,6 +10,7 @@ import {
   getLeaderboard,
   getStudentStats,
   savePuzzleSettings,
+  solverFor,
   startPuzzle,
   submitPuzzleMove,
   type Period,
@@ -28,11 +29,10 @@ async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
   }
 }
 
-async function currentStudentProfileId() {
-  const user = await requireRole([Role.STUDENT]);
-  const profile = await prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { id: true } });
-  if (!profile) throw new Error("Student profile not found.");
-  return profile.id;
+/** Students and coaches both solve puzzles (and share one leaderboard). */
+async function currentSolver() {
+  const user = await requireRole([Role.STUDENT, Role.TEACHER]);
+  return solverFor(user.id);
 }
 
 const PERIODS: Period[] = ["WEEKLY", "MONTHLY", "OVERALL"];
@@ -40,30 +40,31 @@ const PERIODS: Period[] = ["WEEKLY", "MONTHLY", "OVERALL"];
 // ─── Student ─────────────────────────────────────────────────────────────────
 
 export async function startPuzzleAction(level: string) {
-  return wrap(async () => startPuzzle(await currentStudentProfileId(), level));
+  return wrap(async () => startPuzzle(await currentSolver(), level));
 }
 
 export async function submitPuzzleMoveAction(attemptId: string, ply: number, uci: string) {
   return wrap(async () => {
     if (!Number.isInteger(ply) || ply < 0 || ply > 40) throw new Error("Invalid move number.");
-    return submitPuzzleMove(await currentStudentProfileId(), String(attemptId), ply, String(uci));
+    return submitPuzzleMove((await currentSolver()).userId, String(attemptId), ply, String(uci));
   });
 }
 
 export async function getMyPuzzleStatsAction() {
-  return wrap(async () => getStudentStats(await currentStudentProfileId()));
+  return wrap(async () => getStudentStats((await currentSolver()).userId));
 }
 
 export async function getPuzzleLeaderboardAction(period: Period) {
   return wrap(async () => {
-    const studentProfileId = await currentStudentProfileId();
+    const { userId } = await currentSolver();
     const p = PERIODS.includes(period) ? period : "MONTHLY";
     const board = await getLeaderboard(p);
     if (!board.leaderboardEnabled) return { enabled: false as const };
     return {
       enabled: true as const,
-      top: board.rows.slice(0, 10),
-      me: board.rows.find((r) => r.studentProfileId === studentProfileId) ?? null,
+      // Everyone, so the page can filter Students / Coaches itself.
+      top: board.rows.slice(0, 100),
+      me: board.rows.find((r) => r.userId === userId) ?? null,
       badges: board.badges,
       minAttemptsForAccuracyBadge: board.minAttemptsForAccuracyBadge,
     };
@@ -125,11 +126,11 @@ export async function correctPuzzleScoreAction(studentProfileId: string, points:
     const value = Number(points);
     if (!Number.isFinite(value) || value === 0 || Math.abs(value) > 10000) throw new Error("Enter a non-zero number of points.");
     if (!reason || reason.trim().length < 5) throw new Error("Please give a reason (at least 5 characters).");
-    const student = await prisma.studentProfile.findUnique({ where: { id: studentProfileId }, select: { id: true, user: { select: { name: true } } } });
+    const student = await prisma.studentProfile.findUnique({ where: { id: studentProfileId }, select: { id: true, userId: true, user: { select: { name: true } } } });
     if (!student) throw new Error("Student not found.");
     await prisma.$transaction([
       prisma.puzzleScoreAdjustment.create({
-        data: { studentProfileId, points: new Prisma.Decimal(value), reason: reason.trim(), adminUserId: admin.id },
+        data: { userId: student.userId, studentProfileId, points: new Prisma.Decimal(value), reason: reason.trim(), adminUserId: admin.id },
       }),
       prisma.puzzleAuditLog.create({
         data: {

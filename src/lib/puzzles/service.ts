@@ -139,9 +139,20 @@ function positionAfter(fen: string, moves: string[], count: number): Chess {
 
 const num = (d: Prisma.Decimal | number | null | undefined) => (d == null ? 0 : Number(d));
 
-/** Serialise all puzzle writes for one student so repeated clicks can't double up. */
-async function lockStudent(tx: Prisma.TransactionClient, studentProfileId: string) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"puzzle:" + studentProfileId}))`;
+/** Serialise all puzzle writes for one solver so repeated clicks can't double up. */
+async function lockSolver(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"puzzle:" + userId}))`;
+}
+
+/**
+ * Solvers are users: students and coaches. Rows also carry the student
+ * profile for students, so student-only reports keep working.
+ */
+export type Solver = { userId: string; studentProfileId: string | null };
+
+export async function solverFor(userId: string): Promise<Solver> {
+  const profile = await prisma.studentProfile.findUnique({ where: { userId }, select: { id: true } });
+  return { userId, studentProfileId: profile?.id ?? null };
 }
 
 // ─── Serving puzzles ─────────────────────────────────────────────────────────
@@ -181,11 +192,11 @@ function toView(
   };
 }
 
-/** The student's unfinished puzzle, if any (so a refresh resumes it). */
-export async function getActivePuzzle(studentProfileId: string): Promise<PuzzleView | null> {
+/** The solver's unfinished puzzle, if any (so a refresh resumes it). */
+export async function getActivePuzzle(userId: string): Promise<PuzzleView | null> {
   const settings = await getPuzzleSettings();
   const attempt = await prisma.puzzleAttempt.findFirst({
-    where: { studentProfileId, status: "IN_PROGRESS" },
+    where: { userId, status: "IN_PROGRESS" },
     orderBy: { startedAt: "desc" },
     include: { puzzle: { select: { fen: true, moves: true } } },
   });
@@ -197,7 +208,8 @@ export async function getActivePuzzle(studentProfileId: string): Promise<PuzzleV
  * its rating and its class. Asking again for the same level while a puzzle is
  * unfinished returns that same puzzle (idempotent).
  */
-export async function startPuzzle(studentProfileId: string, levelKey: string): Promise<PuzzleView> {
+export async function startPuzzle(solver: Solver, levelKey: string): Promise<PuzzleView> {
+  const { userId } = solver;
   const settings = await getPuzzleSettings();
   if (!settings.systemEnabled) throw new Error("Puzzles are paused right now. Please check back soon.");
   if (!LEVEL_KEYS.includes(levelKey as LevelKey)) throw new Error("Unknown level.");
@@ -205,10 +217,10 @@ export async function startPuzzle(studentProfileId: string, levelKey: string): P
   if (!level.enabled) throw new Error(`${level.label} puzzles are not available right now.`);
 
   return prisma.$transaction(async (tx) => {
-    await lockStudent(tx, studentProfileId);
+    await lockSolver(tx, userId);
 
     const open = await tx.puzzleAttempt.findMany({
-      where: { studentProfileId, status: "IN_PROGRESS" },
+      where: { userId, status: "IN_PROGRESS" },
       include: { puzzle: { select: { fen: true, moves: true } } },
     });
     const same = open.find((a) => a.level === levelKey);
@@ -221,7 +233,7 @@ export async function startPuzzle(studentProfileId: string, levelKey: string): P
         await tx.puzzleAttempt.delete({ where: { id: a.id } });
       } else {
         await tx.puzzleAttempt.update({ where: { id: a.id }, data: { status: "FAILED", finishedAt: new Date() } });
-        await bumpDaily(tx, studentProfileId, { attempts: 1, incorrect: 1 });
+        await bumpDaily(tx, solver, { attempts: 1, incorrect: 1 });
       }
     }
 
@@ -229,13 +241,13 @@ export async function startPuzzle(studentProfileId: string, levelKey: string): P
     let rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT p.id FROM puzzles p
       WHERE p."isActive" AND p.rating BETWEEN ${level.minRating} AND ${level.maxRating}
-        AND NOT EXISTS (SELECT 1 FROM puzzle_attempts a WHERE a."puzzleId" = p.id AND a."studentProfileId" = ${studentProfileId})
+        AND NOT EXISTS (SELECT 1 FROM puzzle_attempts a WHERE a."puzzleId" = p.id AND a."userId" = ${userId})
       ORDER BY random() LIMIT 1`;
     if (rows.length === 0) {
       rows = await tx.$queryRaw<{ id: string }[]>`
         SELECT p.id FROM puzzles p
         WHERE p."isActive" AND p.rating BETWEEN ${level.minRating} AND ${level.maxRating}
-          AND NOT EXISTS (SELECT 1 FROM puzzle_scores s WHERE s."puzzleId" = p.id AND s."studentProfileId" = ${studentProfileId})
+          AND NOT EXISTS (SELECT 1 FROM puzzle_scores s WHERE s."puzzleId" = p.id AND s."userId" = ${userId})
         ORDER BY random() LIMIT 1`;
     }
     if (rows.length === 0) throw new Error(`You've solved every ${level.label} puzzle we have. Try another level!`);
@@ -243,7 +255,8 @@ export async function startPuzzle(studentProfileId: string, levelKey: string): P
     const puzzle = await tx.puzzle.findUniqueOrThrow({ where: { id: rows[0].id } });
     const attempt = await tx.puzzleAttempt.create({
       data: {
-        studentProfileId,
+        userId,
+        studentProfileId: solver.studentProfileId,
         puzzleId: puzzle.id,
         level: level.key,
         puzzleRating: puzzle.rating,
@@ -256,14 +269,15 @@ export async function startPuzzle(studentProfileId: string, levelKey: string): P
 
 async function bumpDaily(
   tx: Prisma.TransactionClient,
-  studentProfileId: string,
+  solver: Solver,
   inc: { attempts?: number; correct?: number; incorrect?: number; points?: number },
 ) {
   const day = istDay();
   await tx.puzzleDailyActivity.upsert({
-    where: { studentProfileId_day: { studentProfileId, day } },
+    where: { userId_day: { userId: solver.userId, day } },
     create: {
-      studentProfileId,
+      userId: solver.userId,
+      studentProfileId: solver.studentProfileId,
       day,
       attempts: inc.attempts ?? 0,
       correct: inc.correct ?? 0,
@@ -294,7 +308,11 @@ export async function recordClassroomPuzzle(
 ) {
   if (!settings.systemEnabled) return;
   const { studentProfileId, puzzleId } = input;
-  await lockStudent(tx, studentProfileId);
+  const profile = await tx.studentProfile.findUnique({ where: { id: studentProfileId }, select: { userId: true } });
+  if (!profile) return;
+  const solver: Solver = { userId: profile.userId, studentProfileId };
+  const { userId } = solver;
+  await lockSolver(tx, userId);
   const puzzle = await tx.puzzle.findUnique({
     where: { id: puzzleId },
     select: { rating: true, complexityOverride: true, autoComplexity: true },
@@ -306,36 +324,36 @@ export async function recordClassroomPuzzle(
   if (!input.solved) {
     await tx.puzzleAttempt.create({
       data: {
-        studentProfileId, puzzleId, level: input.levelKey, puzzleRating: puzzle.rating, complexity,
+        userId, studentProfileId, puzzleId, level: input.levelKey, puzzleRating: puzzle.rating, complexity,
         status: "FAILED", movesPlayed: input.movesPlayed, wrongMove: input.wrongMove ?? null, startedAt: now, finishedAt: now,
       },
     });
-    await bumpDaily(tx, studentProfileId, { attempts: 1, incorrect: 1 });
+    await bumpDaily(tx, solver, { attempts: 1, incorrect: 1 });
     return;
   }
   const base = level?.basePoints ?? 0;
   const mult = settings.multipliers[complexity] ?? 1;
   const points = computePoints(base, mult);
   const already = await tx.puzzleScore.findUnique({
-    where: { studentProfileId_puzzleId: { studentProfileId, puzzleId } },
+    where: { userId_puzzleId: { userId, puzzleId } },
     select: { id: true },
   });
   const earned = already ? 0 : points;
   const attempt = await tx.puzzleAttempt.create({
     data: {
-      studentProfileId, puzzleId, level: input.levelKey, puzzleRating: puzzle.rating, complexity,
+      userId, studentProfileId, puzzleId, level: input.levelKey, puzzleRating: puzzle.rating, complexity,
       status: "SOLVED", movesPlayed: input.movesPlayed, points: new Prisma.Decimal(earned), startedAt: now, finishedAt: now,
     },
   });
   if (!already) {
     await tx.puzzleScore.create({
       data: {
-        studentProfileId, puzzleId, attemptId: attempt.id, level: input.levelKey, complexity,
+        userId, studentProfileId, puzzleId, attemptId: attempt.id, level: input.levelKey, complexity,
         basePoints: new Prisma.Decimal(base), multiplier: new Prisma.Decimal(mult), points: new Prisma.Decimal(points), solvedAt: now,
       },
     });
   }
-  await bumpDaily(tx, studentProfileId, { attempts: 1, correct: 1, points: earned });
+  await bumpDaily(tx, solver, { attempts: 1, correct: 1, points: earned });
 }
 
 // ─── Moves (server-side validation and scoring) ─────────────────────────────
@@ -365,7 +383,7 @@ export type FinishedSummary = {
  * the same answer and changes nothing.
  */
 export async function submitPuzzleMove(
-  studentProfileId: string,
+  userId: string,
   attemptId: string,
   ply: number,
   uci: string,
@@ -374,11 +392,12 @@ export async function submitPuzzleMove(
   const settings = await getPuzzleSettings();
 
   return prisma.$transaction(async (tx) => {
-    await lockStudent(tx, studentProfileId);
+    await lockSolver(tx, userId);
     const attempt = await tx.puzzleAttempt.findUnique({ where: { id: attemptId }, include: { puzzle: true } });
-    // An untouched puzzle is removed when the student switches level (maybe in another tab).
+    // An untouched puzzle is removed when the solver switches level (maybe in another tab).
     if (!attempt) return { result: "closed", summary: null };
-    if (attempt.studentProfileId !== studentProfileId) throw new Error("Puzzle not found.");
+    if (attempt.userId !== userId) throw new Error("Puzzle not found.");
+    const solver: Solver = { userId, studentProfileId: attempt.studentProfileId };
 
     const moves = attempt.puzzle.moves.split(" ");
     const summary: FinishedSummary = {
@@ -429,7 +448,7 @@ export async function submitPuzzleMove(
         where: { id: attempt.id },
         data: { status: "FAILED", wrongMove: played.lan, finishedAt: new Date() },
       });
-      await bumpDaily(tx, studentProfileId, { attempts: 1, incorrect: 1 });
+      await bumpDaily(tx, solver, { attempts: 1, incorrect: 1 });
       return { result: "wrong", summary: { ...summary, wrongIndex: idx, wrongMove: played.lan } };
     }
 
@@ -444,14 +463,15 @@ export async function submitPuzzleMove(
     const mult = settings.multipliers[attempt.complexity] ?? 1;
     const points = computePoints(base, mult);
     const already = await tx.puzzleScore.findUnique({
-      where: { studentProfileId_puzzleId: { studentProfileId, puzzleId: attempt.puzzleId } },
+      where: { userId_puzzleId: { userId, puzzleId: attempt.puzzleId } },
       select: { id: true },
     });
     const now = new Date();
     if (!already) {
       await tx.puzzleScore.create({
         data: {
-          studentProfileId,
+          userId,
+          studentProfileId: attempt.studentProfileId,
           puzzleId: attempt.puzzleId,
           attemptId: attempt.id,
           level: attempt.level,
@@ -468,8 +488,8 @@ export async function submitPuzzleMove(
       where: { id: attempt.id },
       data: { status: "SOLVED", movesPlayed: ply + 1, points: new Prisma.Decimal(earned), finishedAt: now },
     });
-    await bumpDaily(tx, studentProfileId, { attempts: 1, correct: 1, points: earned });
-    // If the student found a different checkmate, review their own final move.
+    await bumpDaily(tx, solver, { attempts: 1, correct: 1, points: earned });
+    // If the solver found a different checkmate, review their own final move.
     const line = uci === moves[idx] ? moves : [...moves.slice(0, idx), uci];
     return { result: "solved", points: earned, firstSolve: !already, summary: { ...summary, line } };
   });
@@ -505,10 +525,15 @@ function rangeWhere(field: string, r: { from: Date | null; to: Date | null }) {
   return { [field]: { ...(r.from ? { gte: r.from } : {}), ...(r.to ? { lt: r.to } : {}) } };
 }
 
-// ─── Per-student aggregates ──────────────────────────────────────────────────
+// ─── Per-solver aggregates ───────────────────────────────────────────────────
+
+export type SolverRole = "STUDENT" | "COACH";
 
 export type StudentRow = {
-  studentProfileId: string;
+  /** Every solver is a user; students also have a student profile. */
+  userId: string;
+  studentProfileId: string | null;
+  role: SolverRole;
   name: string;
   photoUrl: string | null;
   points: number;
@@ -520,28 +545,40 @@ export type StudentRow = {
   activeDays: number;
 };
 
-/** Totals per student for a date range (points include admin corrections). */
-export async function studentTotals(r: { from: Date | null; to: Date | null }, studentIds?: string[]): Promise<StudentRow[]> {
-  const only = studentIds ? { studentProfileId: { in: studentIds } } : {};
+/**
+ * Totals per solver for a date range (points include admin corrections).
+ * Students only unless `includeCoaches` (the puzzle leaderboard shows both;
+ * student reports and analytics stay student-only).
+ */
+export async function studentTotals(
+  r: { from: Date | null; to: Date | null },
+  userIds?: string[],
+  opts: { includeCoaches?: boolean } = {},
+): Promise<StudentRow[]> {
+  const only = userIds ? { userId: { in: userIds } } : {};
+  // Classroom answers are stored per student profile.
+  const onlyProfiles = userIds
+    ? { studentProfileId: { in: (await prisma.studentProfile.findMany({ where: { userId: { in: userIds } }, select: { id: true } })).map((p) => p.id) } }
+    : {};
   const [scores, attempts, adjustments, days, classLive] = await Promise.all([
     prisma.puzzleScore.groupBy({
-      by: ["studentProfileId"],
+      by: ["userId"],
       where: { ...only, ...rangeWhere("solvedAt", r) },
       _sum: { points: true },
       _count: { _all: true },
     }),
     prisma.puzzleAttempt.groupBy({
-      by: ["studentProfileId", "status"],
+      by: ["userId", "status"],
       where: { ...only, status: { not: "IN_PROGRESS" }, ...rangeWhere("finishedAt", r) },
       _count: { _all: true },
     }),
     prisma.puzzleScoreAdjustment.groupBy({
-      by: ["studentProfileId"],
+      by: ["userId"],
       where: { ...only, ...rangeWhere("createdAt", r) },
       _sum: { points: true },
     }),
     prisma.puzzleDailyActivity.groupBy({
-      by: ["studentProfileId"],
+      by: ["userId"],
       where: { ...only, attempts: { gt: 0 }, ...rangeWhere("day", { from: r.from ? istDay(r.from) : null, to: r.to ? istDay(r.to) : null }) },
       _count: { _all: true },
     }),
@@ -549,38 +586,48 @@ export async function studentTotals(r: { from: Date | null; to: Date | null }, s
     // positions) count too, with the points the student earned in class.
     prisma.liveAnswer.groupBy({
       by: ["studentProfileId", "correct"],
-      where: { ...only, ...rangeWhere("submittedAt", r) },
+      where: { ...onlyProfiles, ...rangeWhere("submittedAt", r) },
       _sum: { points: true, attempts: true },
       _count: { _all: true },
     }),
   ]);
 
   const map = new Map<string, StudentRow>();
-  const row = (id: string) => {
-    let x = map.get(id);
+  const row = (userId: string) => {
+    let x = map.get(userId);
     if (!x) {
-      x = { studentProfileId: id, name: "", photoUrl: null, points: 0, uniqueSolves: 0, attempts: 0, correct: 0, incorrect: 0, accuracy: 0, activeDays: 0 };
-      map.set(id, x);
+      x = { userId, studentProfileId: null, role: "STUDENT", name: "", photoUrl: null, points: 0, uniqueSolves: 0, attempts: 0, correct: 0, incorrect: 0, accuracy: 0, activeDays: 0 };
+      map.set(userId, x);
     }
     return x;
   };
   for (const s of scores) {
-    const x = row(s.studentProfileId);
+    const x = row(s.userId);
     x.points += num(s._sum.points);
     x.uniqueSolves = s._count._all;
   }
   for (const a of attempts) {
-    const x = row(a.studentProfileId);
+    const x = row(a.userId);
     x.attempts += a._count._all;
     if (a.status === "SOLVED") x.correct += a._count._all;
     else x.incorrect += a._count._all;
   }
-  for (const a of adjustments) row(a.studentProfileId).points += num(a._sum.points);
+  for (const a of adjustments) row(a.userId).points += num(a._sum.points);
+  for (const d of days) row(d.userId).activeDays = d._count._all;
+
+  const liveProfiles = [...new Set(classLive.map((l) => l.studentProfileId))];
+  const profileUser = new Map(
+    (liveProfiles.length
+      ? await prisma.studentProfile.findMany({ where: { id: { in: liveProfiles } }, select: { id: true, userId: true } })
+      : []
+    ).map((p) => [p.id, p.userId]),
+  );
   for (const l of classLive) {
     const tries = l._sum.attempts ?? 0;
     const points = l._sum.points ?? 0;
-    if (tries === 0 && points === 0) continue;
-    const x = row(l.studentProfileId);
+    const uid = profileUser.get(l.studentProfileId);
+    if (!uid || (tries === 0 && points === 0)) continue;
+    const x = row(uid);
     x.points += points;
     x.attempts += tries;
     if (l.correct) {
@@ -591,25 +638,26 @@ export async function studentTotals(r: { from: Date | null; to: Date | null }, s
       x.incorrect += tries;
     }
   }
-  for (const d of days) row(d.studentProfileId).activeDays = d._count._all;
 
   const ids = [...map.keys()];
   if (ids.length) {
-    const profiles = await prisma.studentProfile.findMany({
+    const users = await prisma.user.findMany({
       where: { id: { in: ids } },
-      select: { id: true, user: { select: { name: true, profilePictureUrl: true } } },
+      select: { id: true, name: true, role: true, profilePictureUrl: true, studentProfile: { select: { id: true } } },
     });
-    for (const p of profiles) {
-      const x = map.get(p.id)!;
-      x.name = p.user.name;
-      x.photoUrl = p.user.profilePictureUrl;
+    for (const u of users) {
+      const x = map.get(u.id)!;
+      x.name = u.name;
+      x.photoUrl = u.profilePictureUrl;
+      x.studentProfileId = u.studentProfile?.id ?? null;
+      x.role = u.role === "STUDENT" ? "STUDENT" : "COACH";
     }
   }
   for (const x of map.values()) {
     x.points = Math.round(x.points * 10000) / 10000;
     x.accuracy = x.attempts ? Math.round((x.correct / x.attempts) * 1000) / 10 : 0;
   }
-  return [...map.values()].filter((x) => x.name);
+  return [...map.values()].filter((x) => x.name && (opts.includeCoaches || x.role === "STUDENT"));
 }
 
 /** Ranked by points, then unique correct solves, then accuracy (brief §5). */
@@ -622,9 +670,10 @@ export function rankRows(rows: StudentRow[]) {
 
 export type RankedRow = ReturnType<typeof rankRows>[number];
 
+/** The puzzle leaderboard is open to everyone: students and coaches. Prizes too. */
 export async function getLeaderboard(period: Period, monthKey?: string) {
   const settings = await getPuzzleSettings();
-  const rows = rankRows(await studentTotals(periodRange(period, monthKey)));
+  const rows = rankRows(await studentTotals(periodRange(period, monthKey), undefined, { includeCoaches: true }));
   const minAttempts = settings.minAttemptsForAccuracyBadge;
   const pick = (score: (r: RankedRow) => number, eligible: (r: RankedRow) => boolean = () => true) => {
     const best = rows.filter(eligible).sort((a, b) => score(b) - score(a))[0];
@@ -642,14 +691,14 @@ export async function getLeaderboard(period: Period, monthKey?: string) {
   };
 }
 
-// ─── Student stats ───────────────────────────────────────────────────────────
+// ─── Solver stats ────────────────────────────────────────────────────────────
 
-export async function getStudentStats(studentProfileId: string) {
+export async function getStudentStats(userId: string) {
   const settings = await getPuzzleSettings();
-  const [overall] = await studentTotals({ from: null, to: null }, [studentProfileId]);
+  const [overall] = await studentTotals({ from: null, to: null }, [userId], { includeCoaches: true });
   const byLevel = await prisma.puzzleAttempt.groupBy({
     by: ["level", "status"],
-    where: { studentProfileId, status: { not: "IN_PROGRESS" } },
+    where: { userId, status: { not: "IN_PROGRESS" } },
     _count: { _all: true },
     _sum: { points: true },
   });
@@ -670,7 +719,7 @@ export async function getStudentStats(studentProfileId: string) {
 
   const since = new Date(Date.now() - 29 * 86400000);
   const daily = await prisma.puzzleDailyActivity.findMany({
-    where: { studentProfileId, day: { gte: istDay(since) } },
+    where: { userId, day: { gte: istDay(since) } },
     orderBy: { day: "asc" },
   });
   const dailyMap = new Map(daily.map((d) => [d.day.toISOString().slice(0, 10), d]));
@@ -682,11 +731,11 @@ export async function getStudentStats(studentProfileId: string) {
 
   const monthly = await prisma.$queryRaw<{ month: string; attempts: bigint; correct: bigint; points: Prisma.Decimal | null }[]>`
     SELECT to_char(day, 'YYYY-MM') AS month, SUM(attempts) AS attempts, SUM(correct) AS correct, SUM(points) AS points
-    FROM puzzle_daily_activity WHERE "studentProfileId" = ${studentProfileId}
+    FROM puzzle_daily_activity WHERE "userId" = ${userId}
     GROUP BY 1 ORDER BY 1 DESC LIMIT 6`;
 
   const history = await prisma.puzzleAttempt.findMany({
-    where: { studentProfileId, status: { not: "IN_PROGRESS" } },
+    where: { userId, status: { not: "IN_PROGRESS" } },
     orderBy: { finishedAt: "desc" },
     take: 25,
     select: { id: true, puzzleId: true, level: true, puzzleRating: true, complexity: true, status: true, points: true, finishedAt: true, puzzle: { select: { themes: true } } },

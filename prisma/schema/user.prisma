@@ -36,6 +36,12 @@ model User {
   rewardClaims            RewardClaim[]            @relation("UserRewardClaims")
   demoBookings            DemoBooking[]            @relation("UserDemoBookings")
   masterclassBookings     MasterclassBooking[]     @relation("UserMasterclassBookings")
+  puzzleAttempts          PuzzleAttempt[]
+  puzzleScores            PuzzleScore[]
+  puzzleDailyActivity     PuzzleDailyActivity[]
+  puzzleAdjustments       PuzzleScoreAdjustment[]
+  swissPlayers            SwissPlayer[]
+  swissRating             SwissRating?
 
   @@map("users")
 }

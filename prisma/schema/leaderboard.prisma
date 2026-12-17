@@ -148,7 +148,10 @@ model AssignmentScore {
 model TournamentScore {
   id               String         @id @default(cuid())
   studentProfileId String
-  coachId          String
+  /// Coach who entered the score; empty for points from an SMC Swiss tournament
+  coachId          String?
+  /// Set when the points come from an SMC Swiss tournament (one row per period)
+  swissTournamentId String?
   periodType       PeriodType
   periodStart      DateTime
   tournamentDate   DateTime
@@ -158,9 +161,11 @@ model TournamentScore {
   sportsmanship    Int?
   notes            String?
   createdAt        DateTime       @default(now())
-  coach            CoachProfile   @relation("CoachTournament", fields: [coachId], references: [id], onDelete: Cascade)
-  student          StudentProfile @relation("StudentTournament", fields: [studentProfileId], references: [id], onDelete: Cascade)
+  coach            CoachProfile?    @relation("CoachTournament", fields: [coachId], references: [id], onDelete: Cascade)
+  student          StudentProfile   @relation("StudentTournament", fields: [studentProfileId], references: [id], onDelete: Cascade)
+  swissTournament  SwissTournament? @relation(fields: [swissTournamentId], references: [id], onDelete: Cascade)
 
+  @@unique([studentProfileId, swissTournamentId, periodType])
   @@index([studentProfileId, periodType])
   @@index([periodStart])
 }

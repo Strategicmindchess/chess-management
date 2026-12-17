@@ -165,7 +165,14 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [puzzle, setPuzzle] = useState<PuzzleView | null>(initialPuzzle);
   const [level, setLevel] = useState<string>(initialPuzzle?.level ?? levels.find((l) => l.enabled)?.key ?? "EASY");
-  const [phase, setPhase] = useState<Phase>(initialPuzzle ? "playing" : "idle");
+  const [phase, setPhaseState] = useState<Phase>(initialPuzzle ? "playing" : "idle");
+  // The board calls onMove straight away when a premove fires, before React
+  // re-renders, so the move handler reads the phase from a ref.
+  const phaseRef = useRef<Phase>(phase);
+  const setPhase = useCallback((p: Phase) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  }, []);
   const [ply, setPly] = useState(initialPuzzle?.movesPlayed ?? 0);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +187,7 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
 
   const draw = useCallback(
-    (movable: boolean, lastUci?: string, shapes?: DrawShape[]) => {
+    (movable: boolean, lastUci?: string, shapes?: DrawShape[], premove = false) => {
       const c = chess.current;
       if (!puzzle) return;
       board.current?.set({
@@ -188,6 +195,7 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
         orientation: puzzle.playerColor,
         turnColor: c.turn() === "w" ? "white" : "black",
         movableColor: movable ? puzzle.playerColor : undefined,
+        premoveColor: premove ? puzzle.playerColor : undefined,
         dests: destsOf(c),
         lastMove: lastUci ? [lastUci.slice(0, 2) as Key, lastUci.slice(2, 4) as Key] : undefined,
         check: c.inCheck(),
@@ -232,13 +240,16 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
       orientation: puzzle.playerColor,
       turnColor: c.turn() === "w" ? "white" : "black",
       dests: new Map(),
+      // The player may premove while the opponent's setup move is coming.
+      premoveColor: solved.length === 0 ? puzzle.playerColor : undefined,
     });
     // Play the opponent's setup move (and any already-solved moves) after a beat.
     const t = setTimeout(() => {
       c.move(parts(setup));
       for (const m of solved) c.move(parts(m));
-      draw(true, puzzle.playedMoves[puzzle.playedMoves.length - 1]);
+      phaseRef.current = "playing";
       busyRef.current = false;
+      draw(true, puzzle.playedMoves[puzzle.playedMoves.length - 1]);
     }, 450);
     return () => clearTimeout(t);
   }, [puzzle, draw]);
@@ -269,8 +280,8 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
   };
 
   const onMove = (from: Key, to: Key) => {
-    if (!puzzle || phase !== "playing" || busyRef.current) {
-      draw(phase === "playing");
+    if (!puzzle || phaseRef.current !== "playing" || busyRef.current) {
+      draw(phaseRef.current === "playing");
       return;
     }
     const c = chess.current;
@@ -285,8 +296,9 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
     }
     busyRef.current = true;
     const played = uci(move);
-    draw(false, played);
     setPhase("waiting");
+    // While the move is checked and the reply comes, a premove can be queued.
+    draw(false, played, undefined, true);
     setFeedback({ tone: "info", title: "Checking your move…" });
     const thisPly = ply;
     startTransition(async () => {
@@ -309,12 +321,13 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
     if (r.result === "correct") {
       setPly(r.movesPlayed);
       setFeedback({ tone: "good", title: `${san} is correct!`, text: "Keep going — find the next best move." });
-      draw(false, played, [{ orig: played.slice(2, 4) as Key, brush: "green" }]);
+      draw(false, played, [{ orig: played.slice(2, 4) as Key, brush: "green" }], true);
       later(() => {
         c.move(parts(r.reply));
-        draw(true, r.reply);
         setPhase("playing");
         busyRef.current = false;
+        // A queued premove plays itself here.
+        draw(true, r.reply);
       }, 300);
       return;
     }
@@ -438,8 +451,8 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[auto_1fr]">
         {/* Board, with the result right underneath so phones see it without scrolling */}
-        <div className="smc-card relative mx-auto w-full max-w-[560px] p-2 sm:p-4 xl:w-[clamp(420px,calc(100vh_-_410px),560px)] xl:max-w-none">
-          <PuzzleBoard ref={board} onMove={onMove} />
+        <div className="smc-card relative mx-auto w-full max-w-[640px] p-2 sm:p-3 xl:w-[clamp(480px,calc(100vh_-_250px),760px)] xl:max-w-none">
+          <PuzzleBoard ref={board} onMove={onMove} premoves />
           {!puzzle && (
             <div className="absolute inset-2 flex flex-col items-center justify-center rounded-xl bg-[#faf5ef]/90 px-4 text-center sm:inset-4">
               <PuzzleIcon className="mb-3 h-12 w-12 text-[#c8892a]" />
@@ -772,6 +785,13 @@ function LeaderboardTab() {
   const [period, setPeriod] = useState<Period>("MONTHLY");
   const [data, setData] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Students and coaches share one leaderboard (and the prizes); filter it here.
+  const [who, setWho] = useState<"ALL" | "STUDENT" | "COACH">("ALL");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = data && data.enabled
+    ? data.top.filter((r) => (who === "ALL" || r.role === who) && (!q || r.name.toLowerCase().includes(q)))
+    : [];
 
   useEffect(() => {
     setData(null);
@@ -786,7 +806,7 @@ function LeaderboardTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {periods.map((p) => (
           <button
             key={p.key}
@@ -799,6 +819,27 @@ function LeaderboardTab() {
             {p.label}
           </button>
         ))}
+        <span className="mx-1 hidden h-6 w-px bg-[#e3d8c9] sm:block" />
+        {([["ALL", "Everyone"], ["STUDENT", "Students"], ["COACH", "Coaches"]] as const).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setWho(k)}
+            aria-pressed={who === k}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              who === k ? "bg-[#3a2210] text-white" : "smc-control text-[#4a4038] hover:text-[#1a1714]"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Find a player…"
+          aria-label="Find a player"
+          className="smc-control h-10 min-w-0 flex-1 rounded-full px-4 text-sm text-[#1a1714] outline-none sm:max-w-[240px]"
+        />
       </div>
 
       {error ? (
@@ -834,27 +875,30 @@ function LeaderboardTab() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_340px]">
-            {/* Top 10 */}
+            {/* Rankings (overall rank, so prizes stay the same whatever the filter) */}
             <div className="smc-card overflow-x-auto p-5 sm:p-6">
-              <h2 className="smc-serif mb-4 text-xl font-bold">Top 10</h2>
+              <h2 className="smc-serif mb-4 text-xl font-bold">
+                {who === "ALL" && !q ? "Top 10" : who === "COACH" ? "Coaches" : who === "STUDENT" ? "Students" : "Players"}
+              </h2>
               <table className="w-full min-w-[480px] text-sm">
                 <thead>
                   <tr className="text-left text-[#7a6e62]">
                     <th className="pb-2 font-semibold">#</th>
-                    <th className="pb-2 font-semibold">Student</th>
+                    <th className="pb-2 font-semibold">Player</th>
                     <th className="pb-2 text-right font-semibold">Points</th>
                     <th className="pb-2 text-right font-semibold">Solves</th>
                     <th className="pb-2 text-right font-semibold">Accuracy</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.top.map((r) => (
-                    <tr key={r.studentProfileId} className={`border-t border-[#efe5d7] ${data.me?.studentProfileId === r.studentProfileId ? "bg-[#fbe8c4]/60" : ""}`}>
+                  {(who === "ALL" && !q ? shown.slice(0, 10) : shown.slice(0, 50)).map((r) => (
+                    <tr key={r.userId} className={`border-t border-[#efe5d7] ${data.me?.userId === r.userId ? "bg-[#fbe8c4]/60" : ""}`}>
                       <td className="py-2.5 pl-1 font-bold text-[#a87412]">{r.rank}</td>
                       <td className="py-2.5">
                         <span className="flex items-center gap-3">
                           <Avatar name={r.name} photoUrl={r.photoUrl} size={34} />
                           <span className="font-semibold text-[#1a1714]">{r.name}</span>
+                          {r.role === "COACH" && <span className="rounded-full bg-[#2a1d14] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Coach</span>}
                         </span>
                       </td>
                       <td className="py-2.5 text-right font-bold text-[#1a1714]">{formatPoints(r.points)}</td>
@@ -864,7 +908,8 @@ function LeaderboardTab() {
                   ))}
                 </tbody>
               </table>
-              {data.me && data.me.rank > 10 && (
+              {shown.length === 0 && <p className="py-6 text-center text-sm text-[#7a6e62]">Nobody matches this filter yet.</p>}
+              {data.me && data.me.rank > 10 && who === "ALL" && !q && (
                 <p className="mt-4 rounded-xl bg-[#f8f1e6] px-4 py-3 text-sm text-[#1a1714]">
                   You&apos;re <span className="font-bold">#{data.me.rank}</span> with {formatPoints(data.me.points)} points. Keep solving!
                 </p>

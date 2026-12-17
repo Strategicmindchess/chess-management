@@ -12,7 +12,7 @@ export default async function StudentPuzzlesPage({ searchParams }: { searchParam
   const profile = await prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { id: true } });
   if (!profile) return <div className="p-6 text-[#1a1714]">Profile not found.</div>;
 
-  const [settings, active] = await Promise.all([getPuzzleSettings(), getActivePuzzle(profile.id)]);
+  const [settings, active] = await Promise.all([getPuzzleSettings(), getActivePuzzle(user.id)]);
   const initialTab = tab === "stats" || tab === "leaderboard" ? tab : "solve";
 
   return (

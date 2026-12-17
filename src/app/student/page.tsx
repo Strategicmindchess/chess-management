@@ -15,20 +15,20 @@ export const dynamic = "force-dynamic";
  * at the level the student played last. A puzzle that is never touched costs
  * nothing (it is simply replaced when the level changes).
  */
-async function dashboardPuzzle(studentProfileId: string) {
+async function dashboardPuzzle(userId: string, studentProfileId: string) {
   const settings = await getPuzzleSettings();
   const levels = settings.levels.map((l) => ({ key: l.key, label: l.label, enabled: l.enabled }));
   if (!settings.systemEnabled) return { levels, puzzle: null as PuzzleView | null, enabled: false };
-  let puzzle = await getActivePuzzle(studentProfileId);
+  let puzzle = await getActivePuzzle(userId);
   if (!puzzle) {
     const last = await prisma.puzzleAttempt.findFirst({
-      where: { studentProfileId },
+      where: { userId },
       orderBy: { startedAt: "desc" },
       select: { level: true },
     });
     const enabled = settings.levels.filter((l) => l.enabled);
     const level = enabled.find((l) => l.key === last?.level) ?? enabled.find((l) => l.key === "EASY") ?? enabled[0];
-    if (level) puzzle = await startPuzzle(studentProfileId, level.key).catch(() => null);
+    if (level) puzzle = await startPuzzle({ userId, studentProfileId }, level.key).catch(() => null);
   }
   return { levels, puzzle, enabled: true };
 }
@@ -64,7 +64,7 @@ export default async function StudentDashboardPage() {
     getCachedStudentChocolateStatus(studentProfile.id),
     safe(getLeaderboard("MONTHLY"), null),
     safe(getStudentLeaderboardEntry(studentProfile.id, "MONTHLY"), null),
-    safe(dashboardPuzzle(studentProfile.id), null),
+    safe(dashboardPuzzle(user.id, studentProfile.id), null),
   ]);
 
   return (

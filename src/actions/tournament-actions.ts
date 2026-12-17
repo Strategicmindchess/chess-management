@@ -1,0 +1,134 @@
+"use server";
+
+import { requireRole } from "@/lib/dal";
+import { prisma } from "@/lib/prisma";
+import { Role } from "@/lib/enums";
+import {
+  cancelTournament,
+  createTournament,
+  getSettings,
+  join,
+  listTournaments,
+  saveSettings,
+  setDisqualified,
+  setResult,
+  startNow,
+  updateScheduled,
+  withdraw,
+  type Kind,
+  type Slot,
+} from "@/lib/tournaments/service";
+
+type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, data: await fn() };
+  } catch (err) {
+    if ((err as { digest?: string })?.digest?.startsWith?.("NEXT_REDIRECT")) throw err;
+    console.error("[tournament-actions]", err);
+    return { ok: false, error: err instanceof Error && err.message.length < 200 ? err.message : "Something went wrong." };
+  }
+}
+
+const anyone = () => requireRole([Role.ADMIN, Role.TEACHER, Role.STUDENT]);
+const admin = () => requireRole([Role.ADMIN]);
+
+export async function joinTournamentAction(id: string) {
+  return wrap(async () => {
+    const u = await anyone();
+    await join(id, { id: u.id, name: u.name, role: u.role });
+  });
+}
+
+export async function withdrawTournamentAction(id: string) {
+  return wrap(async () => {
+    const u = await anyone();
+    await withdraw(id, u.id);
+  });
+}
+
+export async function listTournamentsAction() {
+  return wrap(async () => {
+    const u = await anyone();
+    const l = await listTournaments();
+    const ids = [...l.upcoming, ...l.running, ...l.finished].map((t) => t.id);
+    const mine = await prisma.swissPlayer.findMany({ where: { userId: u.id, tournamentId: { in: ids } }, select: { tournamentId: true, withdrawn: true } });
+    const joined = new Map(mine.map((m) => [m.tournamentId, !m.withdrawn]));
+    const map = (t: (typeof l.upcoming)[number]) => ({
+      id: t.id,
+      name: t.name,
+      kind: t.kind,
+      timeControl: t.timeControl,
+      rounds: t.rounds,
+      status: t.status,
+      startsAt: t.startsAt.toISOString(),
+      players: t._count.players,
+      currentRound: t.currentRound,
+      note: t.note,
+      joined: joined.get(t.id) ?? false,
+    });
+    return { upcoming: l.upcoming.map(map), running: l.running.map(map), finished: l.finished.map(map) };
+  });
+}
+
+type TForm = { name: string; kind: Kind; timeControl: string; rounds: number; startsAt: string };
+
+export async function createTournamentAction(f: TForm) {
+  return wrap(async () => {
+    const a = await admin();
+    const t = await createTournament({ ...f, rounds: Number(f.rounds), startsAt: new Date(f.startsAt), createdByUserId: a.id });
+    return t.id;
+  });
+}
+
+export async function updateTournamentAction(id: string, f: TForm) {
+  return wrap(async () => {
+    await admin();
+    await updateScheduled(id, { ...f, rounds: Number(f.rounds), startsAt: new Date(f.startsAt) });
+  });
+}
+
+export async function cancelTournamentAction(id: string, note: string) {
+  return wrap(async () => {
+    await admin();
+    await cancelTournament(id, note);
+  });
+}
+
+export async function startTournamentNowAction(id: string) {
+  return wrap(async () => {
+    await admin();
+    await startNow(id);
+  });
+}
+
+export async function setGameResultAction(gameId: string, result: "1-0" | "0-1" | "1/2-1/2") {
+  return wrap(async () => {
+    await admin();
+    if (!["1-0", "0-1", "1/2-1/2"].includes(result)) throw new Error("Unknown result.");
+    await setResult(gameId, result);
+  });
+}
+
+export async function disqualifyPlayerAction(playerId: string, disqualified: boolean) {
+  return wrap(async () => {
+    await admin();
+    await setDisqualified(playerId, disqualified);
+  });
+}
+
+export async function getTournamentSettingsAction() {
+  return wrap(async () => {
+    await admin();
+    const s = await getSettings();
+    return { enabled: s.enabled, rapidPoints: s.rapidPoints, blitzPoints: s.blitzPoints, daysAhead: s.daysAhead, slots: s.slots };
+  });
+}
+
+export async function saveTournamentSettingsAction(input: { enabled: boolean; rapidPoints: number; blitzPoints: number; daysAhead: number; slots: Slot[] }) {
+  return wrap(async () => {
+    await admin();
+    await saveSettings(input);
+  });
+}

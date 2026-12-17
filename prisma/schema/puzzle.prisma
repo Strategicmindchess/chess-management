@@ -51,10 +51,12 @@ model Puzzle {
   @@map("puzzles")
 }
 
-/// Puzzle Attempts: one row per time a student is served a puzzle.
+/// Puzzle Attempts: one row per time a solver (student or coach) is served a puzzle.
 model PuzzleAttempt {
   id               String              @id @default(cuid())
-  studentProfileId String
+  /// The solver. Students also keep studentProfileId; coaches have it empty.
+  userId           String
+  studentProfileId String?
   puzzleId         String
   /// Level key the student picked (EASIEST … HARDEST)
   level            String
@@ -70,9 +72,12 @@ model PuzzleAttempt {
   startedAt        DateTime            @default(now())
   finishedAt       DateTime?
 
-  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
-  puzzle  Puzzle         @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student StudentProfile? @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  puzzle  Puzzle          @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
 
+  @@index([userId, startedAt])
+  @@index([userId, status])
   @@index([studentProfileId, startedAt])
   @@index([studentProfileId, status])
   @@index([finishedAt])
@@ -82,7 +87,8 @@ model PuzzleAttempt {
 /// Puzzle Scores: the single scored solve per (student, puzzle).
 model PuzzleScore {
   id               String           @id @default(cuid())
-  studentProfileId String
+  userId           String
+  studentProfileId String?
   puzzleId         String
   attemptId        String           @unique
   level            String
@@ -92,9 +98,11 @@ model PuzzleScore {
   points           Decimal          @db.Decimal(10, 4)
   solvedAt         DateTime         @default(now())
 
-  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
-  puzzle  Puzzle         @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student StudentProfile? @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  puzzle  Puzzle          @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, puzzleId])
   @@unique([studentProfileId, puzzleId])
   @@index([solvedAt])
   @@map("puzzle_scores")
@@ -103,7 +111,8 @@ model PuzzleScore {
 /// Daily Activity: per-student totals for each IST day.
 model PuzzleDailyActivity {
   id               String   @id @default(cuid())
-  studentProfileId String
+  userId           String
+  studentProfileId String?
   /// IST calendar day, stored as midnight UTC of that date
   day              DateTime @db.Date
   attempts         Int      @default(0)
@@ -111,8 +120,10 @@ model PuzzleDailyActivity {
   incorrect        Int      @default(0)
   points           Decimal  @default(0) @db.Decimal(10, 4)
 
-  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student StudentProfile? @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, day])
   @@unique([studentProfileId, day])
   @@index([day])
   @@map("puzzle_daily_activity")
@@ -122,14 +133,17 @@ model PuzzleDailyActivity {
 /// is also written to the audit log.
 model PuzzleScoreAdjustment {
   id               String   @id @default(cuid())
-  studentProfileId String
+  userId           String
+  studentProfileId String?
   points           Decimal  @db.Decimal(10, 4)
   reason           String
   adminUserId      String
   createdAt        DateTime @default(now())
 
-  student StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student StudentProfile? @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@index([studentProfileId])
   @@index([createdAt])
   @@map("puzzle_score_adjustments")
