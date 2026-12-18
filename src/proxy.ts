@@ -21,6 +21,7 @@ const PUBLIC_ONLY_ROUTES = new Set([
 
 const ROLE_PREFIX: { prefix: string; role: Role }[] = [
   { prefix: "/admin", role: Role.ADMIN },
+  { prefix: "/coordinator", role: Role.COORDINATOR },
   { prefix: "/teacher", role: Role.TEACHER },
   { prefix: "/student", role: Role.STUDENT },
 ];

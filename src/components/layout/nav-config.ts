@@ -49,11 +49,14 @@ export interface NavSection {
 }
 
 export const NAV_SECTIONS: Record<Role, NavSection[]> = {
+  [Role.COORDINATOR]: [{ title: "Sales", items: [{ href: "/coordinator", label: "Demo Management", icon: CalendarDays }] }],
   [Role.ADMIN]: [
     {
       title: "Main",
       items: [
         { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+        { href: "/admin/demos", label: "Demo Management", icon: CalendarDays },
+        { href: "/admin/special-sessions", label: "Cover-up & Masterclass", icon: GraduationCap },
       ],
     },
     {
@@ -158,6 +161,8 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       title: "Overview",
       items: [
         { href: "/teacher", label: "Dashboard", icon: LayoutDashboard },
+        { href: "/teacher/demos", label: "My Demos", icon: CalendarDays },
+        { href: "/teacher/special-sessions", label: "Cover-up & Masterclass", icon: GraduationCap },
         { href: "/teacher/batches", label: "Today's Batches", icon: Users },
       ],
     },
@@ -201,6 +206,7 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       title: "Learning Portal",
       items: [
         { href: "/student", label: "Dashboard", icon: LayoutDashboard },
+        { href: "/student/demos", label: "My Demos", icon: CalendarDays },
         { href: "/student/my-classes", label: "My Classroom", icon: CalendarDays, batchOnly: true },
         { href: "/student/assignments", label: "Assignments", icon: GraduationCap, batchOnly: true },
         { href: "/student/courses", label: "Courses", icon: PlaySquare },
@@ -240,6 +246,7 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
 
 // Flattened list for backward compatibility
 export const NAV_ITEMS: Record<Role, NavItem[]> = {
+  [Role.COORDINATOR]: NAV_SECTIONS.COORDINATOR.flatMap((s) => s.items),
   [Role.ADMIN]: NAV_SECTIONS[Role.ADMIN].flatMap((s) => s.items),
   [Role.TEACHER]: NAV_SECTIONS[Role.TEACHER].flatMap((s) => s.items),
   [Role.STUDENT]: NAV_SECTIONS[Role.STUDENT].flatMap((s) => s.items),

@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { sessionTotals } from "@/services/session-payouts";
 import { requireRole } from "@/lib/dal";
 import { Role } from "@/lib/enums";
 import { fromZonedTime } from "date-fns-tz";
@@ -141,32 +142,32 @@ export async function getCoachPayoutSummary(monthString: string): Promise<CoachP
 
   const { startDate, endDate } = getAsiaKolkataMonthBoundaries(monthString);
 
-  const logs = await prisma.classLog.findMany({
+  const regularLogs = await prisma.classLog.findMany({
     where: { date: { gte: startDate, lte: endDate } },
-    include: {
-      coach: { include: { user: true } },
-      batch: true,
-    },
+    select: { coachProfileId: true, batchId: true, batch: { select: { name: true } },
+      payoutAmount: true, penaltyAmount: true, penaltyWaived: true },
   });
+  const logs = [...regularLogs.map(log => ({...log, sessions: 1})), ...await sessionTotals(startDate, endDate)];
 
   const coaches = await prisma.coachProfile.findMany({
     where: { id: { in: [...new Set(logs.map(l => l.coachProfileId))] } },
-    include: {
-      user: true,
+    select: {
+      id: true, employmentType: true, tdsApplicable: true, user: { select: { name: true } },
       payoutAdjustments: { where: { month: monthString } },
     },
   });
 
   const coachMap = new Map<string, CoachPayoutSummary>();
+  const byId = new Map(coaches.map(c => [c.id, c]));
 
   for (const log of logs) {
-    const coachProfile = coaches.find(c => c.id === log.coachProfileId);
+    const coachProfile = byId.get(log.coachProfileId);
     if (!coachProfile) continue;
 
     if (!coachMap.has(log.coachProfileId)) {
       coachMap.set(log.coachProfileId, {
         coachId: log.coachProfileId,
-        coachName: log.coach.user.name,
+        coachName: coachProfile.user.name,
         employmentType: coachProfile.employmentType,
         tdsApplicable: coachProfile.tdsApplicable,
         totalSessions: 0,
@@ -186,7 +187,7 @@ export async function getCoachPayoutSummary(monthString: string): Promise<CoachP
     }
 
     const summary = coachMap.get(log.coachProfileId)!;
-    summary.totalSessions += 1;
+    summary.totalSessions += log.sessions;
     summary.grossPayout += log.payoutAmount;
 
     const penalty = log.penaltyWaived ? 0 : (log.penaltyAmount ?? 0);
@@ -195,14 +196,14 @@ export async function getCoachPayoutSummary(monthString: string): Promise<CoachP
     // Batch breakdown
     const batchEntry = summary.batches.find(b => b.batchId === log.batchId);
     if (batchEntry) {
-      batchEntry.sessions += 1;
+      batchEntry.sessions += log.sessions;
       batchEntry.payout += log.payoutAmount;
       batchEntry.penalties += penalty;
     } else {
       summary.batches.push({
         batchId: log.batchId,
         batchName: log.batch.name,
-        sessions: 1,
+        sessions: log.sessions,
         payout: log.payoutAmount,
         penalties: penalty,
       });

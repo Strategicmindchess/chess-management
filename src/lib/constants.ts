@@ -2,12 +2,14 @@ import { Role, Weekday } from "@/lib/enums";
 
 export const ROLE_HOME_PATH: Record<Role, string> = {
   ADMIN: "/admin",
+  COORDINATOR: "/coordinator",
   TEACHER: "/teacher",
   STUDENT: "/student",
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
   ADMIN: "Admin",
+  COORDINATOR: "Coordinator",
   TEACHER: "Coach",
   STUDENT: "Student",
 };

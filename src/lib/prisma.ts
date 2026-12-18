@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@/generated/prisma/client';
 
 // Bump the cache key after schema changes so hot reload cannot reuse an older client.
-const globalForPrisma = globalThis as unknown as { prisma_v5?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma_v6?: PrismaClient };
 
 function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL;
@@ -29,11 +29,11 @@ function createPrismaClient() {
   });
 }
 
-export const prisma = globalForPrisma.prisma_v5 ?? createPrismaClient();
+export const prisma = globalForPrisma.prisma_v6 ?? createPrismaClient();
 
 // Reuse the same client across hot-reloads in development instead of
 // creating a new connection pool on every file change.
 if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma_v5 = prisma;
+  globalForPrisma.prisma_v6 = prisma;
 }
 

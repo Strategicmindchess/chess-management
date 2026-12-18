@@ -30,7 +30,7 @@ export function CreateUserButton() {
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Create a coach or student account"
+        title="Create an account"
         description="They can sign in immediately with the password you set below."
       >
         <CreateUserForm
@@ -74,6 +74,7 @@ function CreateUserForm({ onSuccess }: { onSuccess: () => void }) {
         <Label htmlFor="role">Role <span className="text-red-500 ml-0.5">*</span></Label>
         <Select id="role" {...register('role')}>
           <option value="STUDENT">Student</option>
+          <option value="COORDINATOR">Sales Coordinator</option>
           <option value="TEACHER">Coach</option>
         </Select>
         <FieldError message={errors.role?.message} />

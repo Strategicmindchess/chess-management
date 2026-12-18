@@ -188,10 +188,10 @@ export function UpdateBatchDialog({
                 >
                   <option value="GROUP_SESSION">Group session</option>
                   <option value="ONE_ON_ONE_SESSION">1-1 session</option>
-                  <option value="DEMO_SESSION">Demo session</option>
+                  {getInitialType(batch.type) === "DEMO_SESSION" && <option value="DEMO_SESSION">Demo session</option>}
                   <option value="SUBSTITUTE_SESSION">Substitute session</option>
                   <option value="PTM">PTM</option>
-                  <option value="MASTERCLASS">Masterclass</option>
+                  {batch.type === "MASTERCLASS" && <option value="MASTERCLASS">Masterclass</option>}
                 </Select>
               </div>
               <div className="space-y-2">

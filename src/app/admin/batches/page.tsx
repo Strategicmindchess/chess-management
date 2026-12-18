@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AdminBatchesClient } from "./admin-batches-client";
 import { Suspense } from "react";
@@ -13,6 +14,7 @@ export default function AdminBatchesPage() {
       </div>
     }>
       <AdminBatchesClient />
+      <Link className="mt-6 inline-flex rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white" href="/admin/special-sessions">Cover-up &amp; Masterclass Management</Link>
     </Suspense>
   );
 }

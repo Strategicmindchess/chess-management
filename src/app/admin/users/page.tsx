@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "Coaches & Students · SMC CRM" };
 
 const TABS = [
   { label: "All", value: "ALL" as const },
+  { label: "Coordinators", value: Role.COORDINATOR },
   { label: "Coaches", value: Role.TEACHER },
   { label: "Students", value: Role.STUDENT },
   { label: "New Members", value: "MEMBER" as const },
@@ -27,7 +28,7 @@ export default async function AdminUsersPage({
   const { role, page, query: rawQuery } = await searchParams;
   const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 120) : "";
   const activeTab =
-    role === Role.TEACHER || role === Role.STUDENT || role === "MEMBER" ? role : "ALL";
+    role === Role.COORDINATOR || role === Role.TEACHER || role === Role.STUDENT || role === "MEMBER" ? role : "ALL";
   const memberView = activeTab === "MEMBER";
 
   const parsedPage = Number(page || "1");
@@ -36,7 +37,7 @@ export default async function AdminUsersPage({
 
   const whereClause: import("@/generated/prisma/client").Prisma.UserWhereInput =
     activeTab === "ALL"
-      ? { role: { in: [Role.TEACHER, Role.STUDENT] }, emailVerified: true }
+      ? { role: { in: [Role.TEACHER, Role.STUDENT, Role.COORDINATOR] }, emailVerified: true }
       : { role: memberView ? Role.STUDENT : activeTab, emailVerified: true };
 
   if (memberView) {
@@ -98,7 +99,7 @@ export default async function AdminUsersPage({
             Coaches & Students
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Create and manage coach and student accounts.
+            Manage coaches, coordinators and students.
           </p>
         </div>
         <CreateUserButton />

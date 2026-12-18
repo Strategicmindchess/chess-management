@@ -9,6 +9,7 @@
 
 export const Role = {
   ADMIN: 'ADMIN',
+  COORDINATOR: 'COORDINATOR',
   TEACHER: 'TEACHER',
   STUDENT: 'STUDENT',
 } as const;

@@ -1,5 +1,7 @@
 /// A platform user. `role` determines which dashboard and permissions apply.
 model User {
+  headedSessions PortalSession[] @relation("SessionHead")
+  sessionParticipants SessionParticipant[]
   id                     String                   @id @default(cuid())
   name                   String
   email                  String                   @unique
@@ -112,6 +114,7 @@ model StudentProfile {
 }
 
 model CoachProfile {
+  portalSessions PortalSession[]
   id                    String                    @id @default(cuid())
   userId                String                    @unique
   bio                   String?
@@ -155,6 +158,7 @@ enum EmploymentType {
 }
 
 enum Role {
+  COORDINATOR
   ADMIN
   TEACHER
   STUDENT

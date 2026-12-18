@@ -16,7 +16,7 @@ export const createStaffUserSchema = z.object({
     .min(8, "Password must be at least 8 characters.")
     .regex(/[a-zA-Z]/, "Password must contain at least one letter.")
     .regex(/[0-9]/, "Password must contain at least one number."),
-  role: z.enum(["TEACHER", "STUDENT"], "Select a role."),
+  role: z.enum(["TEACHER", "STUDENT", "COORDINATOR"], "Select a role."),
   // --- Module 7 Student Fields ---
   parentName: z.string().trim().optional().or(z.literal("")),
   parentPhone: z

@@ -189,10 +189,10 @@ function CreateBatchForm({
           <Select id="type" {...register('type')}>
             <option value="GROUP_SESSION">Group session</option>
             <option value="ONE_ON_ONE_SESSION">1-1 session</option>
-            <option value="DEMO_SESSION">Demo session</option>
+
             <option value="SUBSTITUTE_SESSION">Substitute session</option>
             <option value="PTM">PTM</option>
-            <option value="MASTERCLASS">Masterclass</option>
+
           </Select>
           <FieldError message={errors.type?.message} />
         </div>

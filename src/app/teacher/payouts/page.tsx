@@ -1,4 +1,5 @@
 import { requireRole } from "@/lib/dal";
+import { sessionTotals } from "@/services/session-payouts";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,7 +52,8 @@ export default async function TeacherPayoutsPage({
     orderBy: { date: "desc" },
   });
 
-  const grossEarned = filteredLogs.reduce((acc, log) => acc + log.payoutAmount, 0);
+  const extras = await sessionTotals(startDate, endDate, coachProfile.id);
+  const grossEarned = [...filteredLogs, ...extras].reduce((acc, log) => acc + log.payoutAmount, 0);
   const totalPenalties = filteredLogs.reduce((acc, log) => {
     if (!log.penaltyWaived) return acc + (log.penaltyAmount ?? 0);
     return acc;
@@ -61,8 +63,8 @@ export default async function TeacherPayoutsPage({
   const tdsAmount = coachProfile.tdsApplicable ? Math.round(beforeTds * 0.1) : 0;
   const netPayout = beforeTds - tdsAmount;
 
-  const totalClasses = filteredLogs.length;
-  const totalMinutes = filteredLogs.reduce((acc, log) => acc + log.durationMins, 0);
+  const totalClasses = filteredLogs.length + extras.reduce((sum, item) => sum + item.sessions, 0);
+  const totalMinutes = [...filteredLogs, ...extras].reduce((acc, log) => acc + log.durationMins, 0);
   const batchIds = new Set(filteredLogs.map(log => log.batchId));
   const totalBatchesTaught = batchIds.size;
 
@@ -76,6 +78,9 @@ export default async function TeacherPayoutsPage({
     b.sessions++;
     b.payout += log.payoutAmount;
     if (!log.penaltyWaived) b.penalties += log.penaltyAmount ?? 0;
+  }
+  for (const item of extras) {
+    batchMap.set(item.batchId, {...item.batch, sessions: item.sessions, payout: item.payoutAmount, penalties: 0});
   }
   const batchBreakdown = Array.from(batchMap.values()).sort((a, b) => b.payout - a.payout);
 
@@ -198,7 +203,7 @@ export default async function TeacherPayoutsPage({
       {/* Class History */}
       <Card className="bg-white dark:bg-[#2b1d15] border-slate-200/90 dark:border-slate-700/50 shadow-xs">
         <div className="p-5 border-b border-slate-200/80 dark:border-slate-700/50 flex justify-between items-center">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">Class History</h2>
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">Regular Class History</h2>
           <Badge variant="neutral">{filteredLogs.length} Sessions</Badge>
         </div>
         <div className="p-0">

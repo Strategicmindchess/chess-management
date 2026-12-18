@@ -63,6 +63,9 @@ export async function createBatch(input: CreateBatchInput): Promise<ActionResult
   }
 
   const { name, code, meetLink, payoutRate, coachId, schedules, startDate, type, instancesCount, startingLecture } = parsed.data;
+  if (type === "MASTERCLASS" || type === "DEMO_SESSION" || type === "DEMO") {
+    return { success: false, error: "Schedule one-off sessions in Demo Management or Cover-up & Masterclass." };
+  }
 
   let finalCode = code || '';
   let finalInstancesCount = instancesCount ?? 10;
@@ -270,6 +273,10 @@ export async function updateBatch(input: z.infer<typeof updateBatchSchema>): Pro
     return { success: false, error: 'Batch not found.' };
   }
 
+  const preserveLegacyDemo = type === "DEMO_SESSION" && (existingBatch.type === "TRIAL" || existingBatch.type === "DEMO");
+  if (!preserveLegacyDemo && type !== existingBatch.type && (type === "MASTERCLASS" || type === "DEMO_SESSION" || type === "DEMO")) {
+    return { success: false, error: "Use the dedicated one-off scheduling screen." };
+  }
   const existingCode = await prisma.batch.findUnique({ where: { code } });
   if (existingCode && existingCode.id !== batchId) {
     return { success: false, error: 'A batch with this code already exists.' };
@@ -293,7 +300,7 @@ export async function updateBatch(input: z.infer<typeof updateBatchSchema>): Pro
   if (name !== undefined && name !== existingBatch.name) batchUpdateData.name = name;
   if (code !== undefined && code !== existingBatch.code) batchUpdateData.code = code;
   if (meetLink !== undefined && meetLink !== existingBatch.meetLink) batchUpdateData.meetLink = meetLink;
-  if (type !== undefined && type !== existingBatch.type) batchUpdateData.type = type as any;
+  if (!preserveLegacyDemo && type !== undefined && type !== existingBatch.type) batchUpdateData.type = type;
   if (parsedStartDate !== null && existingBatch.startDate?.getTime() !== parsedStartDate.getTime()) batchUpdateData.startDate = parsedStartDate;
 
   const targetCoachId = coachId !== undefined ? coachId : existingBatch.coachProfileId;

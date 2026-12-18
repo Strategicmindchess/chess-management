@@ -1,0 +1,63 @@
+// One-off sessions have no recurrence or monthly batch membership.
+// Payout fields live on the session itself, uniquely keyed by its id.
+model PortalSession {
+  id String @id @default(cuid())
+  kind SessionKind
+  title String
+  coachId String
+  coach CoachProfile @relation(fields:[coachId], references:[id], onDelete: Restrict)
+  participants SessionParticipant[]
+  lead String?
+  leadContact String?
+  scheduledAt DateTime
+  duration Int
+  meetingLink String
+  notes String
+  fee Int @default(100)
+  completedAt DateTime?
+  attendance Boolean?
+  feedback String?
+  feedbackSubmittedAt DateTime?
+  connection ConnectionState?
+  headId String?
+  head User? @relation("SessionHead", fields:[headId], references:[id], onDelete: Restrict)
+  conversion ConversionState @default(PENDING_DECISION)
+  feedbackLocked Boolean @default(false)
+  payoutAmount Int @default(0)
+  payoutStatus String @default("Not payable")
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  version Int @default(0)
+  @@index([kind,scheduledAt])
+  @@index([coachId,kind,scheduledAt])
+}
+
+model SessionParticipant {
+  sessionId String
+  studentId String
+  session PortalSession @relation(fields:[sessionId],references:[id],onDelete:Cascade)
+  student User @relation(fields:[studentId],references:[id],onDelete:Restrict)
+  present Boolean?
+  @@id([sessionId,studentId])
+  @@index([studentId,sessionId])
+}
+
+enum SessionKind {
+  DEMO
+  COVER_UP
+  MASTERCLASS
+}
+
+enum ConnectionState {
+  HEAD_ASSIGNED
+  CONNECTED
+  HELD_NOT_CONNECTED
+  DEMO_NOT_HELD
+}
+
+enum ConversionState {
+  PENDING_DECISION
+  CONVERTED
+  NOT_CONVERTED
+}
