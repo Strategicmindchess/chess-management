@@ -133,21 +133,22 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
   const role = state.viewer.role === "TEACHER" ? "teacher" : state.viewer.role === "STUDENT" ? "student" : "admin";
 
   // Point students at what just started.
-  const seen = useRef({ live: state.live?.id, t: state.tournament?.currentRound, p: `${state.puzzles?.id}:${state.puzzles?.currentRound}` });
+  const seen = useRef({ live: state.live?.id, t: `${state.swiss?.id}:${state.swiss?.status}`, p: `${state.puzzles?.id}:${state.puzzles?.currentRound}` });
   useEffect(() => {
     if (manage) return;
     const prev = seen.current;
-    const now = { live: state.live?.id, t: state.tournament?.currentRound, p: `${state.puzzles?.id}:${state.puzzles?.currentRound}` };
+    const now = { live: state.live?.id, t: `${state.swiss?.id}:${state.swiss?.status}`, p: `${state.puzzles?.id}:${state.puzzles?.currentRound}` };
     if (now.live && now.live !== prev.live && state.live?.status === "LIVE") setTab("practice");
     else if (now.p !== prev.p && state.puzzles?.status === "RUNNING") setTab("run");
-    else if (now.t !== prev.t && state.tournament?.status === "RUNNING") setTab("tournament");
+    // A class tournament opened for joining, or started.
+    else if (now.t !== prev.t && (state.swiss?.status === "SCHEDULED" || state.swiss?.status === "RUNNING")) setTab("tournament");
     seen.current = now;
   }, [state, manage]);
 
   const tabs: { key: Tab; label: string; icon: typeof Puzzle; badge?: boolean }[] = [
     { key: "practice", label: "Practice (Puzzle)", icon: Puzzle, badge: state.live?.status === "LIVE" },
     { key: "run", label: "Puzzle Run", icon: Zap, badge: state.puzzles?.status === "RUNNING" },
-    { key: "tournament", label: "Tournament", icon: Swords, badge: state.tournament?.status === "RUNNING" },
+    { key: "tournament", label: "Tournament", icon: Swords, badge: state.swiss?.status === "SCHEDULED" || state.swiss?.status === "RUNNING" },
     { key: "assignments", label: "Assignment Report", icon: ClipboardList },
   ];
   const openImport = (kind: "pgn" | "fen") => {

@@ -489,3 +489,12 @@ main input:focus, main select:focus, main textarea:focus {
     backdrop-filter: none !important;
   }
 }
+
+/* A playing board that always fits on screen together with what is above and
+   below it, so nobody has to scroll while solving or playing. Set
+   --board-chrome to the height of everything else that must stay visible. */
+.smc-board-fit {
+  width: 100%;
+  max-width: max(260px, min(var(--board-max, 640px), calc(100dvh - var(--board-chrome, 300px))));
+  margin-inline: auto;
+}

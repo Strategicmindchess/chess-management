@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { useUsernameGate } from "@/components/tournaments/username";
 import { CalendarClock, Plus, Settings2, Swords, Trophy, Users, Zap, Timer } from "lucide-react";
 import {
   cancelTournamentAction,
@@ -63,6 +64,7 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
   const [now, setNow] = useState(() => Date.now());
   const [form, setForm] = useState<null | { id?: string; name: string; kind: "RAPID" | "BLITZ"; timeControl: string; rounds: number; startsAt: string }>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const gate = useUsernameGate();
 
   const refresh = useCallback(async () => {
     const r = await listTournamentsAction();
@@ -88,6 +90,9 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
       }
       await refresh();
     });
+
+  // Joining asks for the tournament username the first time.
+  const joinT = (id: string): void => run(async () => gate.check(await joinTournamentAction(id), () => joinT(id)));
 
   const card = (t: T, section: "running" | "upcoming" | "finished") => (
     <div key={t.id} className="smc-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="tournament-card">
@@ -117,7 +122,7 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
             <button
               type="button"
               disabled={pending}
-              onClick={() => run(() => joinTournamentAction(t.id))}
+              onClick={() => joinT(t.id)}
               className="rounded-full bg-[#3a2210] px-5 py-2 text-sm font-semibold text-white hover:bg-[#5a3a24] disabled:opacity-60"
             >
               Join
@@ -164,6 +169,7 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {gate.dialog}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="smc-serif flex items-center gap-2 text-3xl font-bold text-[#1a1714]">

@@ -194,10 +194,46 @@ type Viewer = { id: string; name: string; role: string };
  */
 async function ratingFor(userId: string) {
   const [r, sp] = await Promise.all([
-    prisma.swissRating.findUnique({ where: { userId }, select: { rating: true } }),
+    prisma.swissRating.findUnique({ where: { userId }, select: { rating: true, username: true } }),
     prisma.studentProfile.findUnique({ where: { userId }, select: { id: true } }),
   ]);
-  return { rating: r?.rating ?? 1500, studentProfileId: sp?.id ?? null };
+  return { rating: r?.rating ?? 1500, username: r?.username ?? null, studentProfileId: sp?.id ?? null };
+}
+
+// ─── Tournament usernames ────────────────────────────────────────────────────
+
+export const USERNAME_RULE = "3–20 letters, numbers, _ or -";
+const USERNAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
+
+/** Thrown by join() when the player hasn't picked their tournament username yet. */
+export class UsernameRequired extends TournamentError {
+  constructor() {
+    super("Choose your tournament username first.");
+  }
+}
+
+/** The player's SMC tournament username (null until they choose one). */
+export async function getTournamentUsername(userId: string) {
+  return (await prisma.swissRating.findUnique({ where: { userId }, select: { username: true } }))?.username ?? null;
+}
+
+/**
+ * Sets the player's tournament username. It is chosen once and then fixed;
+ * no two players can have the same one (capital letters don't count).
+ */
+export async function setTournamentUsername(userId: string, raw: string) {
+  const username = String(raw ?? "").trim();
+  if (!USERNAME_RE.test(username)) throw new TournamentError(`A username needs ${USERNAME_RULE}.`);
+  const mine = await prisma.swissRating.findUnique({ where: { userId }, select: { username: true } });
+  if (mine?.username) throw new TournamentError(`Your tournament username is already ${mine.username} — it can't be changed.`);
+  const taken = await prisma.swissRating.findFirst({ where: { username: { equals: username, mode: "insensitive" } }, select: { userId: true } });
+  if (taken) throw new TournamentError("That username is taken — try another.");
+  try {
+    await prisma.swissRating.upsert({ where: { userId }, create: { userId, username }, update: { username } });
+  } catch {
+    throw new TournamentError("That username is taken — try another.");
+  }
+  return username;
 }
 
 /** Elo update after a finished game (K = 40 for the first 30 games, then 20). */
@@ -226,18 +262,20 @@ async function rateGame(whiteId: string, blackId: string, result: string) {
 /** Late joining is allowed until more than half of the rounds have started (as on Lichess). */
 export const canLateJoin = (currentRound: number, rounds: number) => currentRound <= Math.floor(rounds / 2);
 
-export async function join(tournamentId: string, viewer: Viewer) {
+export async function join(tournamentId: string, viewer: Viewer, opts: { classMember?: boolean } = {}) {
   // Read before taking the lock: inside the transaction only `tx` may be used.
-  const { rating, studentProfileId } = await ratingFor(viewer.id);
+  const { rating, username, studentProfileId } = await ratingFor(viewer.id);
+  if (!username) throw new UsernameRequired();
   await withTournamentLock(tournamentId, async (tx) => {
     const t = await tx.swissTournament.findUnique({ where: { id: tournamentId } });
     if (!t) throw new TournamentError("Tournament not found.");
+    if (t.classSessionId && !opts.classMember) throw new TournamentError("This tournament is for one class only.");
     if (t.status === "FINISHED" || t.status === "CANCELLED") throw new TournamentError("This tournament is over.");
     if (t.status === "RUNNING" && !canLateJoin(t.currentRound, t.rounds)) throw new TournamentError("Joining has closed: more than half the rounds have started.");
     const existing = await tx.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId: viewer.id } } });
     if (existing?.disqualified) throw new TournamentError("You can't rejoin this tournament.");
     if (existing) {
-      if (existing.withdrawn) await tx.swissPlayer.update({ where: { id: existing.id }, data: { withdrawn: false } });
+      if (existing.withdrawn || existing.name !== username) await tx.swissPlayer.update({ where: { id: existing.id }, data: { withdrawn: false, name: username } });
       return;
     }
     const count = await tx.swissPlayer.count({ where: { tournamentId } });
@@ -245,7 +283,7 @@ export async function join(tournamentId: string, viewer: Viewer) {
       data: {
         tournamentId,
         userId: viewer.id,
-        name: viewer.name,
+        name: username,
         role: viewer.role,
         studentProfileId,
         rating,
@@ -578,7 +616,8 @@ function periodStarts(at: Date) {
  */
 export async function awardPoints(tournamentId: string) {
   const t = await prisma.swissTournament.findUnique({ where: { id: tournamentId } });
-  if (!t || t.status !== "FINISHED") return;
+  // Class mini tournaments are practice: no leaderboard points.
+  if (!t || t.status !== "FINISHED" || t.classSessionId) return;
   const { rows } = await computeStandings(tournamentId);
   const players = await prisma.swissPlayer.findMany({
     where: { tournamentId, studentProfileId: { not: null }, disqualified: false },
@@ -668,10 +707,10 @@ export async function listTournaments() {
   await ensureScheduled().catch((e) => console.error("[swiss] schedule", e));
   await tick().catch(() => undefined);
   const [upcoming, running, finished] = await Promise.all([
-    prisma.swissTournament.findMany({ where: { status: "SCHEDULED" }, orderBy: { startsAt: "asc" }, take: 20, include: { _count: { select: { players: true } } } }),
-    prisma.swissTournament.findMany({ where: { status: "RUNNING" }, orderBy: { startsAt: "asc" }, include: { _count: { select: { players: true } } } }),
+    prisma.swissTournament.findMany({ where: { status: "SCHEDULED", classSessionId: null }, orderBy: { startsAt: "asc" }, take: 20, include: { _count: { select: { players: true } } } }),
+    prisma.swissTournament.findMany({ where: { status: "RUNNING", classSessionId: null }, orderBy: { startsAt: "asc" }, include: { _count: { select: { players: true } } } }),
     prisma.swissTournament.findMany({
-      where: { status: { in: ["FINISHED", "CANCELLED"] } },
+      where: { status: { in: ["FINISHED", "CANCELLED"] }, classSessionId: null },
       orderBy: { startsAt: "desc" },
       take: 20,
       include: { _count: { select: { players: true } } },
@@ -686,7 +725,7 @@ export async function tournamentView(tournamentId: string, viewerUserId: string)
   void tick().catch(() => undefined);
   const t = await prisma.swissTournament.findUnique({ where: { id: tournamentId } });
   if (!t) throw new TournamentError("Tournament not found.");
-  const { rows, players, games } = await computeStandings(tournamentId);
+  const [{ rows, players, games }, myUsername] = await Promise.all([computeStandings(tournamentId), getTournamentUsername(viewerUserId)]);
   const byId = new Map(players.map((p) => [p.id, p]));
   const me = players.find((p) => p.userId === viewerUserId) ?? null;
   const now = Date.now();
@@ -697,6 +736,8 @@ export async function tournamentView(tournamentId: string, viewerUserId: string)
   return {
     serverNow: now,
     version: t.version,
+    /** The viewer's tournament username (null until chosen; fixed once chosen). */
+    myUsername,
     tournament: {
       id: t.id,
       name: t.name,
@@ -709,6 +750,8 @@ export async function tournamentView(tournamentId: string, viewerUserId: string)
       finishedAt: t.finishedAt?.toISOString() ?? null,
       maxPoints: t.maxPoints,
       note: t.note,
+      /** A class mini tournament: waits for the coach's Start, no leaderboard points. */
+      classSessionId: t.classSessionId,
       canJoin: t.status === "SCHEDULED" || (t.status === "RUNNING" && canLateJoin(t.currentRound, t.rounds)),
       nextRoundAt: roundOver && t.currentRound < t.rounds ? lastEnd + ROUND_BREAK_MS : null,
     },
@@ -738,7 +781,7 @@ export async function tournamentView(tournamentId: string, viewerUserId: string)
         withdrawn: p.withdrawn,
         disqualified: p.disqualified,
         isMe: p.userId === viewerUserId,
-        points: p.studentProfileId && t.status === "FINISHED" && !p.disqualified ? leaderboardPoints(r.score, t.rounds, t.maxPoints) : null,
+        points: p.studentProfileId && t.status === "FINISHED" && !t.classSessionId && !p.disqualified ? leaderboardPoints(r.score, t.rounds, t.maxPoints) : null,
         rounds: r.rounds.map((x) => ({ round: x.round, result: x.result, colour: x.colour, opponent: nameOf(x.opponentId) })),
       };
     }),
@@ -870,6 +913,37 @@ export async function cancelTournament(id: string, note: string) {
   });
   await prisma.tournamentScore.deleteMany({ where: { swissTournamentId: id } });
   await bumpTournament(id);
+}
+
+/** Class tournaments wait for the coach's Start: they "start" far in the future until then. */
+const WAIT_FOR_COACH = new Date("2100-01-01T00:00:00Z");
+
+/** A mini tournament inside a live class, open for the class to join until the coach starts it. */
+export async function createClassTournament(input: { classSessionId: string; name: string; timeControl: string; rounds: number; createdByUserId: string }) {
+  const tc = parseTimeControl(input.timeControl);
+  if (!tc) throw new TournamentError("Time control must look like 3+2 or 5+0.");
+  if (!(input.rounds >= 1 && input.rounds <= 9)) throw new TournamentError("Rounds must be between 1 and 9.");
+  const open = await prisma.swissTournament.findFirst({ where: { classSessionId: input.classSessionId, status: { in: ["SCHEDULED", "RUNNING"] } }, select: { id: true } });
+  if (open) throw new TournamentError("Finish or cancel the current class tournament first.");
+  return prisma.swissTournament.create({
+    data: {
+      name: input.name,
+      kind: tc.limitSec >= 8 * 60 ? "RAPID" : "BLITZ",
+      timeControl: input.timeControl,
+      limitSec: tc.limitSec,
+      incrementSec: tc.incrementSec,
+      rounds: input.rounds,
+      startsAt: WAIT_FOR_COACH,
+      maxPoints: 0,
+      classSessionId: input.classSessionId,
+      createdByUserId: input.createdByUserId,
+    },
+  });
+}
+
+/** The class's current (or latest) mini tournament. */
+export async function classTournamentFor(classSessionId: string) {
+  return prisma.swissTournament.findFirst({ where: { classSessionId }, orderBy: { createdAt: "desc" }, select: { id: true, status: true } });
 }
 
 export async function startNow(id: string) {

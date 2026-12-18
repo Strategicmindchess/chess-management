@@ -7,7 +7,8 @@ import { TIME_ZONE, getISTDayBounds, isClassLive, isClassPast } from "@/lib/time
 import { getPuzzleSettings, recordClassroomPuzzle } from "@/lib/puzzles/service";
 import { themeLabel } from "@/lib/puzzles/config";
 import { bump } from "./live";
-import { checkFen, checkPuzzleMove, matchAnswer, playLine, swissPairings, type SwissPlayer } from "./chess-logic";
+import * as swiss from "@/lib/tournaments/service";
+import { checkFen, checkPuzzleMove, liveReply, matchAnswer, playLine, swissPairings, type SwissPlayer } from "./chess-logic";
 import { createClassGame, fetchGameOutcome, LichessUnavailable, TIME_CONTROLS } from "./lichess-games";
 
 // ─── Points (shown to everyone in the Leaderboard tab) ──────────────────────
@@ -166,6 +167,13 @@ function requireOpen(ctx: Ctx) {
 function requireStudent(ctx: Ctx): string {
   if (!ctx.viewer.studentProfileId || ctx.viewer.role !== "STUDENT") throw new ClassroomError("Only students can do that.");
   return ctx.viewer.studentProfileId;
+}
+
+/** Puzzle challenges: a student plays as their profile, a coach who joins in as "coach:<userId>". */
+const COACH_KEY = "coach:";
+function playerKey(ctx: Ctx): string | null {
+  if (ctx.viewer.role === "STUDENT") return ctx.viewer.studentProfileId;
+  return ctx.canManage ? COACH_KEY + ctx.viewer.userId : null;
 }
 
 async function audit(ctx: Ctx, action: string, detail: Record<string, unknown> = {}) {
@@ -368,6 +376,108 @@ export async function submitLiveAnswer(ctx: Ctx, positionId: string, line: strin
   });
   if (!result.duplicate) await bump(ctx.session.id);
   return result;
+}
+
+/**
+ * A student's move on the Live Board. The student plays only their own side:
+ * when the moves so far follow one of the coach's lines, the other side's
+ * reply comes back to be played on the board automatically. A line that is
+ * complete (or a move that leaves every accepted line) is checked as a try.
+ */
+export async function liveStep(ctx: Ctx, positionId: string, line: string[], triesSoFar?: number) {
+  requireStudent(ctx);
+  requireOpen(ctx);
+  if (!Array.isArray(line) || line.length === 0 || line.length > 20) throw new ClassroomError("Play your move on the board first.");
+  const pos = await prisma.livePosition.findFirst({ where: { id: positionId, sessionId: ctx.session.id }, select: { fen: true, answers: true, status: true, endsAt: true } });
+  if (!pos) throw new ClassroomError("Position not found.");
+  if (pos.status !== "LIVE") throw new ClassroomError("Answers are closed for this puzzle.");
+  if (timeIsUp(pos)) throw new ClassroomError("Time's up — answers are closed for this puzzle.");
+  const answers = pos.answers as string[][];
+  const m = matchAnswer(pos.fen, line, answers);
+  if (!m.legal) throw new ClassroomError("That move isn't legal here.");
+  if (!m.correct) {
+    const next = liveReply(pos.fen, line, answers);
+    if (next && !next.complete) return { reply: next.reply, result: null };
+    if (next) return { reply: next.reply, result: await submitLiveAnswer(ctx, positionId, [...line, next.reply], triesSoFar) };
+  }
+  return { reply: null, result: await submitLiveAnswer(ctx, positionId, line, triesSoFar) };
+}
+
+// ─── Class tournament (on the SMC board) ────────────────────────────────────
+
+/** Runs a tournament step, passing its message (e.g. "choose a username") through to the screen. */
+async function viaSwiss<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof swiss.TournamentError) throw new ClassroomError(e.message);
+    throw e;
+  }
+}
+
+async function ownSwiss(ctx: Ctx, tournamentId: string) {
+  const t = await prisma.swissTournament.findFirst({ where: { id: tournamentId, classSessionId: ctx.session.id }, select: { id: true } });
+  if (!t) throw new ClassroomError("Tournament not found in this class.");
+}
+
+/** The coach sets up a mini tournament: it opens for the class to join, then the coach starts it. */
+export async function createClassSwiss(ctx: Ctx, input: { timeControl: string; rounds: number }) {
+  requireManage(ctx);
+  requireOpen(ctx);
+  const t = await viaSwiss(() =>
+    swiss.createClassTournament({
+      classSessionId: ctx.session.id,
+      name: `${ctx.batch.name} · Class tournament`,
+      timeControl: input.timeControl,
+      rounds: input.rounds,
+      createdByUserId: ctx.viewer.userId,
+    }),
+  );
+  await audit(ctx, "CLASS_TOURNAMENT_CREATED", { tournamentId: t.id, timeControl: input.timeControl, rounds: input.rounds });
+  await bump(ctx.session.id);
+  return t.id;
+}
+
+/** Students and the coach join from the classroom (under their tournament username). */
+export async function joinClassSwiss(ctx: Ctx, tournamentId: string) {
+  requireOpen(ctx);
+  await ownSwiss(ctx, tournamentId);
+  await viaSwiss(() => swiss.join(tournamentId, { id: ctx.viewer.userId, name: ctx.viewer.name, role: ctx.viewer.role }, { classMember: true }));
+  await bump(ctx.session.id);
+}
+
+export async function startClassSwiss(ctx: Ctx, tournamentId: string) {
+  requireManage(ctx);
+  requireOpen(ctx);
+  await ownSwiss(ctx, tournamentId);
+  const players = await prisma.swissPlayer.count({ where: { tournamentId, withdrawn: false, disqualified: false } });
+  if (players < 2) throw new ClassroomError("At least two players need to join first.");
+  await viaSwiss(() => swiss.startNow(tournamentId));
+  await audit(ctx, "CLASS_TOURNAMENT_STARTED", { tournamentId, players });
+  await bump(ctx.session.id);
+}
+
+export async function cancelClassSwiss(ctx: Ctx, tournamentId: string) {
+  requireManage(ctx);
+  await ownSwiss(ctx, tournamentId);
+  await viaSwiss(() => swiss.cancelTournament(tournamentId, "Stopped by the coach."));
+  await bump(ctx.session.id);
+}
+
+export async function setClassSwissResult(ctx: Ctx, gameId: string, result: "1-0" | "0-1" | "1/2-1/2") {
+  requireManage(ctx);
+  const g = await prisma.swissGame.findFirst({ where: { id: gameId, tournament: { classSessionId: ctx.session.id } }, select: { id: true } });
+  if (!g) throw new ClassroomError("Game not found in this class.");
+  await viaSwiss(() => swiss.setResult(gameId, result));
+  await bump(ctx.session.id);
+}
+
+export async function disqualifyClassSwiss(ctx: Ctx, playerId: string, disqualified: boolean) {
+  requireManage(ctx);
+  const p = await prisma.swissPlayer.findFirst({ where: { id: playerId, tournament: { classSessionId: ctx.session.id } }, select: { id: true } });
+  if (!p) throw new ClassroomError("Player not found in this class.");
+  await viaSwiss(() => swiss.setDisqualified(playerId, disqualified));
+  await bump(ctx.session.id);
 }
 
 // ─── Class chat ─────────────────────────────────────────────────────────────
@@ -738,7 +848,7 @@ export const PUZZLE_THEMES = [
 
 export async function createChallenge(
   ctx: Ctx,
-  input: { mode: "RACER" | "ROYALE"; theme: string | null; level: string; count: number; timeLimitSec: number; rounds: number },
+  input: { mode: "RACER" | "ROYALE"; theme: string | null; level: string; count: number; timeLimitSec: number; rounds: number; coachPlays?: boolean },
 ) {
   requireManage(ctx);
   requireOpen(ctx);
@@ -759,6 +869,8 @@ export async function createChallenge(
       select: { studentProfileId: true },
     });
     participants = present.map((p) => p.studentProfileId!);
+    // The coach can race too (handy with an odd number of students).
+    if (input.coachPlays) participants.push(COACH_KEY + ctx.viewer.userId);
     if (participants.length < 2) throw new ClassroomError("Puzzle Royale needs at least two students in the classroom.");
   }
 
@@ -874,7 +986,10 @@ export async function endChallenge(ctx: Ctx, challengeId: string) {
 const GRACE_MS = 2000;
 
 export async function challengeMove(ctx: Ctx, challengeId: string, index: number, ply: number, uci: string) {
-  const studentProfileId = requireStudent(ctx);
+  requireOpen(ctx);
+  const studentProfileId = playerKey(ctx);
+  if (!studentProfileId) throw new ClassroomError("Only students and the coach can play.");
+  const isCoach = studentProfileId.startsWith(COACH_KEY);
   const puzzleSettings = await getPuzzleSettings();
   const out = await prisma.$transaction(async (tx) => {
     const c = await tx.classPuzzleChallenge.findFirst({ where: { id: challengeId, sessionId: ctx.session.id } });
@@ -904,7 +1019,8 @@ export async function challengeMove(ctx: Ctx, challengeId: string, index: number
     const solved = check.result === "correct";
     // Counts on the SMC puzzle leaderboard too, by the same rules as the Puzzles page.
     await recordClassroomPuzzle(tx, puzzleSettings, {
-      studentProfileId,
+      studentProfileId: isCoach ? null : studentProfileId,
+      userId: ctx.viewer.userId,
       puzzleId,
       levelKey: c.level,
       solved,
@@ -1020,7 +1136,7 @@ export type BoardRow = {
 async function scores(batchId: string, filter: { sessionId?: string; since?: Date | null }, students: RosterRow[]): Promise<BoardRow[]> {
   const sessionWhere = filter.sessionId ? { id: filter.sessionId } : { batchId };
   const since = filter.since ?? undefined;
-  const [live, tournaments, challenges, stars] = await Promise.all([
+  const [live, tournaments, challenges, stars, swissGames] = await Promise.all([
     prisma.liveAnswer.groupBy({
       by: ["studentProfileId"],
       where: { position: { session: sessionWhere }, ...(since ? { submittedAt: { gt: since } } : {}) },
@@ -1039,6 +1155,11 @@ async function scores(batchId: string, filter: { sessionId?: string; since?: Dat
       where: filter.sessionId ? { sessionId: filter.sessionId } : { batchId },
       _sum: { count: true },
     }),
+    // Class tournaments played on the SMC board.
+    prisma.swissTournament.findMany({
+      where: { classSession: sessionWhere, status: { in: ["RUNNING", "FINISHED"] }, ...(since ? { createdAt: { gt: since } } : {}) },
+      select: { players: { select: { id: true, studentProfileId: true, disqualified: true } }, games: { select: { whiteId: true, blackId: true, result: true } } },
+    }),
   ]);
 
   const row = new Map<string, BoardRow>(
@@ -1052,6 +1173,23 @@ async function scores(batchId: string, filter: { sessionId?: string; since?: Dat
     for (const s of tournamentStandings(t.players, t.games)) {
       const r = s.studentProfileId ? row.get(s.studentProfileId) : undefined;
       if (r) r.tournament += s.score * CLASS_POINTS.tournamentPerPoint;
+    }
+  }
+  for (const t of swissGames) {
+    const score = new Map<string, number>();
+    const add = (id: string | null, n: number) => id && score.set(id, (score.get(id) ?? 0) + n);
+    for (const g of t.games) {
+      if (g.result === "1-0" || g.result === "bye") add(g.whiteId, 1);
+      else if (g.result === "0-1") add(g.blackId, 1);
+      else if (g.result === "1/2-1/2") {
+        add(g.whiteId, 0.5);
+        add(g.blackId, 0.5);
+      }
+      else if (g.result === "half") add(g.whiteId, 0.5);
+    }
+    for (const p of t.players) {
+      const r = p.studentProfileId && !p.disqualified ? row.get(p.studentProfileId) : undefined;
+      if (r) r.tournament += (score.get(p.id) ?? 0) * CLASS_POINTS.tournamentPerPoint;
     }
   }
   for (const c of challenges) {
@@ -1261,6 +1399,13 @@ export async function getClassroomState(ctx: Ctx) {
   // Puzzle challenge
   let puzzles = null;
   if (ch) {
+    const me = playerKey(ctx);
+    // Coaches who joined in: show their names (and mark them as the coach).
+    const coachIds = [...new Set([...ch.participants, ...ch.entries.map((e) => e.studentProfileId)].filter((k) => k.startsWith(COACH_KEY)))];
+    if (coachIds.length) {
+      const users = await prisma.user.findMany({ where: { id: { in: coachIds.map((k) => k.slice(COACH_KEY.length)) } }, select: { id: true, name: true } });
+      for (const u of users) nameOf.set(COACH_KEY + u.id, `${u.name} (Coach)`);
+    }
     const levelLabel = puzzleSettings.levels.find((l) => l.key === ch.level)?.label ?? ch.level;
     const round = ch.currentRound;
     const roundEntries = ch.entries.filter((e) => e.round === round);
@@ -1318,6 +1463,8 @@ export async function getClassroomState(ctx: Ctx) {
       roundStartedAt: ch.roundStartedAt.toISOString(),
       roundEndsAt: ch.roundEndsAt.toISOString(),
       participant: me ? ch.mode === "RACER" || ch.participants.includes(me) : false,
+      /** The viewer's key in rankings (a student's profile, or the coach's "coach:" key). */
+      meKey: me,
       ranking,
       royale,
       myPairing: myPair ? { opponent: myPair.b ? nameOf.get(myPair.a === me ? myPair.b : myPair.a) ?? "Student" : null } : null,
@@ -1365,6 +1512,8 @@ export async function getClassroomState(ctx: Ctx) {
       scoring: { correct: ctx.session.pointsCorrect, firstBonus: ctx.session.pointsFirstBonus, wrong: ctx.session.pointsWrong, hint: ctx.session.pointsHint, timeSec: ctx.session.answerTimeSec },
       chatEnabled: ctx.session.chatEnabled,
     },
+    /** The class tournament on the SMC board (latest), if any. */
+    swiss: await swiss.classTournamentFor(ctx.session.id),
     viewer: { role: ctx.viewer.role, canManage: manage, name: ctx.viewer.name, studentProfileId: me },
     connected: {
       students: students.filter((s) => presentUsers.has(s.userId)).length,

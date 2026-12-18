@@ -304,13 +304,16 @@ async function bumpDaily(
 export async function recordClassroomPuzzle(
   tx: Prisma.TransactionClient,
   settings: PuzzleSettingsData,
-  input: { studentProfileId: string; puzzleId: string; levelKey: string; solved: boolean; movesPlayed: number; wrongMove?: string | null },
+  /** A student (by profile) or a coach (by user id, no profile). */
+  input: { studentProfileId: string | null; userId?: string; puzzleId: string; levelKey: string; solved: boolean; movesPlayed: number; wrongMove?: string | null },
 ) {
   if (!settings.systemEnabled) return;
   const { studentProfileId, puzzleId } = input;
-  const profile = await tx.studentProfile.findUnique({ where: { id: studentProfileId }, select: { userId: true } });
-  if (!profile) return;
-  const solver: Solver = { userId: profile.userId, studentProfileId };
+  const ownerId = studentProfileId
+    ? (await tx.studentProfile.findUnique({ where: { id: studentProfileId }, select: { userId: true } }))?.userId
+    : input.userId;
+  if (!ownerId) return;
+  const solver: Solver = { userId: ownerId, studentProfileId };
   const { userId } = solver;
   await lockSolver(tx, userId);
   const puzzle = await tx.puzzle.findUnique({

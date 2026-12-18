@@ -4,6 +4,8 @@ import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "
 import { Chess, SQUARES } from "chess.js";
 import type { Key } from "chessground/types";
 import type { ClassroomState } from "@/lib/classroom/service";
+import { PuzzleBoard } from "@/components/puzzles/puzzle-board";
+import { BoardThemePicker } from "@/components/chess/board-theme";
 
 export type State = ClassroomState;
 export type Refresh = () => void;
@@ -129,6 +131,26 @@ export function Empty({ icon, title, text }: { icon: ReactNode; title: string; t
       <p className="smc-serif text-[19px] font-bold text-[#1a1714]">{title}</p>
       {text && <p className="mt-1 max-w-md text-[14px] text-[#7a6e62]">{text}</p>}
     </div>
+  );
+}
+
+/** Nothing running yet: a board in the starting position instead of an empty screen. */
+export function IdleBoard({ icon, title, text, children }: { icon: ReactNode; title: string; text?: string; children?: ReactNode }) {
+  return (
+    <section className="smc-card !rounded-[22px] p-3 sm:p-5">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] md:items-center lg:gap-6">
+        <div className="smc-board-fit [--board-chrome:300px] [--board-max:600px]">
+          <PuzzleBoard viewOnly />
+        </div>
+        <div className="flex flex-col items-center gap-2 text-center md:items-start md:text-left">
+          <div className="text-[#c9b597]">{icon}</div>
+          <p className="smc-serif text-[20px] font-bold text-[#1a1714]">{title}</p>
+          {text && <p className="max-w-md text-[14px] text-[#7a6e62]">{text}</p>}
+          {children}
+          <BoardThemePicker className="mt-2" flip={false} />
+        </div>
+      </div>
+    </section>
   );
 }
 

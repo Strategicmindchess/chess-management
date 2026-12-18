@@ -160,6 +160,7 @@ function buildReview(startFen: string, summary: FinishedSummary): Review {
 
 function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuzzle: PuzzleView | null }) {
   const board = useRef<PuzzleBoardHandle>(null);
+  const boardBox = useRef<HTMLDivElement>(null);
   const chess = useRef(new Chess());
   const busyRef = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -228,6 +229,13 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
   useEffect(() => {
     if (review) showReview(review);
   }, [review, showReview]);
+
+  // A new puzzle: bring the whole board on screen if part of it is hidden.
+  const attemptId = puzzle?.attemptId;
+  useEffect(() => {
+    const r = boardBox.current?.getBoundingClientRect();
+    if (attemptId && r && (r.top < 0 || r.bottom > window.innerHeight)) boardBox.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [attemptId]);
 
   // Set up the board whenever a new puzzle arrives.
   useEffect(() => {
@@ -451,7 +459,8 @@ function SolveTab({ levels, initialPuzzle }: { levels: PuzzleLevel[]; initialPuz
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[auto_1fr]">
         {/* Board, with the result right underneath so phones see it without scrolling */}
-        <div className="smc-card relative mx-auto w-full max-w-[640px] p-2 sm:p-3 xl:w-[clamp(480px,calc(100vh_-_250px),760px)] xl:max-w-none">
+        {/* Sized to the screen height too, so the whole board shows without scrolling. */}
+        <div ref={boardBox} className="smc-card relative mx-auto w-full max-w-[min(640px,max(300px,calc(100dvh_-_200px)))] scroll-mt-2 p-2 sm:p-3 xl:w-[clamp(480px,calc(100dvh_-_250px),760px)] xl:max-w-none">
           <PuzzleBoard ref={board} onMove={onMove} premoves />
           {!puzzle && (
             <div className="absolute inset-2 flex flex-col items-center justify-center rounded-xl bg-[#faf5ef]/90 px-4 text-center sm:inset-4">

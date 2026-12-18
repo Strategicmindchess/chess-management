@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Chess } from "chess.js";
 import type { Key, Piece, Role as PieceRole } from "chessground/types";
 import {
-  CheckCircle2, ChevronLeft, ChevronRight, Clock, Eraser, Eye, FlipVertical2, HelpCircle, Lightbulb, Lock, Plus, Puzzle, RotateCcw, Send,
+  CheckCircle2, ChevronLeft, ChevronRight, Clock, Eraser, Eye, HelpCircle, Lightbulb, Lock, Plus, Puzzle, RotateCcw, Send,
   Settings2, Trash2, Undo2, Upload, X, XCircle,
 } from "lucide-react";
 import { PuzzleBoard, type PuzzleBoardHandle } from "@/components/puzzles/puzzle-board";
 import { BoardThemePicker } from "@/components/chess/board-theme";
-import { publishPositionAction, submitLiveAnswerAction, takeHintAction, updatePositionAction, updateScoringAction } from "@/actions/classroom-actions";
+import { liveStepAction, publishPositionAction, takeHintAction, updatePositionAction, updateScoringAction } from "@/actions/classroom-actions";
 import { Btn, Card, Notice, PointsChip, TimerChip, destsOf, inputCls, tryMove, turnColor, uciParts, useCountdown, type Refresh, type State } from "./ui";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -26,7 +27,8 @@ function Frame({ head, board, side, below }: { head: ReactNode; board: ReactNode
     <section className="smc-card !rounded-[22px] p-3 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">{head}</div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(200px,230px)] md:items-start lg:gap-5">
-        <div className="mx-auto w-full max-w-[600px]">{board}</div>
+        {/* Sized so the whole board fits on screen with the classroom header: no scrolling while playing. */}
+        <div className="smc-board-fit [--board-chrome:300px] [--board-max:600px]">{board}</div>
         <div className="flex flex-col gap-3">{side}</div>
       </div>
       {below}
@@ -69,14 +71,19 @@ const bigWhite =
 
 // ─── Student ────────────────────────────────────────────────────────────────
 
+/** The side that moves first in a position: the student plays only this side. */
+const sideToMove = (fen: string) => (fen.split(" ")[1] === "b" ? "black" : "white") as "white" | "black";
+
 export function LiveBoardStudent({ state, refresh }: { state: State; refresh: Refresh }) {
   const live = state.live;
   const board = useRef<PuzzleBoardHandle>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const game = useRef<Chess | null>(null);
-  const [line, setLine] = useState<string[]>([]);
+  const lineRef = useRef<string[]>([]);
+  const busy = useRef(false);
   const [sans, setSans] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [wrongFlash, setWrongFlash] = useState(false);
   const [askHint, setAskHint] = useState(false);
   const [pending, start] = useTransition();
   const positionId = live?.id;
@@ -85,18 +92,24 @@ export function LiveBoardStudent({ state, refresh }: { state: State; refresh: Re
   const solved = Boolean(live?.mine?.correct);
   const open = Boolean(live) && live!.status === "LIVE" && !timeUp && state.session.status === "OPEN";
   const locked = !open || solved;
+  // Tries so far: what the server last told us, even before the class state refreshes
+  // (a quick second try must not look like a repeat of the first).
+  const triesSeen = useRef(0);
   const tries = live?.mine?.attempts ?? 0;
+  const me = live ? sideToMove(live.fen) : "white";
 
   const draw = useCallback(
     (lastUci?: string) => {
       const c = game.current;
       if (!c || !live) return;
+      const mine = !locked && !busy.current && turnColor(c) === me;
       board.current?.set({
         fen: c.fen(),
-        orientation: live.orientation,
+        // Always from the side that is to play (White to play: White at the bottom).
+        orientation: me,
         turnColor: turnColor(c),
-        movableColor: locked ? undefined : turnColor(c),
-        dests: locked ? new Map() : destsOf(c),
+        movableColor: mine ? me : undefined,
+        dests: mine ? destsOf(c) : new Map(),
         lastMove: lastUci ? [lastUci.slice(0, 2) as Key, lastUci.slice(2, 4) as Key] : undefined,
         check: c.inCheck(),
         shapes:
@@ -105,66 +118,87 @@ export function LiveBoardStudent({ state, refresh }: { state: State; refresh: Re
             : [],
       });
     },
-    [live, locked],
+    [live, locked, me],
   );
 
   const reset = useCallback(() => {
     if (!live) return;
     game.current = new Chess(live.fen);
-    setLine([]);
+    lineRef.current = [];
     setSans([]);
     draw();
   }, [live, draw]);
 
-  // New position from the coach: start over.
+  // New position from the coach: start over, and keep the board on screen.
   useEffect(() => {
     if (!live) return;
     game.current = new Chess(live.fen);
-    setLine([]);
+    lineRef.current = [];
+    busy.current = false;
+    triesSeen.current = 0;
     setSans([]);
     setError(null);
     setAskHint(false);
+    setWrongFlash(false);
     draw();
-    // Bring the new position on screen (phones: the board can sit below the fold).
     const r = wrap.current?.getBoundingClientRect();
     if (live.status === "LIVE" && !live.mine?.correct && r && (r.top < 0 || r.bottom > window.innerHeight)) {
-      wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      wrap.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the position itself changes
   }, [positionId]);
 
   // Lock/unlock or reveal without losing the moves already played.
-  useEffect(() => draw(line[line.length - 1]), [locked, live?.solutionShown]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => draw(lineRef.current[lineRef.current.length - 1]), [locked, live?.solutionShown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onMove = (from: Key, to: Key) => {
     const c = game.current;
-    if (!c || locked) return;
+    if (!c || !live || locked || busy.current) return;
     const uci = tryMove(c, from, to);
-    if (!uci) return draw(line[line.length - 1]);
-    setLine((l) => [...l, uci]);
+    if (!uci) return draw(lineRef.current[lineRef.current.length - 1]);
+    const line = [...lineRef.current, uci];
+    lineRef.current = line;
     setSans((s) => [...s, c.history().slice(-1)[0]]);
     setError(null);
+    busy.current = true;
     draw(uci);
-  };
-
-  const undo = () => {
-    const c = game.current;
-    if (!c || line.length === 0) return;
-    c.undo();
-    setLine((l) => l.slice(0, -1));
-    setSans((s) => s.slice(0, -1));
-    draw(line[line.length - 2]);
-  };
-  const submit = () => {
-    if (!live || line.length === 0) return;
-    setError(null);
     start(async () => {
-      const res = await submitLiveAnswerAction(state.session.id, live.id, line, tries);
-      if (!res.ok) setError(res.error);
-      else if (!res.data.correct) reset(); // wrong: back to the start for another try
-      refresh();
+      const res = await liveStepAction(state.session.id, live.id, line, Math.max(tries, triesSeen.current));
+      if (!res.ok) {
+        busy.current = false;
+        setError(res.error);
+        reset();
+        refresh();
+        return;
+      }
+      const { reply, result } = res.data;
+      if (result) triesSeen.current = Math.max(triesSeen.current, result.attempts);
+      // The other side answers by itself, from the coach's line.
+      if (reply) {
+        await new Promise((r) => setTimeout(r, 350));
+        try {
+          c.move(uciParts(reply));
+          lineRef.current = [...lineRef.current, reply];
+          setSans((s) => [...s, c.history().slice(-1)[0]]);
+        } catch {
+          /* the server only sends legal replies */
+        }
+      }
+      if (result && !result.correct) {
+        // Wrong: show it for a moment, then back to the start for another try.
+        setWrongFlash(true);
+        await new Promise((r) => setTimeout(r, 900));
+        setWrongFlash(false);
+        busy.current = false;
+        reset();
+      } else {
+        busy.current = false;
+        draw(lineRef.current[lineRef.current.length - 1]);
+      }
+      if (result) refresh();
     });
   };
+
   const hint = () => {
     if (!live) return;
     start(async () => {
@@ -184,6 +218,10 @@ export function LiveBoardStudent({ state, refresh }: { state: State; refresh: Re
         {mine!.attempts > 1 ? ` (try ${mine!.attempts})` : ""}{mine!.firstCorrect ? " · first correct bonus!" : ""}
       </p>
     </Notice>
+  ) : wrongFlash ? (
+    <Notice tone="bad">
+      <p className="flex items-center gap-2 text-[16px] font-bold"><XCircle className="h-5 w-5" /> Not the move</p>
+    </Notice>
   ) : mine && mine.attempts > 0 ? (
     <Notice tone="bad">
       <p className="flex items-center gap-2 text-[16px] font-bold"><XCircle className="h-5 w-5" /> Not quite</p>
@@ -197,7 +235,7 @@ export function LiveBoardStudent({ state, refresh }: { state: State; refresh: Re
   ) : null;
 
   return (
-    <div ref={wrap} className="scroll-mt-4">
+    <div ref={wrap} className="scroll-mt-2">
       <Frame
         head={
           <>
@@ -214,29 +252,22 @@ export function LiveBoardStudent({ state, refresh }: { state: State; refresh: Re
           <div className="relative">
             <PuzzleBoard ref={board} onMove={onMove} />
             {!live && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-[#fdfaf5]/85 px-6 text-center">
-                <Puzzle className="mb-2 h-10 w-10 text-[#c9b597]" />
-                <p className="smc-serif text-[20px] font-bold text-[#1a1714]">Waiting for your coach</p>
-                <p className="mt-1 max-w-xs text-[14px] text-[#7a6e62]">The next puzzle appears here the moment your coach publishes it.</p>
+              <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-2xl bg-[#fdfaf5]/92 px-4 py-3 text-center shadow-lg sm:inset-x-8">
+                <p className="smc-serif text-[18px] font-bold text-[#1a1714]">Waiting for your coach</p>
+                <p className="mt-0.5 text-[13px] text-[#7a6e62]">The next puzzle appears here the moment your coach publishes it.</p>
               </div>
             )}
           </div>
         }
         side={
           <>
-            <ToPlay fen={live?.fen ?? null} text={solved ? "Well done!" : "Find the best move."} />
+            <ToPlay
+              fen={live?.fen ?? null}
+              text={solved ? "Well done!" : live ? `You play ${me === "white" ? "White" : "Black"} — the other side replies by itself.` : "Find the best move."}
+            />
             {status}
-            {live && open && !solved && (
-              <>
-                {sans.length > 0 && <p className="rounded-xl bg-[#f8f1e6] px-3 py-2 text-[15px] font-bold text-[#1a1714]">{sans.join(" ")}</p>}
-                <div className="grid grid-cols-2 gap-2">
-                  <Btn onClick={undo} disabled={line.length === 0 || pending} aria-label="Undo last move"><Undo2 className="h-4 w-4" /> Undo</Btn>
-                  <Btn onClick={reset} disabled={line.length === 0 || pending}><RotateCcw className="h-4 w-4" /> Reset</Btn>
-                </div>
-                <button type="button" className={bigGold} onClick={submit} disabled={line.length === 0 || pending}>
-                  <Send className="h-5 w-5" /> {pending ? "Checking…" : tries > 0 ? "Try again" : "Submit answer"}
-                </button>
-              </>
+            {live && open && !solved && sans.length > 0 && (
+              <p className="rounded-xl bg-[#f8f1e6] px-3 py-2 text-[15px] font-bold text-[#1a1714]">{sans.join(" ")}</p>
             )}
             {live && open && !solved && live.hasHint && !live.hint && (
               askHint ? (
@@ -330,12 +361,14 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
   const live = state.live;
   const sid = state.session.id;
   const isOpen = state.session.status === "OPEN";
+  /** The class board (what the students see). */
   const board = useRef<PuzzleBoardHandle>(null);
+  /** The board inside the setup window. */
+  const edit = useRef<PuzzleBoardHandle>(null);
   const [composing, setComposing] = useState(false);
   const [mode, setMode] = useState<Mode>("edit");
   const [placement, setPlacement] = useState(START_FEN.split(" ")[0]);
   const [turn, setTurn] = useState<"w" | "b">("w");
-  const [orientation, setOrientation] = useState<"white" | "black">("white");
   const [tool, setTool] = useState<{ color: "white" | "black"; role: PieceRole } | "trash" | null>(null);
   const [answers, setAnswers] = useState<{ line: string[]; san: string }[]>([]);
   const [recorded, setRecorded] = useState<{ line: string[]; sans: string[] }>({ line: [], sans: [] });
@@ -350,7 +383,6 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [pending, start] = useTransition();
   const recorder = useRef<Chess | null>(null);
-  const setupRef = useRef<HTMLDivElement>(null);
   const fenRef = useRef<HTMLInputElement>(null);
   const pgnRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -358,71 +390,87 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
   const timeUp = Boolean(live?.endsAt) && live?.status === "LIVE" && left <= 0;
 
   const fullFen = `${placement} ${turn} ${castlingFor(placement)} - 0 1`;
+  // Students always see the puzzle from the side that is to play.
+  const orientation = turn === "w" ? "white" : "black";
 
   /** Pull the piece layout back from the board after drags in edit mode. */
   const syncFromBoard = useCallback(() => {
-    const api = board.current?.api();
+    const api = edit.current?.api();
     if (api) setPlacement(api.getFen());
   }, []);
 
-  // "Upload PGN" / "FEN" in the classroom header open the composer there.
-  useEffect(() => {
-    if (!importRequest) return;
+  const openSetup = useCallback((focus?: "pgn" | "fen") => {
     setComposing(true);
     setMode("edit");
-    setTimeout(() => {
-      setupRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      (importRequest.kind === "pgn" ? pgnRef.current : fenRef.current)?.focus({ preventScroll: true });
-    }, 60);
-  }, [importRequest]);
+    if (focus) setTimeout(() => (focus === "pgn" ? pgnRef.current : fenRef.current)?.focus({ preventScroll: true }), 80);
+  }, []);
 
-  // Draw the board for the current mode.
+  // "Upload PGN" / "FEN" in the classroom header open the setup window.
+  useEffect(() => {
+    if (importRequest) openSetup(importRequest.kind);
+  }, [importRequest, openSetup]);
+
+  // The setup window covers the page: no scrolling behind it, Escape closes it.
+  useEffect(() => {
+    if (!composing) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setComposing(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [composing]);
+
+  // The class board: the live puzzle, or the starting position.
   useEffect(() => {
     const api = board.current?.api();
     if (!api) return;
-    if (!composing) {
-      if (!live) {
-        api.set({ fen: "8/8/8/8/8/8/8/8", movable: { color: undefined, free: false, dests: new Map() }, lastMove: undefined, draggable: { deleteOnDropOff: false }, events: { change: undefined } });
-        api.setAutoShapes([]);
-        return;
-      }
-      const c = new Chess(live.fen);
-      api.set({
-        fen: live.fen,
-        orientation: live.orientation,
-        turnColor: turnColor(c),
-        movable: { color: undefined, free: false, dests: new Map() },
-        lastMove: undefined,
-        draggable: { deleteOnDropOff: false },
-        events: { change: undefined },
-      });
-      api.setAutoShapes(
-        live.answers?.[0]?.line[0]
-          ? [{ orig: live.answers[0].line[0].slice(0, 2) as Key, dest: live.answers[0].line[0].slice(2, 4) as Key, brush: "green" }]
-          : [],
-      );
+    if (!live) {
+      api.set({ fen: START_FEN, orientation: "white", turnColor: "white", movable: { color: undefined, free: false, dests: new Map() }, lastMove: undefined, check: false });
+      api.setAutoShapes([]);
       return;
     }
-    api.setAutoShapes([]);
-    if (mode === "edit") {
-      api.set({
-        fen: placement,
-        orientation,
-        turnColor: turn === "w" ? "white" : "black",
-        lastMove: undefined,
-        check: false,
-        movable: { free: true, color: "both", dests: undefined, showDests: false },
-        draggable: { deleteOnDropOff: true },
-        events: { change: syncFromBoard },
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composing, mode, live?.id, live?.solutionShown, orientation]);
+    const c = new Chess(live.fen);
+    api.set({
+      fen: live.fen,
+      orientation: turnColor(c),
+      turnColor: turnColor(c),
+      movable: { color: undefined, free: false, dests: new Map() },
+      lastMove: undefined,
+      check: c.inCheck() ? turnColor(c) : false,
+    });
+    api.setAutoShapes(
+      live.answers?.[0]?.line[0]
+        ? [{ orig: live.answers[0].line[0].slice(0, 2) as Key, dest: live.answers[0].line[0].slice(2, 4) as Key, brush: "green" }]
+        : [],
+    );
+  }, [live?.id, live?.fen, live?.solutionShown]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Placing pieces by tapping: pick a piece below, then tap squares.
+  // The setup board, in edit mode (pieces move freely).
+  useEffect(() => {
+    if (!composing || mode !== "edit") return;
+    const api = edit.current?.api();
+    if (!api) return;
+    api.setAutoShapes([]);
+    api.set({
+      fen: placement,
+      orientation,
+      turnColor: orientation,
+      lastMove: undefined,
+      check: false,
+      movable: { free: true, color: "both", dests: undefined, showDests: false },
+      draggable: { deleteOnDropOff: true },
+      events: { change: syncFromBoard },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composing, mode, orientation]);
+
+  // Placing pieces by tapping: pick a piece, then tap squares.
   const onSelect = (key: Key) => {
     if (!composing || mode !== "edit" || !tool) return;
-    const api = board.current?.api();
+    const api = edit.current?.api();
     if (!api) return;
     const pieces = new Map<Key, Piece | undefined>([[key, tool === "trash" ? undefined : { role: tool.role, color: tool.color }]]);
     api.setPieces(pieces);
@@ -432,28 +480,12 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
   const loadPlacement = (p: string, t: "w" | "b") => {
     setPlacement(p);
     setTurn(t);
-    board.current?.api()?.set({ fen: p, turnColor: t === "w" ? "white" : "black", lastMove: undefined });
+    edit.current?.api()?.set({ fen: p, orientation: t === "w" ? "white" : "black", turnColor: t === "w" ? "white" : "black", lastMove: undefined });
   };
 
-  const startRecording = () => {
-    syncFromBoard();
-    const fen = `${board.current?.api()?.getFen() ?? placement} ${turn} ${castlingFor(board.current?.api()?.getFen() ?? placement)} - 0 1`;
-    let c: Chess;
-    try {
-      c = new Chess(fen);
-    } catch (e) {
-      setMsg({ tone: "bad", text: `Fix the position first: ${e instanceof Error ? e.message.replace(/^Invalid FEN: /i, "") : "invalid position"}` });
-      return;
-    }
-    setMsg(null);
-    recorder.current = c;
-    setRecorded({ line: [], sans: [] });
-    setMode("record");
-    drawRecorder();
-  };
   const drawRecorder = (last?: string) => {
     const c = recorder.current;
-    const api = board.current?.api();
+    const api = edit.current?.api();
     if (!c || !api) return;
     api.set({
       fen: c.fen(),
@@ -465,6 +497,22 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
       draggable: { deleteOnDropOff: false },
       events: { change: undefined },
     });
+  };
+  const startRecording = () => {
+    syncFromBoard();
+    const p = edit.current?.api()?.getFen() ?? placement;
+    let c: Chess;
+    try {
+      c = new Chess(`${p} ${turn} ${castlingFor(p)} - 0 1`);
+    } catch (e) {
+      setMsg({ tone: "bad", text: `Fix the position first: ${e instanceof Error ? e.message.replace(/^Invalid FEN: /i, "") : "invalid position"}` });
+      return;
+    }
+    setMsg(null);
+    recorder.current = c;
+    setRecorded({ line: [], sans: [] });
+    setMode("record");
+    drawRecorder();
   };
   const onMove = (from: Key, to: Key) => {
     if (!composing || mode !== "record" || !recorder.current) return;
@@ -516,10 +564,11 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     const f = fenInput.trim();
     try {
       const c = new Chess(f);
+      setMode("edit");
       loadPlacement(c.fen().split(" ")[0], c.turn());
       setAnswers([]);
+      setPgnFens(null);
       setMsg({ tone: "good", text: "Position loaded. Now add the accepted answer(s)." });
-      setMode("edit");
     } catch (e) {
       setMsg({ tone: "bad", text: `That FEN isn't valid: ${e instanceof Error ? e.message.replace(/^Invalid FEN: /i, "") : ""}` });
     }
@@ -540,13 +589,13 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
       replay.move(m);
       fens.push(replay.fen());
     }
+    setMode("edit");
     setPgnFens(fens);
     setPgnIndex(fens.length - 1);
     const last = fens[fens.length - 1];
     loadPlacement(last.split(" ")[0], last.split(" ")[1] as "w" | "b");
     setAnswers([]);
-    setMode("edit");
-    setMsg({ tone: "good", text: "PGN loaded — step back with ◀ ▶ to choose the position." });
+    setMsg({ tone: "good", text: "PGN loaded — step with ◀ ▶ to choose the position." });
   };
   const onPgnFile = async (file: File | undefined) => {
     if (!file) return;
@@ -566,7 +615,7 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
   const publish = () => {
     setMsg(null);
     syncFromBoard();
-    const p = board.current?.api()?.getFen() ?? placement;
+    const p = edit.current?.api()?.getFen() ?? placement;
     const fen = `${p} ${turn} ${castlingFor(p)} - 0 1`;
     start(async () => {
       const res = await publishPositionAction(sid, { fen, orientation, answers: answers.map((a) => a.line), hint, theme, timeLimitSec: timeSec });
@@ -584,9 +633,8 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     setAnswers([]);
     setHint("");
     setRecorded({ line: [], sans: [] });
-    setMode("edit");
     setMsg(null);
-    setComposing(true);
+    openSetup();
     refresh();
   };
   const act = (change: "hint" | "solution" | "close" | "time") => {
@@ -601,19 +649,7 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
   const present = state.connected.students;
   const liveOpen = live?.status === "LIVE" && !timeUp;
 
-  const head = composing ? (
-    <>
-      <Title seq={null} theme={theme || null} label={mode === "record" ? "Recording an answer" : `Create Puzzle ${state.positionsCount + 1}`} />
-      <div className="flex items-center gap-2">
-        <Btn tone="ghost" className="!min-h-9 !px-3" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))} aria-label="Flip board">
-          <FlipVertical2 className="h-4 w-4" /> Flip
-        </Btn>
-        <Btn tone="ghost" className="!min-h-9 !px-3" onClick={() => { setComposing(false); setMode("edit"); }} aria-label="Cancel">
-          <X className="h-4 w-4" /> Cancel
-        </Btn>
-      </div>
-    </>
-  ) : (
+  const head = (
     <>
       <Title seq={live?.seq ?? null} theme={live?.theme ?? null} />
       {live && (
@@ -625,48 +661,13 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     </>
   );
 
-  const side = composing ? (
-    mode === "edit" ? (
-      <>
-        <ToPlay fen={fullFen} text="Who moves first in this puzzle?" />
-        <div className="inline-flex w-full rounded-full border border-[#e3d8c9] bg-white p-0.5">
-          {(["w", "b"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTurn(t)}
-              className={`flex-1 rounded-full px-3 py-2 text-[13px] font-semibold ${turn === t ? "bg-[#3a2210] text-white" : "text-[#4a4038]"}`}
-            >
-              {t === "w" ? "White" : "Black"} to move
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Btn onClick={() => { loadPlacement(START_FEN.split(" ")[0], "w"); setAnswers([]); }}><RotateCcw className="h-4 w-4" /> Start</Btn>
-          <Btn onClick={() => { loadPlacement("8/8/8/8/8/8/8/8", turn); setAnswers([]); }}><Trash2 className="h-4 w-4" /> Clear</Btn>
-        </div>
-        <button type="button" className={bigWhite} onClick={startRecording}><Plus className="h-5 w-5" /> Record answer on board</button>
-        <button type="button" className={bigGold} onClick={publish} disabled={pending || !answers.length || !isOpen}>
-          <Send className="h-5 w-5" /> {pending ? "Publishing…" : "Publish to students"}
-        </button>
-        {!answers.length && <p className="text-[12px] text-[#7a6e62]">Add at least one accepted answer to publish.</p>}
-      </>
-    ) : (
-      <>
-        <ToPlay fen={fenAfter(fullFen, recorded.line)} text="Play the answer on the board (both sides for a line)." />
-        <p className="rounded-xl bg-[#f8f1e6] px-3 py-2 text-[15px] font-bold text-[#1a1714]">{recorded.sans.join(" ") || "—"}</p>
-        <Btn onClick={undoRecorded} disabled={!recorded.line.length}><Undo2 className="h-4 w-4" /> Undo</Btn>
-        <button type="button" className={bigGold} onClick={addRecorded} disabled={!recorded.line.length}><Plus className="h-5 w-5" /> Add as accepted answer</button>
-        <Btn tone="ghost" onClick={() => setMode("edit")}>Back to editing</Btn>
-      </>
-    )
-  ) : (
+  const side = (
     <>
-      <ToPlay fen={live?.fen ?? null} text={live ? "Find the best move." : "Create a puzzle to start."} />
+      <ToPlay fen={live?.fen ?? null} text={live ? "Students play this side; the other side replies from your line." : "Create a puzzle to start."} />
       <button type="button" className={bigGold} onClick={createPuzzle} disabled={pending || !isOpen}>
         <Plus className="h-5 w-5" /> Create Puzzle
       </button>
-      <button type="button" className={bigWhite} onClick={() => { setComposing(true); setTimeout(() => pgnRef.current?.focus(), 60); }} disabled={!isOpen}>
+      <button type="button" className={bigWhite} onClick={() => openSetup("pgn")} disabled={!isOpen}>
         <Upload className="h-5 w-5" /> Upload PGN / FEN
       </button>
       {live?.hasHint && !live.hintShown && liveOpen && (
@@ -688,111 +689,9 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     </>
   );
 
-  const below = composing ? (
-    <div ref={setupRef} className="mt-4 scroll-mt-4 space-y-4">
-      {mode === "edit" && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["white", "black"] as const).map((color) =>
-            PIECES.map((p) => {
-              const active = tool !== null && tool !== "trash" && tool.color === color && tool.role === p.role;
-              return (
-                <button
-                  key={color + p.role}
-                  type="button"
-                  onClick={() => setTool(active ? null : { color, role: p.role })}
-                  aria-label={`Place ${color} ${p.role}`}
-                  aria-pressed={active}
-                  className={`flex h-10 w-10 items-center justify-center rounded-lg border text-[24px] leading-none transition ${
-                    active ? "border-[#e0a43a] bg-[#fbe8c4]" : "border-[#efe5d7] bg-white hover:border-[#e0a43a]/60"
-                  } ${color === "white" ? "text-[#fffaf2] [text-shadow:0_0_1px_#1a1714,0_0_1px_#1a1714,0_0_1px_#1a1714]" : "text-[#1a1714]"}`}
-                >
-                  {GLYPH[p.role]}
-                </button>
-              );
-            }),
-          )}
-          <button
-            type="button"
-            onClick={() => setTool(tool === "trash" ? null : "trash")}
-            aria-label="Remove pieces"
-            aria-pressed={tool === "trash"}
-            className={`flex h-10 w-10 items-center justify-center rounded-lg border transition ${tool === "trash" ? "border-[#f2c4bd] bg-[#fdecea] text-[#a1281b]" : "border-[#efe5d7] bg-white text-[#4a4038]"}`}
-          >
-            <Eraser className="h-4 w-4" />
-          </button>
-          <span className="w-full text-[12px] text-[#7a6e62]">Drag pieces to move them, drag off the board to remove, or pick a piece and tap squares.</span>
-        </div>
-      )}
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="Upload PGN / FEN">
-          <div className="space-y-3">
-            <div className="flex gap-2">
-              <input ref={fenRef} value={fenInput} onChange={(e) => setFenInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadFen()} placeholder="Paste a FEN" className={inputCls} aria-label="FEN" />
-              <Btn onClick={loadFen} disabled={!fenInput.trim()}>Load</Btn>
-            </div>
-            <textarea ref={pgnRef} value={pgnInput} onChange={(e) => setPgnInput(e.target.value)} placeholder="…or paste a PGN" rows={3} className={`${inputCls} h-auto py-2`} aria-label="PGN" />
-            <div className="flex flex-wrap items-center gap-2">
-              <Btn onClick={() => importPgn(pgnInput)} disabled={!pgnInput.trim()}>Import PGN</Btn>
-              <Btn tone="ghost" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> PGN file</Btn>
-              <input ref={fileRef} type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" className="hidden" onChange={(e) => { void onPgnFile(e.target.files?.[0]); e.target.value = ""; }} />
-              {pgnFens && (
-                <span className="flex items-center gap-1 text-[13px] text-[#4a4038]">
-                  <Btn tone="ghost" className="!min-h-8 !px-2" onClick={() => pickPgn(pgnIndex - 1)} aria-label="Previous move"><ChevronLeft className="h-4 w-4" /></Btn>
-                  Move {pgnIndex} / {pgnFens.length - 1}
-                  <Btn tone="ghost" className="!min-h-8 !px-2" onClick={() => pickPgn(pgnIndex + 1)} aria-label="Next move"><ChevronRight className="h-4 w-4" /></Btn>
-                </span>
-              )}
-            </div>
-            <p className="break-all font-mono text-[11px] text-[#7a6e62]">{fullFen}</p>
-          </div>
-        </Card>
-
-        <Card title="Accepted answers">
-          {answers.length === 0 ? (
-            <p className="text-[14px] text-[#7a6e62]">Record on the board or type moves. Any line reaching the same position counts.</p>
-          ) : (
-            <ul className="space-y-1.5">
-              {answers.map((a, i) => (
-                <li key={i} className="flex items-center justify-between gap-2 rounded-xl bg-[#e8f6ea] px-3 py-2 text-[15px] font-semibold text-[#17692f]">
-                  {a.san}
-                  <button type="button" aria-label="Remove answer" onClick={() => setAnswers((x) => x.filter((_, j) => j !== i))} className="text-[#a1281b]">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-3 flex gap-2">
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTyped()} placeholder="e.g. Qh5+ Kg8 Qh7#" className={inputCls} aria-label="Type an answer" />
-            <Btn onClick={addTyped} disabled={!typed.trim()}>Add</Btn>
-          </div>
-        </Card>
-
-        <Card title="Theme, timer & hint" className="lg:col-span-2">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="text-[12px] font-semibold text-[#4a4038]">
-              Theme
-              <input list="smc-puzzle-themes" value={theme} onChange={(e) => setTheme(e.target.value)} maxLength={40} placeholder="e.g. Calculation" className={`${inputCls} mt-1`} />
-              <datalist id="smc-puzzle-themes">{THEMES.map((t) => <option key={t} value={t} />)}</datalist>
-            </label>
-            <label className="text-[12px] font-semibold text-[#4a4038]">
-              Timer
-              <select value={timeSec} onChange={(e) => setTimeSec(Number(e.target.value))} className={`${inputCls} mt-1`}>
-                {state.answerTimes.map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
-              </select>
-            </label>
-            <label className="text-[12px] font-semibold text-[#4a4038]">
-              Hint (optional · costs {state.session.scoring.hint} pts)
-              <input value={hint} onChange={(e) => setHint(e.target.value)} maxLength={300} placeholder="e.g. Look at the back rank" className={`${inputCls} mt-1`} />
-            </label>
-          </div>
-        </Card>
-      </div>
-    </div>
-  ) : (
+  const below = (
     <div className="mt-4 space-y-4">
-      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      {msg && !composing && <Notice tone={msg.tone}>{msg.text}</Notice>}
       {live && (
         <Card
           title="Answers"
@@ -835,7 +734,188 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     </div>
   );
 
-  return <Frame head={head} board={<PuzzleBoard ref={board} onMove={onMove} onSelect={onSelect} />} side={side} below={below} />;
+  // ── The setup window: its own board, with every tool beside it ──
+  const palette = (
+    <div className="flex flex-wrap items-center gap-1">
+      {(["white", "black"] as const).map((color) =>
+        PIECES.map((p) => {
+          const active = tool !== null && tool !== "trash" && tool.color === color && tool.role === p.role;
+          return (
+            <button
+              key={color + p.role}
+              type="button"
+              onClick={() => setTool(active ? null : { color, role: p.role })}
+              aria-label={`Place ${color} ${p.role}`}
+              aria-pressed={active}
+              className={`flex h-9 w-9 items-center justify-center rounded-lg border text-[22px] leading-none transition ${
+                active ? "border-[#e0a43a] bg-[#fbe8c4]" : "border-[#efe5d7] bg-white hover:border-[#e0a43a]/60"
+              } ${color === "white" ? "text-[#fffaf2] [text-shadow:0_0_1px_#1a1714,0_0_1px_#1a1714,0_0_1px_#1a1714]" : "text-[#1a1714]"}`}
+            >
+              {GLYPH[p.role]}
+            </button>
+          );
+        }),
+      )}
+      <button
+        type="button"
+        onClick={() => setTool(tool === "trash" ? null : "trash")}
+        aria-label="Remove pieces"
+        aria-pressed={tool === "trash"}
+        className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${tool === "trash" ? "border-[#f2c4bd] bg-[#fdecea] text-[#a1281b]" : "border-[#efe5d7] bg-white text-[#4a4038]"}`}
+      >
+        <Eraser className="h-4 w-4" />
+      </button>
+    </div>
+  );
+
+  const setupTools =
+    mode === "record" ? (
+      <div className="space-y-3">
+        <ToPlay fen={fenAfter(fullFen, recorded.line)} text="Play the answer on the board — both sides for a line. Students will play only their side." />
+        <p className="rounded-xl bg-[#f8f1e6] px-3 py-2 text-[15px] font-bold text-[#1a1714]">{recorded.sans.join(" ") || "—"}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Btn onClick={undoRecorded} disabled={!recorded.line.length}><Undo2 className="h-4 w-4" /> Undo</Btn>
+          <Btn tone="ghost" onClick={() => setMode("edit")}>Back to editing</Btn>
+        </div>
+        <button type="button" className={bigGold} onClick={addRecorded} disabled={!recorded.line.length}><Plus className="h-5 w-5" /> Add as accepted answer</button>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        <ToPlay fen={fullFen} text="Students play this side; the board faces it." />
+        <div className="inline-flex w-full rounded-full border border-[#e3d8c9] bg-white p-0.5">
+          {(["w", "b"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => loadPlacement(edit.current?.api()?.getFen() ?? placement, t)}
+              className={`flex-1 rounded-full px-3 py-2 text-[13px] font-semibold ${turn === t ? "bg-[#3a2210] text-white" : "text-[#4a4038]"}`}
+            >
+              {t === "w" ? "White" : "Black"} to move
+            </button>
+          ))}
+        </div>
+        {palette}
+        <div className="grid grid-cols-2 gap-2">
+          <Btn onClick={() => { loadPlacement(START_FEN.split(" ")[0], "w"); setAnswers([]); setPgnFens(null); }}><RotateCcw className="h-4 w-4" /> Start</Btn>
+          <Btn onClick={() => { loadPlacement("8/8/8/8/8/8/8/8", turn); setAnswers([]); setPgnFens(null); }}><Trash2 className="h-4 w-4" /> Clear</Btn>
+        </div>
+        <p className="text-[11px] text-[#7a6e62]">Drag pieces to move them, drag off the board to remove, or pick a piece and tap squares.</p>
+      </div>
+    );
+
+  // Rendered at the top of the page so it covers the site header too.
+  const setup = composing && typeof document !== "undefined" && createPortal(
+    <div className="fixed inset-0 z-[90] flex items-stretch justify-center bg-[#1a1714]/55 sm:items-center sm:p-4" role="presentation">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Set up a puzzle"
+        className="flex max-h-[100dvh] w-full max-w-[1180px] flex-col overflow-hidden bg-[#fdfaf5] shadow-2xl sm:max-h-[96dvh] sm:rounded-[24px]"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-[#efe5d7] px-3 py-2 sm:px-5 sm:py-3">
+          <Title seq={null} theme={theme || null} label={mode === "record" ? "Recording an answer" : `Create Puzzle ${state.positionsCount + 1}`} />
+          <button type="button" onClick={() => { setComposing(false); setMode("edit"); }} aria-label="Close setup" className="flex h-10 shrink-0 items-center gap-1 rounded-full px-3 text-[14px] font-semibold text-[#4a4038] hover:bg-[#f3ece2]">
+            <X className="h-5 w-5" /> Close
+          </button>
+        </div>
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:overflow-hidden">
+          {/* The setup board fits the window height, like the class board. */}
+          <div className="lg:flex lg:items-start lg:justify-center">
+            <div className="smc-board-fit [--board-chrome:150px] [--board-max:640px]">
+              <PuzzleBoard ref={edit} onMove={onMove} onSelect={onSelect} />
+            </div>
+          </div>
+          <div className="min-h-0 space-y-3 lg:overflow-y-auto lg:pr-1">
+            {setupTools}
+            {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+
+            <Card title="Load PGN / FEN">
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <input ref={fenRef} value={fenInput} onChange={(e) => setFenInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadFen()} placeholder="Paste a FEN" className={inputCls} aria-label="FEN" />
+                  <Btn onClick={loadFen} disabled={!fenInput.trim()}>Load</Btn>
+                </div>
+                <textarea ref={pgnRef} value={pgnInput} onChange={(e) => setPgnInput(e.target.value)} placeholder="…or paste a PGN" rows={2} className={`${inputCls} h-auto py-2`} aria-label="PGN" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Btn onClick={() => importPgn(pgnInput)} disabled={!pgnInput.trim()}>Import PGN</Btn>
+                  <Btn tone="ghost" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> PGN file</Btn>
+                  <input ref={fileRef} type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" className="hidden" onChange={(e) => { void onPgnFile(e.target.files?.[0]); e.target.value = ""; }} />
+                </div>
+                {pgnFens && (
+                  <div className="flex items-center justify-between gap-1 rounded-xl bg-[#f8f1e6] px-2 py-1 text-[13px] text-[#4a4038]">
+                    <Btn tone="ghost" className="!min-h-8 !px-2" onClick={() => pickPgn(pgnIndex - 1)} aria-label="Previous move"><ChevronLeft className="h-4 w-4" /></Btn>
+                    Move {pgnIndex} / {pgnFens.length - 1}
+                    <Btn tone="ghost" className="!min-h-8 !px-2" onClick={() => pickPgn(pgnIndex + 1)} aria-label="Next move"><ChevronRight className="h-4 w-4" /></Btn>
+                  </div>
+                )}
+                <p className="break-all font-mono text-[10px] text-[#7a6e62]">{fullFen}</p>
+              </div>
+            </Card>
+
+            <Card title="Accepted answers">
+              {answers.length === 0 ? (
+                <p className="text-[13px] text-[#7a6e62]">Record on the board or type the moves (both sides). Any line reaching the same position counts.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {answers.map((a, i) => (
+                    <li key={i} className="flex items-center justify-between gap-2 rounded-xl bg-[#e8f6ea] px-3 py-2 text-[14px] font-semibold text-[#17692f]">
+                      {a.san}
+                      <button type="button" aria-label="Remove answer" onClick={() => setAnswers((x) => x.filter((_, j) => j !== i))} className="text-[#a1281b]">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {mode === "edit" && (
+                <button type="button" className={`${bigWhite} mt-2 !min-h-10`} onClick={startRecording}><Plus className="h-5 w-5" /> Record answer on board</button>
+              )}
+              <div className="mt-2 flex gap-2">
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTyped()} placeholder="e.g. Qh5+ Kg8 Qh7#" className={inputCls} aria-label="Type an answer" />
+                <Btn onClick={addTyped} disabled={!typed.trim()}>Add</Btn>
+              </div>
+            </Card>
+
+            <Card title="Theme, timer & hint">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[12px] font-semibold text-[#4a4038]">
+                  Theme
+                  <input list="smc-puzzle-themes" value={theme} onChange={(e) => setTheme(e.target.value)} maxLength={40} placeholder="e.g. Calculation" className={`${inputCls} mt-1`} />
+                  <datalist id="smc-puzzle-themes">{THEMES.map((t) => <option key={t} value={t} />)}</datalist>
+                </label>
+                <label className="text-[12px] font-semibold text-[#4a4038]">
+                  Timer
+                  <select value={timeSec} onChange={(e) => setTimeSec(Number(e.target.value))} className={`${inputCls} mt-1`}>
+                    {state.answerTimes.map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
+                  </select>
+                </label>
+                <label className="col-span-2 text-[12px] font-semibold text-[#4a4038]">
+                  Hint (optional · costs {state.session.scoring.hint} pts)
+                  <input value={hint} onChange={(e) => setHint(e.target.value)} maxLength={300} placeholder="e.g. Look at the back rank" className={`${inputCls} mt-1`} />
+                </label>
+              </div>
+            </Card>
+
+            <BoardThemePicker />
+            <div className="sticky bottom-0 space-y-1 bg-[#fdfaf5] pb-1 pt-2">
+              <button type="button" className={bigGold} onClick={publish} disabled={pending || !answers.length || !isOpen}>
+                <Send className="h-5 w-5" /> {pending ? "Publishing…" : "Publish to students"}
+              </button>
+              {!answers.length && <p className="text-center text-[12px] text-[#7a6e62]">Add at least one accepted answer to publish.</p>}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+
+  return (
+    <>
+      <Frame head={head} board={<PuzzleBoard ref={board} />} side={side} below={below} />
+      {setup}
+    </>
+  );
 }
 
 function ScoringCard({ state, refresh }: { state: State; refresh: Refresh }) {

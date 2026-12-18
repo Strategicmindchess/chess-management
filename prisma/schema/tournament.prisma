@@ -9,6 +9,8 @@
 /// only with SMC tournament games: no Lichess/Chess.com account is needed.
 model SwissRating {
   userId    String   @id
+  /// The player's SMC tournament username: chosen once, then fixed.
+  username  String?  @unique
   rating    Int      @default(1500)
   games     Int      @default(0)
   updatedAt DateTime @updatedAt
@@ -43,37 +45,43 @@ model SwissSettings {
 }
 
 model SwissTournament {
-  id             String      @id @default(cuid())
-  name           String
+  id              String      @id @default(cuid())
+  name            String
   /// RAPID or BLITZ (decides the leaderboard points)
-  kind           String
+  kind            String
   /// e.g. "8+0", "3+1"
-  timeControl    String
-  limitSec       Int
-  incrementSec   Int
-  rounds         Int
-  startsAt       DateTime
-  status         SwissStatus @default(SCHEDULED)
-  currentRound   Int         @default(0)
-  roundStartedAt DateTime?
-  finishedAt     DateTime?
+  timeControl     String
+  limitSec        Int
+  incrementSec    Int
+  rounds          Int
+  startsAt        DateTime
+  status          SwissStatus @default(SCHEDULED)
+  currentRound    Int         @default(0)
+  roundStartedAt  DateTime?
+  finishedAt      DateTime?
   /// Leaderboard points for a perfect score (copied from settings when created)
-  maxPoints      Int
+  maxPoints       Int
   /// "2026-12-22:tue-rapid" for scheduled ones, so each is created once
-  slotKey        String?     @unique
-  pointsAwarded  Boolean     @default(false)
+  slotKey         String?     @unique
+  pointsAwarded   Boolean     @default(false)
   /// Bumped on every change to pairings/standings (live updates)
-  version        Int         @default(0)
-  note           String?
+  version         Int         @default(0)
+  note            String?
   createdByUserId String?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
-  players SwissPlayer[]
-  games   SwissGame[]
-  scores  TournamentScore[]
+  /// Set for a mini tournament inside a live class: only that class plays it,
+  /// it is not listed on the Tournaments page and earns no leaderboard points.
+  classSessionId String?
+
+  classSession ClassroomSession? @relation(fields: [classSessionId], references: [id], onDelete: Cascade)
+  players      SwissPlayer[]
+  games        SwissGame[]
+  scores       TournamentScore[]
 
   @@index([status, startsAt])
+  @@index([classSessionId])
   @@map("swiss_tournaments")
 }
 

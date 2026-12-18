@@ -62,6 +62,11 @@ export async function submitLiveAnswerAction(sessionId: string, positionId: stri
   const tries = Number.isInteger(triesSoFar) && (triesSoFar as number) >= 0 ? (triesSoFar as number) : undefined;
   return run(sessionId, (ctx) => svc.submitLiveAnswer(ctx, str(positionId, 40), uciList(line), tries));
 }
+/** One Live Board move: the reply from the coach's line comes back, or the try is checked. */
+export async function liveStepAction(sessionId: string, positionId: string, line: string[], triesSoFar?: number) {
+  const tries = Number.isInteger(triesSoFar) && (triesSoFar as number) >= 0 ? (triesSoFar as number) : undefined;
+  return run(sessionId, (ctx) => svc.liveStep(ctx, str(positionId, 40), uciList(line), tries));
+}
 export async function takeHintAction(sessionId: string, positionId: string) {
   return run(sessionId, (ctx) => svc.takeHint(ctx, str(positionId, 40)));
 }
@@ -116,10 +121,11 @@ export async function finishTournamentAction(sessionId: string, tournamentId: st
 // Puzzle Racer / Royale
 export async function createChallengeAction(
   sessionId: string,
-  input: { mode: "RACER" | "ROYALE"; theme: string | null; level: string; count: number; timeLimitSec: number; rounds: number },
+  input: { mode: "RACER" | "ROYALE"; theme: string | null; level: string; count: number; timeLimitSec: number; rounds: number; coachPlays?: boolean },
 ) {
   return run(sessionId, (ctx) =>
     svc.createChallenge(ctx, {
+      coachPlays: input?.coachPlays === true,
       mode: input?.mode === "ROYALE" ? "ROYALE" : "RACER",
       theme: input?.theme ? str(input.theme, 40) : null,
       level: str(input?.level, 20),
@@ -166,4 +172,26 @@ export async function saveClassroomSettingsAction(input: { enabled: boolean; coa
   };
   await prisma.classroomSettings.upsert({ where: { id: "default" }, create: { id: "default", ...data }, update: data });
   return { ok: true as const };
+}
+
+// Class tournament on the SMC board (no outside accounts)
+export async function createClassSwissAction(sessionId: string, input: { timeControl: string; rounds: number }) {
+  return run(sessionId, (ctx) => svc.createClassSwiss(ctx, { timeControl: str(input?.timeControl, 10), rounds: Number(input?.rounds) }));
+}
+export async function joinClassSwissAction(sessionId: string, tournamentId: string) {
+  return run(sessionId, (ctx) => svc.joinClassSwiss(ctx, str(tournamentId, 40)));
+}
+export async function startClassSwissAction(sessionId: string, tournamentId: string) {
+  return run(sessionId, (ctx) => svc.startClassSwiss(ctx, str(tournamentId, 40)));
+}
+export async function cancelClassSwissAction(sessionId: string, tournamentId: string) {
+  return run(sessionId, (ctx) => svc.cancelClassSwiss(ctx, str(tournamentId, 40)));
+}
+export async function setClassSwissResultAction(sessionId: string, gameId: string, result: string) {
+  const r = result === "1-0" || result === "0-1" || result === "1/2-1/2" ? result : null;
+  if (!r) return { ok: false as const, error: "Pick a result." };
+  return run(sessionId, (ctx) => svc.setClassSwissResult(ctx, str(gameId, 40), r));
+}
+export async function disqualifyClassSwissAction(sessionId: string, playerId: string, disqualified: boolean) {
+  return run(sessionId, (ctx) => svc.disqualifyClassSwiss(ctx, str(playerId, 40), disqualified === true));
 }

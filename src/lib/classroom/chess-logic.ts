@@ -83,6 +83,27 @@ export function matchAnswer(fen: string, studentLine: string[], answers: string[
 }
 
 /**
+ * Live Board, one move at a time: the student plays only their own side and
+ * the other side's moves come from the coach's accepted lines. If the
+ * student's moves so far reach the same position as the start of an accepted
+ * line that goes on, this is the opponent's reply from that line (and whether
+ * the line is then complete). null when no accepted line continues from here.
+ */
+export function liveReply(fen: string, studentLine: string[], answers: string[][]): { reply: string; complete: boolean } | null {
+  const mine = playLine(fen, studentLine);
+  if (!mine || studentLine.length === 0) return null;
+  for (const ans of answers) {
+    if (ans.length <= studentLine.length) continue;
+    const head = playLine(fen, ans.slice(0, studentLine.length));
+    if (!head || !samePosition(head.fen, mine.fen)) continue;
+    const reply = ans[studentLine.length];
+    if (!playLine(mine.fen, [reply])) continue;
+    return { reply, complete: studentLine.length + 1 >= ans.length };
+  }
+  return null;
+}
+
+/**
  * Puzzle bank move check (same rule as the SMC Puzzles page): the expected
  * move, or any move that checkmates. `moves` is the Lichess line, setup move
  * first; `movesPlayed` counts the student's moves already made.

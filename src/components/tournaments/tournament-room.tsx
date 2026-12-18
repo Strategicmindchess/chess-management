@@ -7,11 +7,28 @@ import { TournamentGame, resultText } from "@/components/tournaments/tournament-
 import { fmtCountdown, fmtIST } from "@/components/tournaments/tournament-lobby";
 import { disqualifyPlayerAction, joinTournamentAction, setGameResultAction, withdrawTournamentAction } from "@/actions/tournament-actions";
 import type { TournamentView } from "@/lib/tournaments/service";
+import { useUsernameGate } from "@/components/tournaments/username";
+
+type Res = { ok: boolean; error?: string };
+
+/** Inside a live class: joining, starting and results go through the classroom. */
+export type ClassControls = {
+  canManage: boolean;
+  join: () => Promise<Res>;
+  start: () => Promise<Res>;
+  cancel: () => Promise<Res>;
+  setResult: (gameId: string, result: "1-0" | "0-1" | "1/2-1/2") => Promise<Res>;
+  disqualify: (playerId: string, disqualified: boolean) => Promise<Res>;
+  onNew?: () => void;
+};
 
 const scoreText = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n) || ""}½`);
 const resultCell = (r: string | null) => (r === "1/2-1/2" ? "½-½" : r === "bye" ? "bye" : r === "half" ? "½ bye" : r ?? "…");
 
-export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string; isAdmin: boolean }) {
+export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: string; isAdmin: boolean; cls?: ClassControls }) {
+  const gate = useUsernameGate();
+  /** Coach in their class, or an admin: may set results and disqualify. */
+  const manage = isAdmin || !!cls?.canManage;
   const [view, setView] = useState<TournamentView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [watch, setWatch] = useState<string | null>(null);
@@ -64,6 +81,10 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
       await load();
     });
 
+  const joinNow = (): void => act(async () => gate.check(await (cls ? cls.join() : joinTournamentAction(id)), joinNow));
+  const setResult = (gameId: string, r: "1-0" | "0-1" | "1/2-1/2") => act(() => (cls ? cls.setResult(gameId, r) : setGameResultAction(gameId, r)));
+  const disqualify = (playerId: string, dq: boolean) => act(() => (cls ? cls.disqualify(playerId, dq) : disqualifyPlayerAction(playerId, dq)));
+
   if (!view) return <div className="smc-card mx-auto max-w-5xl p-6 text-sm text-[#7a6e62]">{error ?? "Loading the tournament…"}</div>;
 
   const t = view.tournament;
@@ -77,10 +98,13 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
   const podium = t.status === "FINISHED" ? ranked.slice(0, 3) : [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
-      <Link href={`${base}/tournaments`} className="inline-flex items-center gap-1 text-sm font-semibold text-[#7a6e62] hover:text-[#1a1714]">
-        <ArrowLeft className="h-4 w-4" /> All tournaments
-      </Link>
+    <div className={cls ? "space-y-4" : "mx-auto max-w-6xl space-y-5"}>
+      {gate.dialog}
+      {!cls && (
+        <Link href={`${base}/tournaments`} className="inline-flex items-center gap-1 text-sm font-semibold text-[#7a6e62] hover:text-[#1a1714]">
+          <ArrowLeft className="h-4 w-4" /> All tournaments
+        </Link>
+      )}
 
       <div className="smc-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -88,10 +112,10 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
             <Swords className="h-6 w-6 text-[#a0692a]" /> {t.name}
           </h1>
           <p className="mt-1 text-sm text-[#7a6e62]">
-            {t.kind === "BLITZ" ? "Blitz" : "Rapid"} {t.timeControl} · Swiss, {t.rounds} rounds · {fmtIST(t.startsAt)} IST · <Users className="inline h-3.5 w-3.5" /> {view.standings.length} players
+            {t.kind === "BLITZ" ? "Blitz" : "Rapid"} {t.timeControl} · Swiss, {t.rounds} rounds{cls ? "" : ` · ${fmtIST(t.startsAt)} IST`} · <Users className="inline h-3.5 w-3.5" /> {view.standings.length} players
           </p>
           <p className="mt-1 text-sm font-semibold text-[#3a2210]" data-testid="status-line">
-            {t.status === "SCHEDULED" && `Starts ${fmtCountdown(new Date(t.startsAt).getTime() - now)}`}
+            {t.status === "SCHEDULED" && (cls ? "Open to join — the coach starts it when everyone is in" : `Starts ${fmtCountdown(new Date(t.startsAt).getTime() - now)}`)}
             {t.status === "RUNNING" &&
               (t.nextRoundAt
                 ? `Round ${t.currentRound} finished · round ${t.currentRound + 1} starts in ${Math.max(0, Math.ceil((t.nextRoundAt - now) / 1000))}s`
@@ -112,7 +136,7 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() => act(() => joinTournamentAction(id))}
+                  onClick={joinNow}
                   className="rounded-full bg-[#3a2210] px-5 py-2 text-sm font-semibold text-white hover:bg-[#5a3a24]"
                   data-testid="join"
                 >
@@ -120,6 +144,33 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
                 </button>
               )
             ))}
+          {cls?.canManage && t.status === "SCHEDULED" && (
+            <button
+              type="button"
+              disabled={pending || view.standings.filter((s) => !s.withdrawn).length < 2}
+              onClick={() => act(cls.start)}
+              className="smc-btn-gold rounded-full px-5 py-2 text-sm font-bold disabled:opacity-50"
+              data-testid="start-tournament"
+              title="At least two players must join"
+            >
+              Start tournament
+            </button>
+          )}
+          {cls?.canManage && (t.status === "SCHEDULED" || t.status === "RUNNING") && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => window.confirm(t.status === "RUNNING" ? "Stop this tournament now? Games in play end without a result." : "Cancel this tournament?") && act(cls.cancel)}
+              className="smc-control rounded-full px-4 py-2 text-sm font-semibold text-[#b3261e]"
+            >
+              {t.status === "RUNNING" ? "Stop" : "Cancel"}
+            </button>
+          )}
+          {cls?.canManage && cls.onNew && (t.status === "FINISHED" || t.status === "CANCELLED") && (
+            <button type="button" onClick={cls.onNew} className="smc-btn-gold rounded-full px-5 py-2 text-sm font-bold">
+              New tournament
+            </button>
+          )}
         </div>
       </div>
 
@@ -127,7 +178,9 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
 
       {t.status === "SCHEDULED" && (
         <div className="smc-card p-4 text-sm text-[#4a4038]">
-          {joined ? "You're in! Stay on this page: your first game opens here by itself when the tournament starts." : "Join to play. Games are played here on the SMC board — no other account needed."}{" "}
+          {joined
+            ? `You're in as ${view.myUsername ?? "you"}! Stay here: your first game opens by itself when the tournament starts.`
+            : "Join to play. Games are played right here on the SMC board — no other account needed."}{" "}
           If you don&apos;t make your first move within a minute you lose that game and leave the tournament (you can rejoin).
         </div>
       )}
@@ -203,7 +256,7 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
                   <th className="pb-2 text-right" title="Buchholz Cut 1">BH-1</th>
                   <th className="pb-2 text-right" title="Sonneborn-Berger">SB</th>
                   {t.status === "FINISHED" && <th className="pb-2 text-right" title="Student leaderboard points">LB</th>}
-                  {isAdmin && <th />}
+                  {manage && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -231,12 +284,12 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
                     <td className="text-right text-[#7a6e62]">{s.buchholzCut1}</td>
                     <td className="text-right text-[#7a6e62]">{s.sonnebornBerger}</td>
                     {t.status === "FINISHED" && <td className="text-right font-semibold text-[#7a4a12]">{s.points ?? ""}</td>}
-                    {isAdmin && (
+                    {manage && (
                       <td className="pl-2 text-right">
                         <button
                           type="button"
                           onClick={() => {
-                            if (window.confirm(s.disqualified ? `Allow ${s.name} back?` : `Disqualify ${s.name} (fair play)? They get no points.`)) act(() => disqualifyPlayerAction(s.id, !s.disqualified));
+                            if (window.confirm(s.disqualified ? `Allow ${s.name} back?` : `Disqualify ${s.name} (fair play)? They get no points.`)) disqualify(s.id, !s.disqualified);
                           }}
                           className="text-[10px] font-semibold uppercase text-[#b3261e]"
                         >
@@ -250,8 +303,8 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
             </table>
           )}
           <p className="mt-3 text-xs text-[#7a6e62]">
-            Ties are broken by Buchholz Cut 1 (opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins. Students in a batch earn up to {t.maxPoints} leaderboard points
-            in proportion to their score.
+            Ties are broken by Buchholz Cut 1 (opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins.{" "}
+            {cls ? "Class tournament: points count in the class leaderboard." : `Students in a batch earn up to ${t.maxPoints} leaderboard points in proportion to their score.`}
           </p>
         </div>
 
@@ -286,13 +339,13 @@ export function TournamentRoom({ id, base, isAdmin }: { id: string; base: string
                       <button type="button" onClick={() => setWatch(g.id)} className="shrink-0 text-[#7a6e62] hover:text-[#1a1714]" aria-label="Watch">
                         <Eye className="h-4 w-4" />
                       </button>
-                      {isAdmin && (
+                      {manage && (
                         <select
                           aria-label="Set result"
                           value=""
                           onChange={(e) => {
                             const v = e.target.value as "1-0" | "0-1" | "1/2-1/2";
-                            if (v && window.confirm(`Set ${g.white} v ${g.black} to ${v}?`)) act(() => setGameResultAction(g.id, v));
+                            if (v && window.confirm(`Set ${g.white} v ${g.black} to ${v}?`)) setResult(g.id, v);
                           }}
                           className="smc-control h-7 shrink-0 rounded px-1 text-xs"
                         >

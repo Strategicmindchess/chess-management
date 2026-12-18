@@ -3,12 +3,16 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { Chessground } from "chessground";
 import type { Api } from "chessground/api";
+import type { Config } from "chessground/config";
 import type { Key } from "chessground/types";
 import type { DrawShape } from "chessground/draw";
 import "chessground/assets/chessground.base.css";
 import "chessground/assets/chessground.brown.css";
 import "chessground/assets/chessground.cburnett.css";
-import { boardThemeClass, useBoardTheme } from "@/components/chess/board-theme";
+import { BOARD_FLIP_EVENT, boardThemeClass, useBoardTheme } from "@/components/chess/board-theme";
+
+/** The starting position: shown whenever a board has nothing else to show. */
+export const START_BOARD_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
 
 export type BoardState = {
   fen: string;
@@ -34,6 +38,8 @@ export type PuzzleBoardHandle = {
   api: () => Api | null;
 };
 
+const opposite = (c: "white" | "black") => (c === "white" ? "black" : "white");
+
 /** Thin wrapper around Lichess's chessground board, painted in the chosen board colours. */
 export const PuzzleBoard = forwardRef<
   PuzzleBoardHandle,
@@ -50,6 +56,7 @@ export const PuzzleBoard = forwardRef<
   }
 >(function PuzzleBoard({ onMove, onSelect, viewOnly = false, premoves = false, className }, ref) {
   const [theme] = useBoardTheme();
+  const box = useRef<HTMLDivElement>(null);
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const onMoveRef = useRef(onMove);
@@ -59,6 +66,18 @@ export const PuzzleBoard = forwardRef<
   const viewOnlyRef = useRef(viewOnly);
   const premovesRef = useRef(premoves);
   const lastState = useRef<BoardState | null>(null);
+  // Flip: the player turned the board round. Undone when the side the board
+  // should face changes (a new puzzle for the other colour, a new game).
+  const flipped = useRef(false);
+  const base = useRef<"white" | "black">("white");
+
+  const facing = (o: "white" | "black") => {
+    if (o !== base.current) {
+      base.current = o;
+      flipped.current = false;
+    }
+    return flipped.current ? opposite(o) : o;
+  };
 
   const apply = (s: BoardState) => {
     const a = api.current;
@@ -68,7 +87,7 @@ export const PuzzleBoard = forwardRef<
     if (!s.movableColor && !premoveSide) a.cancelPremove();
     a.set({
       fen: s.fen,
-      orientation: s.orientation,
+      orientation: facing(s.orientation),
       turnColor: s.turnColor,
       lastMove: s.lastMove,
       check: s.check ? s.turnColor : false,
@@ -84,7 +103,8 @@ export const PuzzleBoard = forwardRef<
   useEffect(() => {
     if (!el.current) return;
     api.current = Chessground(el.current, {
-      fen: "8/8/8/8/8/8/8/8",
+      // Never a blank board: the starting position until there is something to show.
+      fen: START_BOARD_FEN,
       coordinates: !viewOnlyRef.current,
       viewOnly: viewOnlyRef.current,
       animation: { enabled: true, duration: 200 },
@@ -95,7 +115,7 @@ export const PuzzleBoard = forwardRef<
       blockTouchScroll: !viewOnlyRef.current,
       drawable: { enabled: false, visible: true },
       events: { select: (key) => onSelectRef.current?.(key) },
-      movable: { free: false, showDests: true, events: { after: (from, to, meta) => onMoveRef.current?.(from, to, !!meta?.premove) } },
+      movable: { free: false, showDests: true, color: undefined, events: { after: (from, to, meta) => onMoveRef.current?.(from, to, !!meta?.premove) } },
     });
     // If the board is rebuilt (e.g. remounted), show the last position again.
     if (lastState.current) apply(lastState.current);
@@ -106,24 +126,47 @@ export const PuzzleBoard = forwardRef<
     ro.observe(el.current);
     const onScroll = () => api.current?.state.dom.bounds.clear();
     window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    // The board is locked in place: the mouse wheel over it doesn't move the page.
+    const node = box.current;
+    const onWheel = (e: WheelEvent) => e.preventDefault();
+    if (!viewOnlyRef.current) node?.addEventListener("wheel", onWheel, { passive: false });
+    // "Flip board" (next to the board colours): turns every board on screen.
+    const onFlip = () => {
+      const a = api.current;
+      if (!a || viewOnlyRef.current || !node || node.getClientRects().length === 0) return; // hidden tab
+      flipped.current = !flipped.current;
+      a.toggleOrientation();
+    };
+    window.addEventListener(BOARD_FLIP_EVENT, onFlip);
     return () => {
       ro.disconnect();
       window.removeEventListener("scroll", onScroll, { capture: true });
+      node?.removeEventListener("wheel", onWheel);
+      window.removeEventListener(BOARD_FLIP_EVENT, onFlip);
       api.current?.destroy();
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the board is built once; apply() only reads refs
 
   useImperativeHandle(ref, () => ({
     set: (s) => {
       lastState.current = s;
       apply(s);
     },
-    api: () => api.current,
+    // Callers that drive chessground directly still respect the player's flip.
+    api: () => {
+      const a = api.current;
+      if (!a) return null;
+      return {
+        ...a,
+        set: (c: Config) => a.set(c.orientation ? { ...c, orientation: facing(c.orientation) } : c),
+      } as Api;
+    },
   }));
 
   return (
     <div
-      className={`smc-puzzle-board aspect-square w-full touch-none select-none overflow-hidden rounded-xl ${boardThemeClass(theme)} ${
+      ref={box}
+      className={`smc-puzzle-board aspect-square w-full touch-none select-none overflow-hidden overscroll-contain rounded-xl ${boardThemeClass(theme)} ${
         className ?? "shadow-[0_10px_30px_-12px_rgba(60,35,15,0.45)]"
       }`}
     >

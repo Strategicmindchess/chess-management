@@ -60,11 +60,12 @@ model ClassroomSession {
   openedAt         DateTime        @default(now())
   endedAt          DateTime?
 
-  positions   LivePosition[]
-  tournaments ClassTournament[]
-  challenges  ClassPuzzleChallenge[]
-  presence    ClassroomPresence[]
-  chat        ClassChatMessage[]
+  positions        LivePosition[]
+  tournaments      ClassTournament[]
+  swissTournaments SwissTournament[]
+  challenges       ClassPuzzleChallenge[]
+  presence         ClassroomPresence[]
+  chat             ClassChatMessage[]
 
   @@index([batchId, openedAt])
   @@map("classroom_sessions")

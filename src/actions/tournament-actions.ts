@@ -7,7 +7,9 @@ import {
   cancelTournament,
   createTournament,
   getSettings,
+  getTournamentUsername,
   join,
+  setTournamentUsername,
   listTournaments,
   saveSettings,
   setDisqualified,
@@ -33,6 +35,16 @@ async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
 
 const anyone = () => requireRole([Role.ADMIN, Role.TEACHER, Role.STUDENT]);
 const admin = () => requireRole([Role.ADMIN]);
+
+/** The viewer's tournament username (null until they choose one). */
+export async function getTournamentUsernameAction() {
+  return wrap(async () => getTournamentUsername((await anyone()).id));
+}
+
+/** Choose the tournament username — once; it is fixed afterwards. */
+export async function setTournamentUsernameAction(username: string) {
+  return wrap(async () => setTournamentUsername((await anyone()).id, String(username ?? "").slice(0, 40)));
+}
 
 export async function joinTournamentAction(id: string) {
   return wrap(async () => {

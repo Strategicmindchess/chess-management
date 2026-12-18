@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { FlipVertical2 } from "lucide-react";
 
 /**
  * Board colour options shared by the Puzzles page, the dashboard puzzle card
@@ -55,11 +56,31 @@ export function useBoardTheme(): [BoardThemeKey, (k: BoardThemeKey) => void] {
 /** Class name that paints a chessground board in the chosen colours. */
 export const boardThemeClass = (k: BoardThemeKey) => (k === "classic" ? "" : `smc-board-${k}`);
 
-/** Three small two-tone swatches to pick the board colours. */
-export function BoardThemePicker({ className = "" }: { className?: string }) {
+/** Fired by the Flip button: every visible board on the page turns round. */
+export const BOARD_FLIP_EVENT = "smc-board-flip";
+
+/** Turns the boards on screen round (each board undoes it for a new puzzle or game). */
+export function FlipBoardButton({ className = "" }: { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event(BOARD_FLIP_EVENT))}
+      title="Flip board"
+      aria-label="Flip board"
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#e3d8c9] bg-white px-2.5 text-[13px] font-semibold text-[#1a1714] transition hover:border-[#c8892a]/60 hover:bg-[#f8f1e6] ${className}`}
+    >
+      <FlipVertical2 className="h-4 w-4" /> Flip
+    </button>
+  );
+}
+
+/** A Flip button and three small two-tone swatches to pick the board colours. */
+export function BoardThemePicker({ className = "", flip = true }: { className?: string; flip?: boolean }) {
   const [theme, setTheme] = useBoardTheme();
   return (
-    <div role="radiogroup" aria-label="Board colours" className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+      {flip && <FlipBoardButton className="mr-1" />}
+      <div role="radiogroup" aria-label="Board colours" className="flex items-center gap-2">
       <span className="text-[13px] font-semibold text-[#5c5148]">Board</span>
       {BOARD_THEMES.map((t) => (
         <button
@@ -80,6 +101,7 @@ export function BoardThemePicker({ className = "" }: { className?: string }) {
           <span style={{ background: t.light }} />
         </button>
       ))}
+      </div>
     </div>
   );
 }

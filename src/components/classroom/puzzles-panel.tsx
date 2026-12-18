@@ -7,7 +7,7 @@ import { CheckCircle2, Flag, Loader2, Play, Puzzle, Timer, XCircle, Zap } from "
 import { PuzzleBoard, type PuzzleBoardHandle } from "@/components/puzzles/puzzle-board";
 import { BoardThemePicker } from "@/components/chess/board-theme";
 import { challengeMoveAction, createChallengeAction, endChallengeAction, nextRoyaleRoundAction } from "@/actions/classroom-actions";
-import { Btn, Card, Chip, Empty, Notice, destsOf, inputCls, mmss, tryMove, turnColor, uciParts, useCountdown, type Refresh, type State } from "./ui";
+import { Btn, Card, Chip, IdleBoard, Notice, destsOf, inputCls, mmss, tryMove, turnColor, uciParts, useCountdown, type Refresh, type State } from "./ui";
 
 type P = NonNullable<State["puzzles"]>;
 
@@ -19,14 +19,15 @@ export function PuzzlesPanel({ state, refresh }: { state: State; refresh: Refres
     return manage ? (
       <CreateChallenge state={state} onDone={() => { setCreating(false); refresh(); }} onCancel={p ? () => setCreating(false) : undefined} />
     ) : (
-      <Empty icon={<Puzzle className="h-10 w-10" />} title="No puzzle challenge yet" text="When your coach starts a Puzzle Racer or Puzzle Royale, it appears here for everyone at the same moment." />
+      <IdleBoard icon={<Zap className="h-10 w-10" />} title="No puzzle challenge yet" text="When your coach starts a Puzzle Racer or Puzzle Royale, it appears here for everyone at the same moment." />
     );
   }
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-6">
+    <div className="space-y-4">
       <div className="space-y-4">
+        {/* Your own board comes first, so it fits on screen without scrolling; the coach can race too. */}
+        {(!manage || (p.participant && p.status === "RUNNING")) && <PlayerRun state={state} p={p} refresh={refresh} />}
         <ChallengeHeader state={state} p={p} refresh={refresh} onNew={() => setCreating(true)} />
-        {!manage && <StudentRun state={state} p={p} refresh={refresh} />}
         {p.roundPairings && (
           <Card title={`Round ${p.currentRound} pairings`}>
             <ul className="grid gap-1.5 text-[14px] sm:grid-cols-2">
@@ -39,7 +40,8 @@ export function PuzzlesPanel({ state, refresh }: { state: State; refresh: Refres
           </Card>
         )}
       </div>
-      <div className="space-y-4">
+      {/* Rankings sit under the boards, so the boards get the full width. */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card title={p.mode === "ROYALE" ? `Round ${p.currentRound} race` : "Live ranking"}>
           {p.ranking.length === 0 ? (
             <p className="text-[14px] text-[#7a6e62]">No one has finished a puzzle yet.</p>
@@ -47,12 +49,12 @@ export function PuzzlesPanel({ state, refresh }: { state: State; refresh: Refres
             <table className="w-full text-[14px]">
               <thead>
                 <tr className="text-left text-[12px] text-[#7a6e62]">
-                  <th className="py-1 pr-2">#</th><th className="py-1">Student</th><th className="py-1 text-right">Solved</th><th className="py-1 pl-2 text-right">Time</th>
+                  <th className="py-1 pr-2">#</th><th className="py-1">Player</th><th className="py-1 text-right">Solved</th><th className="py-1 pl-2 text-right">Time</th>
                 </tr>
               </thead>
               <tbody>
                 {p.ranking.map((r) => (
-                  <tr key={r.studentProfileId} className={`border-t border-[#efe5d7] ${r.studentProfileId === state.viewer.studentProfileId ? "bg-[#fbe8c4]/50" : ""}`}>
+                  <tr key={r.studentProfileId} className={`border-t border-[#efe5d7] ${r.studentProfileId === p.meKey ? "bg-[#fbe8c4]/50" : ""}`}>
                     <td className="py-2 pr-2 font-bold text-[#7a6e62]">{r.rank}</td>
                     <td className="py-2 font-semibold text-[#1a1714]">{r.name}</td>
                     <td className="py-2 text-right font-bold text-[#1a1714]">
@@ -71,7 +73,7 @@ export function PuzzlesPanel({ state, refresh }: { state: State; refresh: Refres
             <table className="w-full text-[14px]">
               <tbody>
                 {p.royale.map((r) => (
-                  <tr key={r.studentProfileId} className={`border-t border-[#efe5d7] first:border-0 ${r.studentProfileId === state.viewer.studentProfileId ? "bg-[#fbe8c4]/50" : ""}`}>
+                  <tr key={r.studentProfileId} className={`border-t border-[#efe5d7] first:border-0 ${r.studentProfileId === p.meKey ? "bg-[#fbe8c4]/50" : ""}`}>
                     <td className="py-2 pr-2 font-bold text-[#7a6e62]">{r.rank}</td>
                     <td className="py-2 font-semibold text-[#1a1714]">{r.name}</td>
                     <td className="py-2 text-right font-bold text-[#1a1714]">{r.points} pts</td>
@@ -139,7 +141,7 @@ function ChallengeHeader({ state, p, refresh, onNew }: { state: State; p: P; ref
   );
 }
 
-function StudentRun({ state, p, refresh }: { state: State; p: P; refresh: Refresh }) {
+function PlayerRun({ state, p, refresh }: { state: State; p: P; refresh: Refresh }) {
   const cur = p.current;
   const board = useRef<PuzzleBoardHandle>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -175,7 +177,7 @@ function StudentRun({ state, p, refresh }: { state: State; p: P; refresh: Refres
     draw(cur.shownMoves[cur.shownMoves.length - 1]);
     // Keep the board on screen during the race (phones especially).
     const r = wrap.current?.getBoundingClientRect();
-    if (r && (r.top < 0 || r.bottom > window.innerHeight)) wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (r && (r.top < 0 || r.bottom > window.innerHeight)) wrap.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(() => draw(), [timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -211,7 +213,7 @@ function StudentRun({ state, p, refresh }: { state: State; p: P; refresh: Refres
   };
 
   if (!p.participant) {
-    return <Notice tone="info">This Puzzle Royale started before you joined — follow the standings, and you&apos;ll be in the next one.</Notice>;
+    return <Notice tone="info">{state.viewer.canManage ? "You're not racing in this Puzzle Royale — follow the standings here." : <>This Puzzle Royale started before you joined — follow the standings, and you&apos;ll be in the next one.</>}</Notice>;
   }
   if (!cur) {
     return (
@@ -223,8 +225,9 @@ function StudentRun({ state, p, refresh }: { state: State; p: P; refresh: Refres
     );
   }
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,460px)_1fr]">
-      <div ref={wrap} className="smc-card mx-auto w-full max-w-[460px] !rounded-[22px] p-2 sm:p-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(280px,1fr)_minmax(200px,260px)] md:items-start">
+      {/* Fits the screen with the classroom header, so the race needs no scrolling. */}
+      <div ref={wrap} className="smc-card smc-board-fit scroll-mt-2 !rounded-[22px] p-2 [--board-chrome:310px] [--board-max:600px] sm:p-3">
         <PuzzleBoard ref={board} onMove={onMove} />
       </div>
       <div className="space-y-3">
@@ -257,6 +260,7 @@ function CreateChallenge({ state, onDone, onCancel }: { state: State; onDone: ()
   const [count, setCount] = useState(10);
   const [minutes, setMinutes] = useState(5);
   const [rounds, setRounds] = useState(3);
+  const [coachPlays, setCoachPlays] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -298,7 +302,17 @@ function CreateChallenge({ state, onDone, onCancel }: { state: State; onDone: ()
           </label>
         )}
       </div>
-      {mode === "ROYALE" && <p className="mt-2 text-[12px] text-[#7a6e62]">Everyone connected to the classroom now ({state.connected.students}) takes part.</p>}
+      {mode === "ROYALE" ? (
+        <>
+          <p className="mt-2 text-[12px] text-[#7a6e62]">Everyone connected to the classroom now ({state.connected.students}) takes part.</p>
+          <label className="mt-2 flex items-center gap-2 text-[14px] font-semibold text-[#1a1714]">
+            <input type="checkbox" checked={coachPlays} onChange={(e) => setCoachPlays(e.target.checked)} className="h-4 w-4 accent-[#c8892a]" />
+            I&apos;ll race too
+          </label>
+        </>
+      ) : (
+        <p className="mt-2 text-[12px] text-[#7a6e62]">Everyone in the classroom races, and you can solve along on your own board.</p>
+      )}
       {err && <p className="mt-3 text-[13px] font-medium text-[#a1281b]">{err}</p>}
       <div className="mt-4 flex gap-2">
         <Btn
@@ -307,7 +321,7 @@ function CreateChallenge({ state, onDone, onCancel }: { state: State; onDone: ()
           onClick={() =>
             start(async () => {
               setErr(null);
-              const res = await createChallengeAction(state.session.id, { mode, theme: theme || null, level, count, timeLimitSec: minutes * 60, rounds });
+              const res = await createChallengeAction(state.session.id, { mode, theme: theme || null, level, count, timeLimitSec: minutes * 60, rounds, coachPlays });
               if (!res.ok) return setErr(res.error);
               onDone();
             })
