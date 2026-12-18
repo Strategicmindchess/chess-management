@@ -12,9 +12,10 @@ import { createAccessToken } from '@/services/auth/access-token';
 import { issueRefreshToken } from '@/services/auth/refresh-token';
 import { accessTokenCookieOptions, refreshTokenCookieOptions } from '@/services/auth/cookie-options';
 import { withLogging } from "../../../../../lib/api-logger";
+import { publicUrl } from "@/lib/public-url";
 
 export let GET = withLogging(async function(request: NextRequest) {
-    const failureUrl = new URL('/login', request.url);
+    const failureUrl = publicUrl(request, '/login');
     failureUrl.searchParams.set('error', 'google_failed');
 
     const code = request.nextUrl.searchParams.get('code');
@@ -44,7 +45,7 @@ export let GET = withLogging(async function(request: NextRequest) {
       },
     });
     } else if (!user.isActive) {
-    const inactiveUrl = new URL('/login', request.url);
+    const inactiveUrl = publicUrl(request, '/login');
     inactiveUrl.searchParams.set('error', 'account_inactive');
     return NextResponse.redirect(inactiveUrl);
     } else if (!user.googleId) {
@@ -59,7 +60,7 @@ export let GET = withLogging(async function(request: NextRequest) {
     issueRefreshToken(user.id),
     ]);
 
-    const response = NextResponse.redirect(new URL(ROLE_HOME_PATH[user.role], request.url));
+    const response = NextResponse.redirect(publicUrl(request, ROLE_HOME_PATH[user.role]));
     response.cookies.set(ACCESS_TOKEN_COOKIE, accessToken, accessTokenCookieOptions());
     response.cookies.set(REFRESH_TOKEN_COOKIE, refreshToken, refreshTokenCookieOptions());
     response.cookies.delete(OAUTH_STATE_COOKIE);

@@ -1,6 +1,8 @@
 import 'server-only';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
+import { configuredOrigin } from '@/lib/public-url';
+
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
@@ -12,7 +14,7 @@ export function isGoogleOAuthConfigured(): boolean {
 }
 
 function getRedirectUri(): string {
-  const appUrl = process.env.APP_URL || 'http://localhost:3000';
+  const appUrl = configuredOrigin();
   return `${appUrl}/api/auth/google/callback`;
 }
 

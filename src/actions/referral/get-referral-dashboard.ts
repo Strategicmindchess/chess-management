@@ -5,6 +5,7 @@ import { Role } from '@/lib/enums';
 import { prisma } from '@/lib/prisma';
 import { getOrCreateReferralCode } from '@/services/referral/referral-code.service';
 import { getUserMilestoneProgress } from '@/services/referral/milestone.service';
+import { configuredOrigin } from '@/lib/public-url';
 import { ReferralStatus, RewardClaimStatus } from '@/generated/prisma/client';
 
 /**
@@ -38,7 +39,8 @@ export async function getReferralDashboard() {
 
   // 1. Get or create permanent code
   const referralCode = await getOrCreateReferralCode(user.id);
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://smc.academy';
+  // Invite links must open our own sign-up page (smc.academy is not ours).
+  const baseUrl = configuredOrigin();
   const shareableUrl = `${baseUrl}/signup?ref=${referralCode}`;
 
   // 2. Fetch milestone status

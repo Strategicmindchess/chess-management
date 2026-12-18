@@ -3,10 +3,11 @@ import { randomBytes } from 'node:crypto';
 import { buildGoogleAuthUrl, isGoogleOAuthConfigured } from '@/services/auth/google-oauth';
 import { OAUTH_STATE_COOKIE } from '@/lib/constants';
 import { withLogging } from "../../../../lib/api-logger";
+import { publicUrl } from "@/lib/public-url";
 
 export let GET = withLogging(async function(request: NextRequest) {
     if (!isGoogleOAuthConfigured()) {
-    const loginUrl = new URL('/login', request.url);
+    const loginUrl = publicUrl(request, '/login');
     loginUrl.searchParams.set('error', 'google_not_configured');
     return NextResponse.redirect(loginUrl);
     }

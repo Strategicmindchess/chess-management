@@ -11,17 +11,22 @@ import { GoogleButton } from "./google-button";
 
 const initialState: LoginActionState = {};
 
-export function LoginForm() {
+/** `google`: show "Continue with Google" (only when it is set up on the server). */
+export function LoginForm({ google = false }: { google?: boolean }) {
   const [state, formAction, isPending] = useActionState(login, initialState);
 
   return (
     <div className="space-y-5">
-      <GoogleButton />
-      <div className="flex items-center gap-3 text-xs text-slate-400">
-        <div className="h-px flex-1 bg-slate-200" />
-        or
-        <div className="h-px flex-1 bg-slate-200" />
-      </div>
+      {google && (
+        <>
+          <GoogleButton />
+          <div className="flex items-center gap-3 text-xs text-slate-400">
+            <div className="h-px flex-1 bg-slate-200" />
+            or
+            <div className="h-px flex-1 bg-slate-200" />
+          </div>
+        </>
+      )}
 
       <form action={formAction} className="space-y-4">
         <div>

@@ -16,8 +16,10 @@ import { GoogleButton } from './google-button';
 
 export function SignupDetailsForm({
   onVerificationRequired,
+  google = false,
 }: {
   onVerificationRequired: (email: string) => void;
+  google?: boolean;
 }) {
   const searchParams = useSearchParams();
   const initialRefCode = searchParams.get('ref') || '';
@@ -44,12 +46,16 @@ export function SignupDetailsForm({
 
   return (
     <div className="space-y-5">
-      <GoogleButton />
-      <div className="flex items-center gap-3 text-xs text-slate-400">
-        <div className="h-px flex-1 bg-slate-200" />
-        or
-        <div className="h-px flex-1 bg-slate-200" />
-      </div>
+      {google && (
+        <>
+          <GoogleButton />
+          <div className="flex items-center gap-3 text-xs text-slate-400">
+            <div className="h-px flex-1 bg-slate-200" />
+            or
+            <div className="h-px flex-1 bg-slate-200" />
+          </div>
+        </>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
