@@ -6,6 +6,8 @@ import { Role } from "@/lib/enums";
 import {
   cancelTournament,
   createTournament,
+  deleteChat,
+  postChat,
   getSettings,
   getTournamentUsername,
   join,
@@ -142,5 +144,22 @@ export async function saveTournamentSettingsAction(input: { enabled: boolean; ra
   return wrap(async () => {
     await admin();
     await saveSettings(input);
+  });
+}
+
+/** Write in a tournament's chat (players who joined, and admins). */
+export async function postTournamentChatAction(id: string, text: string) {
+  return wrap(async () => {
+    const u = await anyone();
+    if (typeof text !== "string") throw new Error("Type a message first.");
+    await postChat(id, { id: u.id, name: u.name, role: u.role }, text);
+  });
+}
+
+/** Admin: hide a chat message. */
+export async function deleteTournamentChatAction(messageId: string) {
+  return wrap(async () => {
+    await admin();
+    await deleteChat(messageId);
   });
 }

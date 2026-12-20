@@ -78,6 +78,7 @@ model SwissTournament {
   classSession ClassroomSession? @relation(fields: [classSessionId], references: [id], onDelete: Cascade)
   players      SwissPlayer[]
   games        SwissGame[]
+  chat         SwissChatMessage[]
   scores       TournamentScore[]
 
   @@index([status, startsAt])
@@ -151,4 +152,24 @@ model SwissGame {
   @@index([tournamentId, round])
   @@index([status])
   @@map("swiss_games")
+}
+
+/// Chat inside a tournament: players (and admins) can write, everyone watching can read.
+model SwissChatMessage {
+  id           String   @id @default(cuid())
+  tournamentId String
+  userId       String
+  /// Tournament username (or name) shown with the message
+  name         String
+  /// STUDENT, TEACHER or ADMIN
+  role         String
+  text         String
+  /// Hidden by an admin
+  deleted      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  tournament SwissTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@index([tournamentId, createdAt])
+  @@map("swiss_chat_messages")
 }

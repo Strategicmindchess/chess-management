@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const user = await getCurrentUser();
   try {
-    return Response.json(await tournamentView(id, user.id), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await tournamentView(id, user.id, user.role), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return Response.json({ error: e instanceof TournamentError ? e.message : "Not available" }, { status: 404 });
   }

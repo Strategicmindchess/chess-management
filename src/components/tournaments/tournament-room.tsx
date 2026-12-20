@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Crown, Eye, Medal, Swords, Users } from "lucide-react";
+import { ArrowLeft, Crown, Eye, Swords, Users } from "lucide-react";
+import { TournamentChat } from "@/components/tournaments/tournament-chat";
 import { TournamentGame, resultText } from "@/components/tournaments/tournament-game";
 import { fmtCountdown, fmtIST } from "@/components/tournaments/tournament-lobby";
 import { disqualifyPlayerAction, joinTournamentAction, setGameResultAction, withdrawTournamentAction } from "@/actions/tournament-actions";
@@ -23,7 +24,13 @@ export type ClassControls = {
 };
 
 const scoreText = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n) || ""}½`);
-const resultCell = (r: string | null) => (r === "1/2-1/2" ? "½-½" : r === "bye" ? "bye" : r === "half" ? "½ bye" : r ?? "…");
+/** Gold, silver and bronze, as on Lichess. */
+const MEDALS = [
+  { label: "Gold", disc: "from-[#f6d77c] to-[#c8952e]", text: "text-[#a77a1c]", dot: "bg-[#d4a536]" },
+  { label: "Silver", disc: "from-[#eeeeee] to-[#9fa3a8]", text: "text-[#7b8088]", dot: "bg-[#aeb2b8]" },
+  { label: "Bronze", disc: "from-[#eab48a] to-[#a5622f]", text: "text-[#9a5a2a]", dot: "bg-[#b9773f]" },
+];
+const resultCell =(r: string | null) => (r === "1/2-1/2" ? "½-½" : r === "bye" ? "bye" : r === "half" ? "½ bye" : r ?? "…");
 
 export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: string; isAdmin: boolean; cls?: ClassControls }) {
   const gate = useUsernameGate();
@@ -219,16 +226,23 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
             {[podium[1], podium[0], podium[2]].map((p, i) => {
               if (!p) return <div key={i} />;
               const place = p.rank;
-              const h = place === 1 ? "h-36 sm:h-40" : place === 2 ? "h-28 sm:h-32" : "h-24 sm:h-28";
-              const colour = place === 1 ? "from-[#f3d27a] to-[#c8952e]" : place === 2 ? "from-[#e4e4e4] to-[#a9a9a9]" : "from-[#e7b38a] to-[#a86b3c]";
+              const m = MEDALS[place - 1];
+              const h = place === 1 ? "h-24 sm:h-28" : place === 2 ? "h-16 sm:h-20" : "h-12 sm:h-16";
               return (
-                <div key={p.id} className="flex flex-col items-center text-center">
-                  <Medal className={`mb-1 h-7 w-7 ${place === 1 ? "text-[#c8952e]" : place === 2 ? "text-[#9a9a9a]" : "text-[#a86b3c]"}`} />
+                <div key={p.id} className="flex flex-col items-center text-center" data-testid={`podium-${place}`}>
+                  <div className={`mb-1.5 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-b ${m.disc} text-lg font-black text-white shadow-md ring-2 ring-white sm:h-12 sm:w-12`} title={`${m.label} medal`}>
+                    {place}
+                  </div>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${m.text}`}>{m.label}</p>
                   <p className="w-full truncate text-sm font-bold text-[#1a1714] sm:text-base">{p.name}</p>
-                  <p className="text-xs text-[#7a6e62]">
-                    {scoreText(p.score)} / {t.rounds} pts{p.points !== null ? ` · +${p.points} LB` : ""}
+                  <p className="text-xs font-semibold text-[#3a2210]">
+                    {scoreText(p.score)} / {t.rounds} pts
                   </p>
-                  <div className={`mt-2 flex w-full ${h} items-start justify-center rounded-t-xl bg-gradient-to-b ${colour} pt-2 text-3xl font-black text-white/90 shadow-inner`}>{place}</div>
+                  <p className="text-[11px] text-[#7a6e62]">
+                    {p.performance !== null && <span title="Performance rating">Perf {p.performance}</span>}
+                    {p.points !== null && ` · +${p.points} LB`}
+                  </p>
+                  <div className={`mt-2 w-full ${h} rounded-t-xl bg-gradient-to-b ${m.disc} opacity-90 shadow-inner`} />
                 </div>
               );
             })}
@@ -237,77 +251,103 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
       )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <div className="smc-card overflow-x-auto p-4 sm:p-5">
-          <h2 className="smc-serif mb-3 text-xl font-bold">Standings</h2>
+        <div className="smc-card overflow-hidden px-2 py-4 sm:p-5">
+          <h2 className="smc-serif mb-2 px-2 text-xl font-bold sm:px-0">Standings</h2>
           {view.standings.length === 0 ? (
-            <p className="text-sm text-[#7a6e62]">Nobody has joined yet.</p>
+            <p className="px-2 text-sm text-[#7a6e62] sm:px-0">Nobody has joined yet.</p>
           ) : (
-            <table className="w-full min-w-[520px] text-sm" data-testid="standings">
-              <thead className="text-left text-xs uppercase tracking-wide text-[#7a6e62]">
+            // One compact line per player, like Lichess: rank, name + rating, a cell per round, points, tie-break.
+            <table className="w-full table-fixed border-collapse text-[13px] sm:text-sm" data-testid="standings">
+              <colgroup>
+                <col className="w-6 sm:w-8" />
+                <col />
+                {Array.from({ length: t.currentRound }, (_, i) => (
+                  <col key={i} className="w-[17px] sm:w-6" />
+                ))}
+                <col className="w-8 sm:w-10" />
+                <col className="w-9 sm:w-12" />
+                <col className="hidden w-12 sm:table-column" />
+                {t.status === "FINISHED" && <col className="hidden w-10 sm:table-column" />}
+                {manage && <col className="w-8" />}
+              </colgroup>
+              <thead className="text-[10px] uppercase tracking-wide text-[#9a8f84]">
                 <tr>
-                  <th className="pb-2 pr-2">#</th>
-                  <th className="pb-2">Player</th>
+                  <th className="pb-1.5 text-left font-semibold">#</th>
+                  <th className="pb-1.5 text-left font-semibold">Player</th>
                   {Array.from({ length: t.currentRound }, (_, i) => (
-                    <th key={i} className="pb-2 text-center">
-                      R{i + 1}
+                    <th key={i} className="pb-1.5 text-center font-semibold">
+                      {i + 1}
                     </th>
                   ))}
-                  <th className="pb-2 text-right">Score</th>
-                  <th className="pb-2 text-right" title="Buchholz Cut 1">BH-1</th>
-                  <th className="pb-2 text-right" title="Sonneborn-Berger">SB</th>
-                  {t.status === "FINISHED" && <th className="pb-2 text-right" title="Student leaderboard points">LB</th>}
+                  <th className="pb-1.5 text-right font-semibold">Pts</th>
+                  <th className="pb-1.5 text-right font-semibold" title="Tie-break: Buchholz Cut 1">TB</th>
+                  <th className="hidden pb-1.5 text-right font-semibold sm:table-cell" title="Performance rating">Perf</th>
+                  {t.status === "FINISHED" && (
+                    <th className="hidden pb-1.5 text-right font-semibold sm:table-cell" title="Student leaderboard points">
+                      LB
+                    </th>
+                  )}
                   {manage && <th />}
                 </tr>
               </thead>
               <tbody>
-                {view.standings.map((s) => (
-                  <tr key={s.id} className={`border-t border-[#efe5d7] ${s.isMe ? "bg-[#fbe8c4]/60" : ""} ${s.withdrawn || s.disqualified ? "text-[#9a8f84]" : ""}`}>
-                    <td className="py-2 pr-2 font-bold">{s.rank || "–"}</td>
-                    <td className="py-2">
-                      <span className="font-semibold">{s.name}</span>
-                      <span className="ml-1.5 text-xs text-[#7a6e62]">{s.rating}</span>
-                      {s.role === "TEACHER" && <span className="ml-1.5 rounded-full bg-[#2a1d14] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">Coach</span>}
-                      {s.disqualified && <span className="ml-1.5 text-[10px] font-bold uppercase text-[#b3261e]">DQ</span>}
-                      {s.withdrawn && !s.disqualified && <span className="ml-1.5 text-[10px] uppercase">left</span>}
-                    </td>
-                    {Array.from({ length: t.currentRound }, (_, i) => {
-                      const r = s.rounds.find((x) => x.round === i + 1);
-                      const txt = !r ? "–" : r.result === "W" ? "1" : r.result === "L" ? "0" : r.result === "D" ? "½" : r.result === "BYE" ? "1" : r.result === "HALF" ? "½" : "*";
-                      const cls = r?.result === "W" || r?.result === "BYE" ? "text-[#3d5a1e] font-bold" : r?.result === "L" ? "text-[#b3261e]" : "";
-                      return (
-                        <td key={i} className={`text-center ${cls}`} title={r?.opponent ? `vs ${r.opponent}` : r?.result === "BYE" ? "Bye" : r?.result === "HALF" ? "Late join" : ""}>
-                          {txt}
-                        </td>
-                      );
-                    })}
-                    <td className="text-right font-bold">{scoreText(s.score)}</td>
-                    <td className="text-right text-[#7a6e62]">{s.buchholzCut1}</td>
-                    <td className="text-right text-[#7a6e62]">{s.sonnebornBerger}</td>
-                    {t.status === "FINISHED" && <td className="text-right font-semibold text-[#7a4a12]">{s.points ?? ""}</td>}
-                    {manage && (
-                      <td className="pl-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm(s.disqualified ? `Allow ${s.name} back?` : `Disqualify ${s.name} (fair play)? They get no points.`)) disqualify(s.id, !s.disqualified);
-                          }}
-                          className="text-[10px] font-semibold uppercase text-[#b3261e]"
-                        >
-                          {s.disqualified ? "Undo DQ" : "DQ"}
-                        </button>
+                {view.standings.map((s, idx) => {
+                  const medal = t.status === "FINISHED" && s.rank >= 1 && s.rank <= 3 ? MEDALS[s.rank - 1] : null;
+                  return (
+                    <tr
+                      key={s.id}
+                      className={`${s.isMe ? "bg-[#fbe8c4]/70" : idx % 2 ? "bg-[#faf5ef]" : ""} ${s.withdrawn || s.disqualified ? "text-[#9a8f84]" : "text-[#1a1714]"}`}
+                    >
+                      <td className="py-1.5 pl-1 text-xs font-bold text-[#7a6e62]">
+                        {medal ? <span className={`inline-block h-4 w-4 rounded-full text-center text-[10px] leading-4 text-white ${medal.dot}`}>{s.rank}</span> : s.rank || "–"}
                       </td>
-                    )}
-                  </tr>
-                ))}
+                      <td className="truncate py-1.5 pr-1" title={`${s.name} · ${s.rating}${s.performance !== null ? ` · performance ${s.performance}` : ""}`}>
+                        <span className="font-semibold">{s.name}</span>
+                        <span className="ml-1 text-[11px] italic text-[#9a8f84]">{s.rating}</span>
+                        {s.role === "TEACHER" && <span className="ml-1 rounded-full bg-[#2a1d14] px-1 py-px align-middle text-[8px] font-bold uppercase text-white">Coach</span>}
+                        {s.disqualified && <span className="ml-1 text-[10px] font-bold uppercase text-[#b3261e]">DQ</span>}
+                        {s.withdrawn && !s.disqualified && <span className="ml-1 text-[10px] uppercase">left</span>}
+                      </td>
+                      {Array.from({ length: t.currentRound }, (_, i) => {
+                        const r = s.rounds.find((x) => x.round === i + 1);
+                        const txt = !r ? "–" : r.result === "W" ? "1" : r.result === "L" ? "0" : r.result === "D" ? "½" : r.result === "BYE" ? "1" : r.result === "HALF" ? "½" : "*";
+                        const colour = r?.result === "W" || r?.result === "BYE" ? "text-[#3d7a1e]" : r?.result === "L" ? "text-[#b3261e]" : r?.result === "D" || r?.result === "HALF" ? "text-[#b07a1a]" : "text-[#9a8f84]";
+                        return (
+                          <td key={i} className={`py-1.5 text-center font-bold ${colour}`} title={r?.opponent ? `vs ${r.opponent}` : r?.result === "BYE" ? "Bye" : r?.result === "HALF" ? "Late join" : ""}>
+                            {txt}
+                          </td>
+                        );
+                      })}
+                      <td className="py-1.5 text-right font-black">{scoreText(s.score)}</td>
+                      <td className="py-1.5 pr-1 text-right text-xs text-[#7a6e62]">{s.buchholzCut1}</td>
+                      <td className="hidden py-1.5 text-right text-xs text-[#7a6e62] sm:table-cell">{s.performance ?? "–"}</td>
+                      {t.status === "FINISHED" && <td className="hidden py-1.5 text-right font-semibold text-[#7a4a12] sm:table-cell">{s.points ?? ""}</td>}
+                      {manage && (
+                        <td className="py-1.5 pr-1 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(s.disqualified ? `Allow ${s.name} back?` : `Disqualify ${s.name} (fair play)? They get no points.`)) disqualify(s.id, !s.disqualified);
+                            }}
+                            className="text-[10px] font-semibold uppercase text-[#b3261e]"
+                          >
+                            {s.disqualified ? "Undo" : "DQ"}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
-          <p className="mt-3 text-xs text-[#7a6e62]">
-            Ties are broken by Buchholz Cut 1 (opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins.{" "}
+          <p className="mt-3 px-2 text-xs text-[#7a6e62] sm:px-0">
+            TB = tie-break (Buchholz Cut 1: opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins. Perf = performance rating.{" "}
             {cls ? "Class tournament: points count in the class leaderboard." : `Students in a batch earn up to ${t.maxPoints} leaderboard points in proportion to their score.`}
           </p>
         </div>
 
+        <div className="space-y-5">
         <div className="smc-card p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="smc-serif text-xl font-bold">Pairings</h2>
@@ -367,6 +407,15 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
               ))}
             </ul>
           )}
+        </div>
+        <TournamentChat
+          tournamentId={t.id}
+          messages={view.chat}
+          canChat={view.canChat}
+          isAdmin={isAdmin}
+          closed={t.status === "CANCELLED"}
+          onChange={() => void load()}
+        />
         </div>
       </div>
     </div>
