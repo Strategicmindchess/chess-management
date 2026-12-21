@@ -45,18 +45,34 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
   const offset = useRef(0);
   const versionRef = useRef(-1);
 
+  // One reload at a time: a burst of updates (chat, joins, games ending at
+  // once) becomes a single follow-up reload instead of one per update.
+  const inflight = useRef(false);
+  const again = useRef(false);
   const load = useCallback(async () => {
+    if (inflight.current) {
+      again.current = true;
+      return;
+    }
+    inflight.current = true;
     try {
-      const r = await fetch(`/api/tournaments/${id}`, { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? "Could not load the tournament.");
-      offset.current = j.serverNow - Date.now();
-      setNow(j.serverNow);
-      versionRef.current = j.version;
-      setView(j);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load the tournament.");
+      do {
+        again.current = false;
+        try {
+          const r = await fetch(`/api/tournaments/${id}`, { cache: "no-store" });
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error ?? "Could not load the tournament.");
+          offset.current = j.serverNow - Date.now();
+          setNow(j.serverNow);
+          versionRef.current = j.version;
+          setView(j);
+          setError(null);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Could not load the tournament.");
+        }
+      } while (again.current);
+    } finally {
+      inflight.current = false;
     }
   }, [id]);
 
@@ -98,7 +114,9 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
   const me = view.me;
   const joined = !!me && !me.withdrawn && !me.disqualified;
   const myGameId = me?.gameId ?? null;
-  const showMine = !!myGameId && (me?.gamePlaying || t.status === "RUNNING");
+  // Your last game stays on screen for a while after the tournament ends, so you see how it finished.
+  const justFinished = t.status === "FINISHED" && !!t.finishedAt && now - Date.parse(t.finishedAt) < 15 * 60_000;
+  const showMine = !!myGameId && (me?.gamePlaying || t.status === "RUNNING" || justFinished);
   const shownRound = round ?? t.currentRound;
   const roundGames = view.games.filter((g) => g.round === shownRound).sort((a, b) => a.board - b.board);
   const ranked = view.standings.filter((s) => s.rank > 0);

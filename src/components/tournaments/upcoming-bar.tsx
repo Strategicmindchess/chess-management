@@ -37,7 +37,7 @@ const whenIST = (iso: string) =>
 /**
  * The next SMC tournament, floating at the top of the student and coach portals:
  * name, countdown and a Join / Play button. Hidden on tournament pages and in the
- * live classroom and puzzles (no distractions over a board); the ✕ hides it until the next one.
+ * live classroom and puzzles (no distractions over a board); the ✕ hides it for this visit only (it is back the next time the portal is opened).
  */
 export function UpcomingTournamentBar({ base }: { base: "/student" | "/teacher" }) {
   const pathname = usePathname() ?? "";
@@ -66,7 +66,7 @@ export function UpcomingTournamentBar({ base }: { base: "/student" | "/teacher" 
     };
     const first = setTimeout(() => {
       try {
-        setHidden(localStorage.getItem(HIDE_KEY));
+        setHidden(sessionStorage.getItem(HIDE_KEY));
       } catch {
         /* private mode */
       }
@@ -83,7 +83,7 @@ export function UpcomingTournamentBar({ base }: { base: "/student" | "/teacher" 
   }, [away]);
 
   if (away || !next) return null;
-  // Hiding lasts until this tournament goes live (or the next one comes up).
+  // Hidden for this visit only; it shows again when it goes live or the portal is opened again.
   const hideId = `${next.id}:${next.status}`;
   if (hidden === hideId) return null;
 
@@ -124,14 +124,14 @@ export function UpcomingTournamentBar({ base }: { base: "/student" | "/teacher" 
           onClick={() => {
             setHidden(hideId);
             try {
-              localStorage.setItem(HIDE_KEY, hideId);
+              sessionStorage.setItem(HIDE_KEY, hideId);
             } catch {
               /* private mode */
             }
           }}
           className="shrink-0 rounded-full p-1.5 text-[#f1dfbd] hover:bg-white/10"
           aria-label="Hide"
-          title="Hide until the next tournament"
+          title="Hide for now"
         >
           <X className="h-3.5 w-3.5" />
         </button>

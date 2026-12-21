@@ -5,32 +5,21 @@ import { prisma } from "@/lib/prisma";
 import { getCachedStudentChocolateStatus } from "@/actions/chocolate-actions";
 import { getLeaderboard, getStudentLeaderboardEntry } from "@/actions/leaderboard/leaderboard-actions";
 import { StudentDashboardView } from "@/components/student/dashboard-view";
-import { MemberDashboard } from "@/components/student/member-dashboard";
-import { getActivePuzzle, getPuzzleSettings, startPuzzle, type PuzzleView } from "@/lib/puzzles/service";
+import { MemberDashboard, type NextTournaments } from "@/components/student/member-dashboard";
+import { dashboardPuzzle } from "@/lib/puzzles/dashboard";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The puzzle shown on the dashboard card: the unfinished one, or a fresh one
- * at the level the student played last. A puzzle that is never touched costs
- * nothing (it is simply replaced when the level changes).
- */
-async function dashboardPuzzle(userId: string, studentProfileId: string) {
-  const settings = await getPuzzleSettings();
-  const levels = settings.levels.map((l) => ({ key: l.key, label: l.label, enabled: l.enabled }));
-  if (!settings.systemEnabled) return { levels, puzzle: null as PuzzleView | null, enabled: false };
-  let puzzle = await getActivePuzzle(userId);
-  if (!puzzle) {
-    const last = await prisma.puzzleAttempt.findFirst({
-      where: { userId },
-      orderBy: { startedAt: "desc" },
-      select: { level: true },
+/** The next Rapid and the next Blitz SMC tournament, for the member dashboard buttons. */
+async function nextTournamentsByKind(): Promise<NextTournaments> {
+  const next = (kind: string) =>
+    prisma.swissTournament.findFirst({
+      where: { kind, status: { in: ["SCHEDULED", "RUNNING"] }, classSessionId: null },
+      orderBy: { startsAt: "asc" },
+      select: { id: true, startsAt: true },
     });
-    const enabled = settings.levels.filter((l) => l.enabled);
-    const level = enabled.find((l) => l.key === last?.level) ?? enabled.find((l) => l.key === "EASY") ?? enabled[0];
-    if (level) puzzle = await startPuzzle({ userId, studentProfileId }, level.key).catch(() => null);
-  }
-  return { levels, puzzle, enabled: true };
+  const [r, b] = await Promise.all([next("RAPID"), next("BLITZ")]);
+  return { rapid: r && { id: r.id, startsAt: r.startsAt.toISOString() }, blitz: b && { id: b.id, startsAt: b.startsAt.toISOString() } };
 }
 
 /** Leaderboard/rating are nice-to-have on the dashboard: never let them break the page. */
@@ -47,7 +36,7 @@ export default async function StudentDashboardPage() {
 
   // Member view: user is signed up but not yet enrolled in any batch.
   if (!user.hasBatch) {
-    return <MemberDashboard firstName={user.name.split(" ")[0]} />;
+    return <MemberDashboard firstName={user.name.split(" ")[0]} tournaments={await safe(nextTournamentsByKind(), { rapid: null, blitz: null })} />;
   }
 
   const studentProfile = await prisma.studentProfile.findUnique({

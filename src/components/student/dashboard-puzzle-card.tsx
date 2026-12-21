@@ -32,10 +32,13 @@ export function DashboardPuzzleCard({
   levels,
   initialPuzzle,
   enabled,
+  base = "/student",
 }: {
   levels: LevelOption[];
   initialPuzzle: PuzzleView | null;
   enabled: boolean;
+  /** Portal the card links into: students or coaches. */
+  base?: "/student" | "/teacher";
 }) {
   const router = useRouter();
   const board = useRef<PuzzleBoardHandle>(null);
@@ -69,7 +72,7 @@ export function DashboardPuzzleCard({
     });
   };
 
-  const open = () => router.push("/student/puzzles");
+  const open = () => router.push(`${base}/puzzles`);
 
   return (
     <div className="smc-card group relative flex items-center gap-3 overflow-hidden !rounded-[22px] p-4 sm:gap-5 sm:p-5">
@@ -130,7 +133,7 @@ export function DashboardPuzzleCard({
       )}
 
       <Link
-        href="/student/puzzles"
+        href={`${base}/puzzles`}
         aria-label="Go to Puzzles"
         className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5 sm:flex"
       >
