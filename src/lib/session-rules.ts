@@ -20,7 +20,13 @@ export const conversions = [
 ] as const;
 export const words = (text: string) =>
   text.trim().split(/\s+/).filter(Boolean).length;
+// Same wording as the metric cards so dropdowns and stats match.
+const names: Record<string, string> = {
+  HELD_NOT_CONNECTED: "Held but not connected",
+  DEMO_NOT_HELD: "Not conducted",
+};
 export const label = (value: string) =>
+  names[value] ??
   value
     .toLowerCase()
     .replaceAll("_", " ")

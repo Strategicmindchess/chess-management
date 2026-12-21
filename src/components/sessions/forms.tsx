@@ -15,7 +15,7 @@ export function SessionForm({
   freeze = false,
 }: {
   children?: ReactNode;
-  action: "schedule" | "review" | "attendance";
+  action: "schedule" | "review" | "attendance" | "edit" | "delete" | "followup";
   id?: string;
   version?: number;
   feedback?: string;
@@ -34,6 +34,7 @@ export function SessionForm({
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        if (action === "delete" && !confirm("Delete (or deactivate, if already completed) this session?")) return;
         const form = event.currentTarget;
         const data = new FormData(form);
         const submit = action === "schedule" ? scheduleSession : updateSession;
@@ -42,7 +43,8 @@ export function SessionForm({
           try {
             const result = await submit("", data);
             setMessage(result);
-            if (result === "Saved" && action === "schedule") form.reset();
+            if (result === "Saved" && (action === "schedule" || action === "followup"))
+              form.reset();
           } catch {
             setMessage("Could not confirm the save. Refresh before retrying.");
           }
@@ -104,7 +106,13 @@ export function SessionForm({
               ? "Schedule session"
               : action === "review"
                 ? "Save follow-up"
-                : "Save attendance & log"}
+                : action === "edit"
+                  ? "Save changes"
+                  : action === "delete"
+                    ? "Delete session"
+                    : action === "followup"
+                      ? "Add follow-up"
+                      : "Save attendance & log"}
         </button>
         <span
           role="status"

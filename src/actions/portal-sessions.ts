@@ -85,7 +85,9 @@ function refresh() {
 }
 
 export async function scheduleSession(_: string, form: FormData) {
-  const admin = await requireRole(["ADMIN"]);
+  const user = await requireRole(["ADMIN", "COORDINATOR"]);
+  if (user.role === "COORDINATOR" && String(form.get("kind")) !== "DEMO")
+    return "Coordinators can only schedule demo classes.";
   const input = schedule.safeParse(Object.fromEntries(form));
   if (!input.success)
     return (
@@ -172,7 +174,7 @@ export async function scheduleSession(_: string, form: FormData) {
         meetingLink,
         notes,
         fee,
-        createdBy: admin.id,
+        createdBy: user.id,
         participants: {
           create: roster.map((student) => ({ studentId: student.id })),
         },
@@ -202,6 +204,58 @@ export async function updateSession(_: string, form: FormData) {
   if (String(current.version) !== field("version")) return stale;
   const demo = current.kind === "DEMO";
   const admin = user.role === "ADMIN";
+  const canManage = admin || (user.role === "COORDINATOR" && demo);
+  if (field("action") === "delete") {
+    if (!canManage) return "Access denied.";
+    if (current.completedAt) {
+      // Completed sessions feed payouts and attendance logs; deactivate instead of deleting.
+      const archived = await prisma.portalSession.updateMany({
+        where: { id: current.id, version: current.version, archivedAt: null },
+        data: { archivedAt: new Date(), version: { increment: 1 } },
+      });
+      return archived.count ? refresh() : stale;
+    }
+    const gone = await prisma.portalSession.deleteMany({
+      where: { id: current.id, version: current.version, completedAt: null },
+    });
+    return gone.count ? refresh() : stale;
+  }
+  if (field("action") === "edit") {
+    if (user.role === "TEACHER") return "Access denied.";
+    if (current.completedAt) return "Completed sessions cannot be edited.";
+    const edit = schedule
+      .pick({ title: true, when: true, duration: true, meetingLink: true, notes: true })
+      .safeParse(Object.fromEntries(form));
+    if (!edit.success)
+      return "Check " + edit.error.issues[0].path.join(".") + ". " + edit.error.issues[0].message;
+    const newFee = admin ? feeInput.safeParse(field("fee")) : { success: true as const, data: current.fee };
+    if (!newFee.success) return "Check the fee.";
+    const { when, ...rest } = edit.data;
+    // Re-scheduling a missed demo puts it back on the active list.
+    const connection = current.connection === "DEMO_NOT_HELD" ? null : current.connection;
+    const done = await prisma.portalSession.updateMany({
+      where: { id: current.id, version: current.version, completedAt: null },
+      data: {
+        ...rest,
+        scheduledAt: new Date(when + "+05:30"),
+        fee: newFee.data,
+        connection,
+        ...sessionPay({ kind: current.kind, fee: newFee.data, connection, conversion: current.conversion, completedAt: null }),
+        version: { increment: 1 },
+      },
+    });
+    return done.count ? refresh() : stale;
+  }
+  if (field("action") === "followup") {
+    if (!demo || !canManage) return "Access denied.";
+    const note = field("note");
+    if (!note || note.length > 2000)
+      return "Enter a follow-up note (up to 2000 characters).";
+    await prisma.sessionFollowUp.create({
+      data: { sessionId: current.id, authorId: user.id, note },
+    });
+    return refresh();
+  }
   const { id, version, kind } = current;
   let {
     fee,

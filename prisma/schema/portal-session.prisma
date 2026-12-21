@@ -29,8 +29,22 @@ model PortalSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   version Int @default(0)
+  archivedAt DateTime? // admin "deactivate" for completed sessions; keeps payout/attendance history intact
+  followUps SessionFollowUp[]
   @@index([kind,scheduledAt])
   @@index([coachId,kind,scheduledAt])
+}
+
+// A running follow-up log on a demo/session — multiple notes over time, newest last.
+model SessionFollowUp {
+  id String @id @default(cuid())
+  sessionId String
+  session PortalSession @relation(fields:[sessionId], references:[id], onDelete: Cascade)
+  authorId String
+  author User @relation("SessionFollowUpAuthor", fields:[authorId], references:[id], onDelete: Restrict)
+  note String
+  createdAt DateTime @default(now())
+  @@index([sessionId,createdAt])
 }
 
 model SessionParticipant {

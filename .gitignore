@@ -48,3 +48,10 @@ next-env.d.ts
 
 logs/
 *.log
+
+# local AI tooling, docs and graphify output
+/.claude/skills/
+/.agents/
+/document/
+/graphify/
+/graphify-out/

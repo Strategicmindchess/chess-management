@@ -29,7 +29,7 @@ export let GET = withLogging(async function(req: NextRequest) {
           ],
         },
       }),
-      prisma.user.count({ where: { role: Role.STUDENT, isActive: true } }),
+      prisma.user.count({ where: { role: Role.STUDENT, isActive: true, studentProfile: { is: { enrollments: { some: {} } } } } }),
       getAllStudentsWithChessStatus(),
     ]);
 

@@ -143,7 +143,7 @@ export async function getAdminDashboardStats() {
     // Monthly payout from class logs
     monthlyCoachPayout,
   ] = await Promise.all([
-    prisma.user.count({ where: { role: Role.STUDENT, isActive: true } }),
+    prisma.user.count({ where: { role: Role.STUDENT, isActive: true, studentProfile: { is: { enrollments: { some: {} } } } } }),
     prisma.user.count({ where: { role: Role.TEACHER, isActive: true } }),
     prisma.batch.count({ where: { isActive: true } }),
     prisma.employeeProfile.count({ where: { isActive: true } }),

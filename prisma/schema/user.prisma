@@ -1,6 +1,7 @@
 /// A platform user. `role` determines which dashboard and permissions apply.
 model User {
   headedSessions PortalSession[] @relation("SessionHead")
+  sessionFollowUps SessionFollowUp[] @relation("SessionFollowUpAuthor")
   sessionParticipants SessionParticipant[]
   id                     String                   @id @default(cuid())
   name                   String

@@ -4,14 +4,9 @@ import { formatInTimeZone } from "date-fns-tz";
 import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-import {
-  connections,
-  conversions,
-  dateRange,
-  label,
-  zone,
-} from "@/lib/session-rules";
-import { Schedule, SessionForm } from "./forms";
+import { dateRange, label, zone } from "@/lib/session-rules";
+import { Schedule } from "./forms";
+import { SessionActions } from "./session-actions";
 
 export type Filters = {
   period?: string;
@@ -60,8 +55,11 @@ export async function SessionBoard({
   );
   const admin = user.role === "ADMIN",
     student = user.role === "STUDENT",
-    coach = user.role === "TEACHER";
-  const review = demo && (admin || user.role === "COORDINATOR");
+    coach = user.role === "TEACHER",
+    coordinator = user.role === "COORDINATOR";
+  const review = demo && (admin || coordinator);
+  // Who can edit/reschedule/deactivate this board's sessions: admin always, coordinator for demos only.
+  const canManage = admin || review;
   const period = String(filters.period ?? "all");
   const range = dateRange(
     period,
@@ -82,6 +80,7 @@ export async function SessionBoard({
   );
   const where: Prisma.PortalSessionWhereInput = {
     kind: demo ? "DEMO" : { in: ["COVER_UP", "MASTERCLASS"] },
+    archivedAt: null,
     scheduledAt: range,
     coach: coach
       ? { userId: user.id }
@@ -142,6 +141,13 @@ export async function SessionBoard({
       payoutAmount: admin || coach,
       payoutStatus: admin || coach,
       fee: admin,
+      // Fetched for everyone (cheap, demo-only board anyway); only passed to
+      // the client for admin/coordinator below, so it never reaches others.
+      followUps: {
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, note: true, createdAt: true, author: { select: { name: true } } },
+      },
     },
   });
   const href = (n: number) =>
@@ -155,7 +161,7 @@ export async function SessionBoard({
             : "My Demos"
           : "Cover-up & Masterclass"}
       </h1>
-      {admin && <Schedule demo={demo} />}
+      {canManage && <Schedule demo={demo} />}
       <form className="flex flex-wrap items-end gap-3">
         <label>
           Sessions
@@ -210,11 +216,10 @@ export async function SessionBoard({
       {rows.slice(0, 15).map((row) => {
         const done = !!row.completedAt;
         const heldOff = row.connection === "DEMO_NOT_HELD";
+        // Keyed by id only (not version): the dialog's open/tab state should
+        // survive a save, so the follow-up log etc. don't snap shut on submit.
         return (
-          <article
-            key={row.id + "-" + row.version}
-            className={card + " space-y-3"}
-          >
+          <article key={row.id} className={card + " space-y-3"}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
@@ -236,16 +241,75 @@ export async function SessionBoard({
                   IST · {row.duration} min · {row.coach.user.name}
                 </p>
               </div>
-              {!done && !heldOff && (
-                <a
-                  href={row.meetingLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg border px-4 py-2 font-semibold"
-                >
-                  Join class ↗
-                </a>
-              )}
+              <div className="flex items-center gap-2">
+                {!done && !heldOff && (
+                  <a
+                    href={row.meetingLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border px-4 py-2 font-semibold"
+                  >
+                    Join class ↗
+                  </a>
+                )}
+                {!student && (
+                  <SessionActions
+                    id={row.id}
+                    version={row.version}
+                    title={row.title}
+                    demo={demo}
+                    done={done}
+                    heldOff={heldOff}
+                    canEdit={canManage && !done}
+                    editDefaults={{
+                      title: row.title,
+                      when: formatInTimeZone(row.scheduledAt, zone, "yyyy-MM-dd'T'HH:mm"),
+                      duration: row.duration,
+                      meetingLink: row.meetingLink,
+                      notes: row.notes ?? "",
+                      fee: row.fee ?? 0,
+                      showFee: admin,
+                    }}
+                    canDelete={canManage}
+                    canReview={review}
+                    reviewDefaults={{
+                      connection: row.connection ?? "",
+                      headEmail: row.head?.email ?? "",
+                      conversion: row.conversion ?? "PENDING_DECISION",
+                      fee: row.fee ?? 0,
+                      showFee: admin,
+                    }}
+                    followUps={
+                      review
+                        ? row.followUps.map((f) => ({
+                            id: f.id,
+                            note: f.note,
+                            createdAt: f.createdAt.toISOString(),
+                            author: f.author,
+                          }))
+                        : undefined
+                    }
+                    canMarkAttendance={
+                      (admin || (coach && !heldOff && !(demo && row.feedbackLocked))) && !heldOff
+                    }
+                    attendanceLabel={
+                      done
+                        ? demo && coach
+                          ? "Edit feedback"
+                          : "Review attendance"
+                        : "Mark attendance"
+                    }
+                    feedback={row.feedback ?? ""}
+                    attendance={row.attendance}
+                    freeze={coach && done}
+                    participants={row.participants?.map((p) => ({
+                      studentId: p.studentId,
+                      name: p.student.name,
+                      present: p.present,
+                    }))}
+                  />
+                )}
+              </div>
             </div>
             {!student && (
               <>
@@ -285,106 +349,6 @@ export async function SessionBoard({
                     {row.feedback}
                   </p>
                 )}
-                {review && (
-                  <details>
-                    <summary className="cursor-pointer font-medium">
-                      Connection & conversion
-                    </summary>
-                    <SessionForm
-                      action="review"
-                      id={row.id}
-                      version={row.version}
-                    >
-                      <label>
-                        Connection
-                        <select
-                          name="connection"
-                          defaultValue={row.connection ?? ""}
-                        >
-                          <option value="">Unassigned</option>
-                          {connections.map((c) => (
-                            <option key={c} value={c}>
-                              {label(c)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Responsible head email
-                        <input
-                          type="email"
-                          name="head"
-                          defaultValue={row.head?.email}
-                        />
-                      </label>
-                      <label>
-                        Conversion
-                        <select name="conversion" defaultValue={row.conversion}>
-                          {conversions.map((c) => (
-                            <option key={c} value={c}>
-                              {label(c)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      {admin && (
-                        <label>
-                          Demo fee (₹)
-                          <input
-                            name="fee"
-                            type="number"
-                            min={0}
-                            required
-                            defaultValue={row.fee}
-                          />
-                        </label>
-                      )}
-                    </SessionForm>
-                  </details>
-                )}
-                {(admin ||
-                  (coach && !heldOff && !(demo && row.feedbackLocked))) &&
-                  !heldOff && (
-                    <details>
-                      <summary className="cursor-pointer font-medium">
-                        {done
-                          ? demo && coach
-                            ? "Edit feedback"
-                            : "Review / correct attendance"
-                          : "Mark attendance"}
-                      </summary>
-                      <SessionForm
-                        action="attendance"
-                        id={row.id}
-                        version={row.version}
-                        feedback={demo ? (row.feedback ?? "") : undefined}
-                        attendance={row.attendance}
-                        freeze={coach && done}
-                      >
-                        {!demo &&
-                          row.participants.map((p) => (
-                            <label key={p.studentId}>
-                              {p.student.name}
-                              <select
-                                name={"mark-" + p.studentId}
-                                required
-                                defaultValue={
-                                  p.present == null
-                                    ? ""
-                                    : p.present
-                                      ? "present"
-                                      : "absent"
-                                }
-                              >
-                                <option value="">Choose attendance</option>
-                                <option value="present">Present</option>
-                                <option value="absent">Absent</option>
-                              </select>
-                            </label>
-                          ))}
-                      </SessionForm>
-                    </details>
-                  )}
               </>
             )}
           </article>

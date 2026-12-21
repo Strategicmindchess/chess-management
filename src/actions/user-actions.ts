@@ -11,14 +11,15 @@ import {
 import type { ActionResult } from "@/lib/types";
 
 /**
- * Admin-only: creates a Coach (TEACHER) or Student account.
+ * Creates a Coach (TEACHER) or Student account. Admins can create any role;
+ * Coordinators can only add Students (new members), for their sales list.
  * Server Actions are reachable directly, so authorization is re-checked here
- * even though the UI only exposes this to Admins.
+ * even though the UI only exposes this per role.
  */
 export async function createStaffUser(
   input: CreateStaffUserInput,
 ): Promise<ActionResult> {
-  await requireRole(["ADMIN"]);
+  const user = await requireRole(["ADMIN", "COORDINATOR"]);
 
   const parsed = createStaffUserSchema.safeParse(input);
   if (!parsed.success) {
@@ -26,6 +27,10 @@ export async function createStaffUser(
       success: false,
       error: parsed.error.issues[0]?.message ?? "Invalid input.",
     };
+  }
+
+  if (user.role === "COORDINATOR" && parsed.data.role !== "STUDENT") {
+    return { success: false, error: "Coordinators can only add members." };
   }
 
   const {
@@ -92,6 +97,7 @@ export async function createStaffUser(
 
   revalidatePath("/admin/users");
   revalidatePath("/admin/batches");
+  revalidatePath("/coordinator/members");
   return { success: true };
 }
 

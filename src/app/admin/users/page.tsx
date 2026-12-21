@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { CreateUserButton } from "@/components/admin/create-user-dialog";
 import { UsersTable } from "@/components/admin/users-table";
+import { MEMBER_WHERE } from "@/lib/members";
 
 export const metadata: Metadata = { title: "Coaches & Students · SMC CRM" };
 
@@ -41,10 +42,12 @@ export default async function AdminUsersPage({
       : { role: memberView ? Role.STUDENT : activeTab, emailVerified: true };
 
   if (memberView) {
-    whereClause.OR = [
-      { studentProfile: { is: null } },
-      { studentProfile: { is: { enrollments: { none: {} } } } },
-    ];
+    whereClause.OR = MEMBER_WHERE.OR;
+  } else if (activeTab === Role.STUDENT) {
+    // Students = batch-enrolled only; un-batched signups are Members.
+    whereClause.studentProfile = { is: { enrollments: { some: {} } } };
+  } else if (activeTab === "ALL") {
+    whereClause.NOT = MEMBER_WHERE;
   }
 
   if (query) {

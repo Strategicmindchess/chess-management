@@ -17,7 +17,14 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 
-export function CreateUserButton() {
+export function CreateUserButton({
+  fixedRole,
+  label = 'New account',
+}: {
+  /** Lock creation to one role and hide the role picker, e.g. for Coordinators adding members. */
+  fixedRole?: 'STUDENT';
+  label?: string;
+} = {}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -25,15 +32,16 @@ export function CreateUserButton() {
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus className="h-4 w-4" />
-        New account
+        {label}
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Create an account"
+        title={fixedRole ? 'Add a member' : 'Create an account'}
         description="They can sign in immediately with the password you set below."
       >
         <CreateUserForm
+          fixedRole={fixedRole}
           onSuccess={() => {
             setOpen(false);
             router.refresh();
@@ -44,7 +52,13 @@ export function CreateUserButton() {
   );
 }
 
-function CreateUserForm({ onSuccess }: { onSuccess: () => void }) {
+function CreateUserForm({
+  fixedRole,
+  onSuccess,
+}: {
+  fixedRole?: 'STUDENT';
+  onSuccess: () => void;
+}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -53,10 +67,11 @@ function CreateUserForm({ onSuccess }: { onSuccess: () => void }) {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(createStaffUserSchema),
-    defaultValues: { name: '', email: '', phone: '', password: '', role: 'STUDENT' },
+    defaultValues: { name: '', email: '', phone: '', password: '', role: fixedRole ?? 'STUDENT' },
   });
 
-  const role = useWatch({ control, name: 'role' });
+  const watchedRole = useWatch({ control, name: 'role' });
+  const role = fixedRole ?? watchedRole;
 
   async function onSubmit(values: CreateStaffUserInput) {
     setServerError(null);
@@ -70,15 +85,19 @@ function CreateUserForm({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <div>
-        <Label htmlFor="role">Role <span className="text-red-500 ml-0.5">*</span></Label>
-        <Select id="role" {...register('role')}>
-          <option value="STUDENT">Student</option>
-          <option value="COORDINATOR">Sales Coordinator</option>
-          <option value="TEACHER">Coach</option>
-        </Select>
-        <FieldError message={errors.role?.message} />
-      </div>
+      {fixedRole ? (
+        <input type="hidden" {...register('role')} value={fixedRole} />
+      ) : (
+        <div>
+          <Label htmlFor="role">Role <span className="text-red-500 ml-0.5">*</span></Label>
+          <Select id="role" {...register('role')}>
+            <option value="STUDENT">Student</option>
+            <option value="COORDINATOR">Sales Coordinator</option>
+            <option value="TEACHER">Coach</option>
+          </Select>
+          <FieldError message={errors.role?.message} />
+        </div>
+      )}
       <div>
         <Label htmlFor="name">Full name <span className="text-red-500 ml-0.5">*</span></Label>
         <Input id="name" {...register('name')} placeholder="e.g. Aditi Sharma" />

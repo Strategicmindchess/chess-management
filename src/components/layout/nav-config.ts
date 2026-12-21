@@ -49,7 +49,10 @@ export interface NavSection {
 }
 
 export const NAV_SECTIONS: Record<Role, NavSection[]> = {
-  [Role.COORDINATOR]: [{ title: "Sales", items: [{ href: "/coordinator", label: "Demo Management", icon: CalendarDays }] }],
+  [Role.COORDINATOR]: [{ title: "Sales", items: [
+    { href: "/coordinator", label: "Demo Management", icon: CalendarDays },
+    { href: "/coordinator/members", label: "Members", icon: Users },
+  ] }],
   [Role.ADMIN]: [
     {
       title: "Main",
