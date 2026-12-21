@@ -1,6 +1,5 @@
-import { requireRole } from "@/lib/dal";
+import { requireEnrolledStudent } from "@/lib/dal";
 import { requireBatchStudent } from "@/lib/member";
-import { Role } from "@/lib/enums";
 import { getStudentAssignments } from "@/actions/assignment-actions";
 import { StudentAssignmentsClient } from "./student-assignments-client";
 import { AlertCircle } from "lucide-react";
@@ -13,7 +12,7 @@ export const metadata = {
 };
 
 export default async function StudentAssignmentsPage() {
-  const user = await requireRole([Role.STUDENT]);
+  const user = await requireEnrolledStudent();
   await requireBatchStudent(user.id);
 
   // Load ONLY uncompleted (PENDING) assignments initially, 10 items for maximum speed!

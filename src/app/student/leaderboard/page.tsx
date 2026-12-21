@@ -1,13 +1,12 @@
 import { StudentLeaderboardClient } from "./student-leaderboard-client";
-import { requireRole } from "@/lib/dal";
-import { Role } from "@/lib/enums";
+import { requireEnrolledStudent } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 
 export const dynamic = 'force-dynamic';
 
 export default async function StudentLeaderboardPage() {
-  const user = await requireRole([Role.STUDENT]);
+  const user = await requireEnrolledStudent();
   const student = await prisma.studentProfile.findUnique({
     where: { userId: user.id },
     select: { enrollments: { select: { id: true }, take: 1 } },
