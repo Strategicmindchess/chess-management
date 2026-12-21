@@ -29,8 +29,8 @@ export default function GlobalError({
           Please try again or return to the home page.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 w-full">
-          <Button 
-            onClick={() => reset()} 
+          <Button
+            onClick={() => reset()}
             className="w-full"
             variant="primary"
           >
@@ -42,6 +42,9 @@ export default function GlobalError({
             </Button>
           </Link>
         </div>
+        <a href="/api/auth/clear-session" className="mt-3 text-sm text-slate-500 underline hover:text-slate-700">
+          Log out
+        </a>
       </div>
     </div>
   );
