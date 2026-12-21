@@ -806,6 +806,10 @@ export async function tournamentView(tournamentId: string, viewerUserId: string,
         rounds: r.rounds.map((x) => ({ round: x.round, result: x.result, colour: x.colour, opponent: nameOf(x.opponentId) })),
         /** Performance rating over the games actually played (null before the first game). */
         performance: performanceRating(played),
+        /** Games actually played over the board (byes and no-shows don't count). */
+        gamesPlayed: played.length,
+        /** Share of those games won, in % (null before the first game). */
+        winRate: played.length ? Math.round((100 * played.filter((x) => x.score === 1).length) / played.length) : null,
       };
     }),
     games: games.map((g) => ({

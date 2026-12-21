@@ -498,3 +498,16 @@ main input:focus, main select:focus, main textarea:focus {
   max-width: max(260px, min(var(--board-max, 640px), calc(100dvh - var(--board-chrome, 300px))));
   margin-inline: auto;
 }
+
+/* Tournament podium: the gold trophy rises and glows when results show. */
+@keyframes smc-trophy-pop {
+  0% { transform: translateY(18px) scale(0.85); opacity: 0; }
+  60% { transform: translateY(-4px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes smc-trophy-glow {
+  0%, 100% { filter: drop-shadow(0 8px 10px rgba(90, 58, 36, 0.25)) drop-shadow(0 0 0 rgba(244, 196, 48, 0)); }
+  50% { filter: drop-shadow(0 8px 10px rgba(90, 58, 36, 0.25)) drop-shadow(0 0 14px rgba(244, 196, 48, 0.55)); }
+}
+.smc-trophy-pop { animation: smc-trophy-pop 0.7s ease-out both, smc-trophy-glow 2.4s ease-in-out 0.7s 3; }
+@media (prefers-reduced-motion: reduce) { .smc-trophy-pop { animation: none; } }

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Crown, Eye, Swords, Users } from "lucide-react";
+import { ArrowLeft, Eye, Swords, Users } from "lucide-react";
 import { TournamentChat } from "@/components/tournaments/tournament-chat";
+import { Celebration } from "@/components/tournaments/celebration";
+import { Trophy } from "@/components/tournaments/trophy";
 import { TournamentGame, resultText } from "@/components/tournaments/tournament-game";
 import { fmtCountdown, fmtIST } from "@/components/tournaments/tournament-lobby";
 import { disqualifyPlayerAction, joinTournamentAction, setGameResultAction, withdrawTournamentAction } from "@/actions/tournament-actions";
@@ -42,6 +44,15 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
   const [round, setRound] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const [now, setNow] = useState(0);
+  // The winners' confetti plays once per visit for each tournament.
+  const celebrateKey = `smc-celebrated-${id}`;
+  const [celebrated] = useState(() => {
+    try {
+      return window.sessionStorage.getItem(celebrateKey) === "1";
+    } catch {
+      return false;
+    }
+  });
   const offset = useRef(0);
   const versionRef = useRef(-1);
 
@@ -121,6 +132,8 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
   const roundGames = view.games.filter((g) => g.round === shownRound).sort((a, b) => a.board - b.board);
   const ranked = view.standings.filter((s) => s.rank > 0);
   const podium = t.status === "FINISHED" ? ranked.slice(0, 3) : [];
+  // Confetti once per visit, while the results are fresh (first 2 hours).
+  const celebrate = t.status === "FINISHED" && !!t.finishedAt && now - Date.parse(t.finishedAt) < 2 * 3600_000 && !celebrated;
 
   return (
     <div className={cls ? "space-y-4" : "mx-auto max-w-6xl space-y-5"}>
@@ -235,32 +248,47 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
         </div>
       )}
 
+      {podium.length > 0 && celebrate && <Celebration storageKey={celebrateKey} />}
       {podium.length > 0 && (
-        <div className="smc-card p-5" data-testid="podium">
-          <h2 className="smc-serif mb-4 flex items-center gap-2 text-xl font-bold">
-            <Crown className="h-5 w-5 text-[#c8952e]" /> Winners
-          </h2>
-          <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
+        <div className="smc-card overflow-hidden bg-gradient-to-b from-[#fffaf0] to-[#fbf3e4] p-4 sm:p-6" data-testid="podium">
+          <h2 className="smc-serif text-center text-2xl font-bold text-[#a77a1c] sm:text-3xl">{t.name}</h2>
+          <p className="mb-4 text-center text-xs font-semibold uppercase tracking-widest text-[#7a6e62]">Winners</p>
+          <div className="grid grid-cols-[1fr_1.15fr_1fr] items-end gap-1 sm:grid-cols-3 sm:gap-6">
             {[podium[1], podium[0], podium[2]].map((p, i) => {
               if (!p) return <div key={i} />;
-              const place = p.rank;
+              const place = p.rank as 1 | 2 | 3;
               const m = MEDALS[place - 1];
-              const h = place === 1 ? "h-24 sm:h-28" : place === 2 ? "h-16 sm:h-20" : "h-12 sm:h-16";
+              const first = place === 1;
               return (
-                <div key={p.id} className="flex flex-col items-center text-center" data-testid={`podium-${place}`}>
-                  <div className={`mb-1.5 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-b ${m.disc} text-lg font-black text-white shadow-md ring-2 ring-white sm:h-12 sm:w-12`} title={`${m.label} medal`}>
-                    {place}
-                  </div>
-                  <p className={`text-[10px] font-bold uppercase tracking-widest ${m.text}`}>{m.label}</p>
-                  <p className="w-full truncate text-sm font-bold text-[#1a1714] sm:text-base">{p.name}</p>
-                  <p className="text-xs font-semibold text-[#3a2210]">
-                    {scoreText(p.score)} / {t.rounds} pts
+                <div key={p.id} className={`flex flex-col items-center text-center ${first ? "" : "pb-1"}`} data-testid={`podium-${place}`}>
+                  <Trophy place={place} className={`${first ? "w-24 sm:w-36" : "w-16 sm:w-24"} drop-shadow-[0_8px_10px_rgba(90,58,36,0.25)] ${first ? "smc-trophy-pop" : ""}`} />
+                  <p className={`mt-1 text-[10px] font-bold uppercase tracking-widest ${m.text}`}>{m.label}</p>
+                  <p className={`line-clamp-2 w-full break-words font-bold leading-tight text-[#1a1714] ${first ? "text-[15px] sm:text-xl" : "text-[13px] sm:text-base"}`} title={p.name}>
+                    {p.name}
                   </p>
-                  <p className="text-[11px] text-[#7a6e62]">
-                    {p.performance !== null && <span title="Performance rating">Perf {p.performance}</span>}
-                    {p.points !== null && ` · +${p.points} LB`}
-                  </p>
-                  <div className={`mt-2 w-full ${h} rounded-t-xl bg-gradient-to-b ${m.disc} opacity-90 shadow-inner`} />
+                  <dl className={`mt-1.5 grid w-full max-w-[190px] grid-cols-[1fr_auto] gap-x-1 gap-y-0.5 text-left sm:gap-x-2 ${first ? "text-[11px] sm:text-sm" : "text-[10.5px] sm:text-[13px]"}`}>
+                    <dt className="text-[#7a6e62]">Score</dt>
+                    <dd className="font-bold text-[#1a1714]">{scoreText(p.score)}/{t.rounds}</dd>
+                    {p.performance !== null && (
+                      <>
+                        <dt className="text-[#7a6e62]"><span className="sm:hidden">Perf.</span><span className="hidden sm:inline">Performance</span></dt>
+                        <dd className="font-bold text-[#1a1714]">{p.performance}</dd>
+                      </>
+                    )}
+                    <dt className="text-[#7a6e62]"><span className="sm:hidden">Games</span><span className="hidden sm:inline">Games played</span></dt>
+                    <dd className="font-bold text-[#1a1714]">{p.gamesPlayed}</dd>
+                    {p.winRate !== null && (
+                      <>
+                        <dt className="text-[#7a6e62]">Win rate</dt>
+                        <dd className="font-bold text-[#1a1714]">{p.winRate}%</dd>
+                      </>
+                    )}
+                  </dl>
+                  {p.points !== null && (
+                    <p className={`mt-2 rounded-full bg-gradient-to-b ${m.disc} px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm sm:text-xs`} title="Leaderboard points won">
+                      +{p.points} LB points
+                    </p>
+                  )}
                 </div>
               );
             })}
