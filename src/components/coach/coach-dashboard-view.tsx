@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, BarChart3, CalendarDays, CheckCircle2, Clock, Headphones, Info, Layers, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarDays, CheckCircle2, Clock, Headphones, Info, Layers, Puzzle as PuzzleIcon, ShieldCheck, Swords, Users } from "lucide-react";
 import { DashboardNotifyDialog } from "@/components/coach/dashboard-notify-dialog";
 import { CoachLeaderboardPodium, type PodiumCoach } from "@/components/coach/coach-leaderboard-podium";
+import { DashboardPuzzleCard } from "@/components/student/dashboard-puzzle-card";
+import type { DashboardPuzzle } from "@/lib/puzzles/dashboard";
 
 export type CoachDashboardProps = {
   greeting: string;
@@ -17,10 +19,12 @@ export type CoachDashboardProps = {
   formattedClasses: any[];
   /** The "Today's Classes" card (server component that loads its own data). */
   classesSlot: ReactNode;
+  /** The coach's next puzzle (null if it could not be loaded: the card then just links to Puzzles). */
+  puzzleCard: DashboardPuzzle | null;
 };
 
 export function CoachDashboardView({
-  greeting, firstName, dateLabel, summary, podium, quality, penaltyCount, penaltyTotal, formattedClasses, classesSlot,
+  greeting, firstName, dateLabel, summary, podium, quality, penaltyCount, penaltyTotal, formattedClasses, classesSlot, puzzleCard,
 }: CoachDashboardProps) {
   const total = summary.totalStudents || 0;
   const pct = total > 0 ? Math.round((summary.completedAll / total) * 100) : 0;
@@ -152,6 +156,36 @@ export function CoachDashboardView({
           className="flex items-center justify-center gap-3 rounded-2xl border-2 border-[#1a1714]/70 bg-white px-6 py-4 text-[16px] font-bold text-[#1a1714] transition hover:bg-[#f8f1e6]"
         >
           <Headphones className="h-6 w-6" /> Contact Support
+        </Link>
+      </div>
+
+      {/* Puzzles and tournaments */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        {puzzleCard ? (
+          <DashboardPuzzleCard levels={puzzleCard.levels} initialPuzzle={puzzleCard.puzzle} enabled={puzzleCard.enabled} base="/teacher" />
+        ) : (
+          <Link href="/teacher/puzzles" className="smc-card group flex items-center gap-4 !rounded-[22px] p-5" data-testid="coach-puzzles-link">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#fbe8c4] text-[#3a2210]">
+              <PuzzleIcon className="h-7 w-7" fill="currentColor" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="smc-serif text-[22px] font-bold leading-tight">Solve Puzzles</h3>
+              <p className="text-[14px] text-[#4a4038]">Train tactics and climb the puzzle leaderboard</p>
+            </div>
+            <ArrowRight className="h-5 w-5 shrink-0 text-[#a87412]" />
+          </Link>
+        )}
+        <Link href="/teacher/tournaments" className="smc-card group flex items-center gap-4 !rounded-[22px] p-5 transition hover:-translate-y-0.5">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#2a1d14] text-[#f3d27a]">
+            <Swords className="h-7 w-7" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="smc-serif text-[22px] font-bold leading-tight">Tournaments</h3>
+            <p className="text-[14px] text-[#4a4038]">Rapid every Tuesday and Blitz every Wednesday, 9:00 PM. Join and play on the SMC board.</p>
+          </div>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5">
+            <ArrowRight className="h-5 w-5" />
+          </span>
         </Link>
       </div>
 

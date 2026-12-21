@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/dal";
+import { requireEnrolledStudent } from "@/lib/dal";
 import { requireBatchStudent } from "@/lib/member";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
@@ -8,7 +8,7 @@ import { StudentProfileTabs } from "./student-profile-tabs";
 export const dynamic = "force-dynamic";
 
 export default async function StudentProfilePage() {
-  const userBase = await requireRole([Role.STUDENT]);
+  const userBase = await requireEnrolledStudent();
   await requireBatchStudent(userBase.id);
 
   const userWithProfile = await prisma.user.findUniqueOrThrow({

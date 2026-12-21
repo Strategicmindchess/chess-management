@@ -10,6 +10,7 @@ import "chessground/assets/chessground.base.css";
 import "chessground/assets/chessground.brown.css";
 import "chessground/assets/chessground.cburnett.css";
 import { BOARD_FLIP_EVENT, boardThemeClass, useBoardTheme } from "@/components/chess/board-theme";
+import { pieceCount, playMoveSound } from "@/lib/chess-sound";
 
 /** The starting position: shown whenever a board has nothing else to show. */
 export const START_BOARD_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
@@ -79,9 +80,22 @@ export const PuzzleBoard = forwardRef<
     return flipped.current ? opposite(o) : o;
   };
 
+  // The position shown last, to play a move sound when a new move arrives.
+  const shown = useRef<{ fen: string; last: string } | null>(null);
+
   const apply = (s: BoardState) => {
     const a = api.current;
     if (!a) return;
+    const last = s.lastMove ? s.lastMove.join("") : "";
+    const prev = shown.current;
+    if (!viewOnlyRef.current && prev && last && last !== prev.last && s.fen.split(" ")[0] !== prev.fen.split(" ")[0]) {
+      playMoveSound(pieceCount(s.fen) < pieceCount(prev.fen));
+    }
+    // Arrows and circles the player drew stay until the position changes
+    // (chessground would otherwise wipe them on every refresh).
+    const samePosition = !!prev && s.fen.split(" ")[0] === prev.fen.split(" ")[0];
+    const drawn = samePosition ? a.state.drawable.shapes : [];
+    shown.current = { fen: s.fen, last };
     const premoveSide = premovesRef.current && !s.movableColor ? s.premoveColor : undefined;
     // Nothing may move (puzzle over, review): forget any queued premove.
     if (!s.movableColor && !premoveSide) a.cancelPremove();
@@ -95,6 +109,7 @@ export const PuzzleBoard = forwardRef<
       // Keep a piece the player picked up while waiting (it becomes a premove/move).
       ...(premoveSide ? {} : { selected: undefined }),
     });
+    if (drawn.length) a.setShapes(drawn);
     a.setAutoShapes(s.shapes ?? []);
     // Our turn again: play the queued premove, if it is legal now.
     if (s.movableColor && premovesRef.current) a.playPremove();
@@ -113,7 +128,9 @@ export const PuzzleBoard = forwardRef<
       draggable: { showGhost: true },
       // Phones: dragging a piece must not scroll the page (keeps the board steady).
       blockTouchScroll: !viewOnlyRef.current,
-      drawable: { enabled: false, visible: true },
+      // Right-click and drag to draw arrows, right-click a square for a circle
+      // (Shift/Ctrl/Alt change the colour); a normal click clears them.
+      drawable: { enabled: !viewOnlyRef.current, visible: true, eraseOnClick: true },
       events: { select: (key) => onSelectRef.current?.(key) },
       movable: { free: false, showDests: true, color: undefined, events: { after: (from, to, meta) => onMoveRef.current?.(from, to, !!meta?.premove) } },
     });

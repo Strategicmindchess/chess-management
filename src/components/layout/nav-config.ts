@@ -209,7 +209,6 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       title: "Learning Portal",
       items: [
         { href: "/student", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/student/demos", label: "My Demos", icon: CalendarDays },
         { href: "/student/my-classes", label: "My Classroom", icon: CalendarDays, batchOnly: true },
         { href: "/student/assignments", label: "Assignments", icon: GraduationCap, batchOnly: true },
         { href: "/student/courses", label: "Courses", icon: PlaySquare },

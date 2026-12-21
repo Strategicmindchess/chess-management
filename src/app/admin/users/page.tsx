@@ -36,18 +36,18 @@ export default async function AdminUsersPage({
   const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const take = 20;
 
+  // A student counts as a student only once enrolled in a batch; sign-ups
+  // without a batch are members and are listed only under "New Members".
+  const enrolled = { studentProfile: { is: { enrollments: { some: {} } } } };
   const whereClause: import("@/generated/prisma/client").Prisma.UserWhereInput =
     activeTab === "ALL"
-      ? { role: { in: [Role.TEACHER, Role.STUDENT, Role.COORDINATOR] }, emailVerified: true }
-      : { role: memberView ? Role.STUDENT : activeTab, emailVerified: true };
+      ? { emailVerified: true, OR: [{ role: { in: [Role.TEACHER, Role.COORDINATOR] } }, { role: Role.STUDENT, ...enrolled }] }
+      : activeTab === Role.STUDENT
+        ? { role: Role.STUDENT, emailVerified: true, ...enrolled }
+        : { role: memberView ? Role.STUDENT : activeTab, emailVerified: true };
 
   if (memberView) {
     whereClause.OR = MEMBER_WHERE.OR;
-  } else if (activeTab === Role.STUDENT) {
-    // Students = batch-enrolled only; un-batched signups are Members.
-    whereClause.studentProfile = { is: { enrollments: { some: {} } } };
-  } else if (activeTab === "ALL") {
-    whereClause.NOT = MEMBER_WHERE;
   }
 
   if (query) {

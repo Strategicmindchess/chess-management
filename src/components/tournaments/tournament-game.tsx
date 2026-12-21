@@ -131,11 +131,19 @@ export function TournamentGame({ gameId, onFinished }: { gameId: string; onFinis
 
   const post = useCallback(
     async (body: Record<string, string>) => {
-      const r = await fetch(`/api/tournaments/games/${gameId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      let r: Response;
+      try {
+        r = await fetch(`/api/tournaments/games/${gameId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch {
+        // No connection (weak signal): put the board back to the real position.
+        setError("Connection problem — check your internet. Your clock keeps running.");
+        void load();
+        return;
+      }
       const j = await r.json().catch(() => ({}));
       if (j.state) accept(j.state);
       if (j.error) setError(j.error);

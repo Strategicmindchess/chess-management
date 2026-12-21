@@ -1,18 +1,24 @@
-import { AcademyDocumentCard } from "@/components/academy-document-card";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, GraduationCap, Gift, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, GraduationCap, Gift, Sparkles, Swords } from "lucide-react";
 import { format } from "date-fns";
+
+/** The next Rapid and Blitz SMC tournaments (null when none is scheduled). */
+export type NextTournaments = { rapid: { id: string; startsAt: string } | null; blitz: { id: string; startsAt: string } | null };
 
 interface Props {
   firstName: string;
+  tournaments?: NextTournaments;
 }
+
+const whenIST = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
 /**
  * Restricted dashboard shown to signed-up users who are not yet enrolled
  * in any batch. Hides Classes, Assignments, and Chocolate Challenge.
  * Surfaces Book Demo, Book Masterclass, and Earn with SMC actions.
  */
-export function MemberDashboard({ firstName }: Props) {
+export function MemberDashboard({ firstName, tournaments }: Props) {
   const actions = [
     {
       title: "Book Your Demo Class",
@@ -100,12 +106,41 @@ export function MemberDashboard({ firstName }: Props) {
         </div>
       </div>
 
-      <AcademyDocumentCard
-        title="SMC Chess Level Assessment"
-        description="Explore the chess level assessment before your demo or masterclass. Open the PDF to view it on your screen, or download a copy."
-        document="level-assessment"
-        featured
-      />
+      {/* SMC tournaments: open to everyone, members too */}
+      <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#2a1d14] to-[#4a2f1b] p-5 text-white shadow-md sm:p-6" data-testid="member-tournaments">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#c8952e]">
+              <Swords className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="text-xl font-bold !text-white sm:text-2xl">SMC Weekly Tournaments</h2>
+              <p className="mt-0.5 text-sm text-[#f1dfbd]">Play every week on the SMC board, open to everyone. No other account needed.</p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {[
+              { label: "Rapid 8+0", day: "Tuesdays, 9:00 PM", t: tournaments?.rapid ?? null },
+              { label: "Blitz 3+1", day: "Wednesdays, 9:00 PM", t: tournaments?.blitz ?? null },
+            ].map((b) => (
+              <Link
+                key={b.label}
+                href={b.t ? `/student/tournaments/${b.t.id}` : "/student/tournaments"}
+                className="flex items-center justify-between gap-3 rounded-xl bg-[#f3d27a] px-4 py-2.5 text-[#2a1d14] transition hover:bg-[#f7de98] sm:min-w-[190px]"
+              >
+                <span>
+                  <span className="block text-sm font-bold">Join {b.label}</span>
+                  <span className="block text-xs text-[#5a3a24]">{b.t ? whenIST(b.t.startsAt) : b.day}</span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
+              </Link>
+            ))}
+            <Link href="/student/tournaments" className="flex items-center justify-center rounded-xl border border-[#f3d27a]/60 px-4 py-2.5 text-sm font-semibold text-[#f3d27a] hover:bg-white/10">
+              All tournaments
+            </Link>
+          </div>
+        </div>
+      </div>
 
       {/* Action cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

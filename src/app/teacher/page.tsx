@@ -7,6 +7,7 @@ import { TodayBatches, TodayBatchesSkeleton } from "./today-batches";
 import type { PodiumCoach } from "@/components/coach/coach-leaderboard-podium";
 import { CoachDashboardView } from "@/components/coach/coach-dashboard-view";
 import { prisma } from "@/lib/prisma";
+import { dashboardPuzzle } from "@/lib/puzzles/dashboard";
 import { getISTDayBounds, getISTCurrentMinutes, TIME_ZONE } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
@@ -36,9 +37,10 @@ export default async function TeacherDashboardPage() {
   const monthStart = fromZonedTime(`${month}-01T00:00:00`, TIME_ZONE);
   const { today, tomorrow } = getISTDayBounds();
 
-  const [reportData, coachProfile] = await Promise.all([
+  const [reportData, coachProfile, puzzleCard] = await Promise.all([
     getAssignmentReport() as Promise<any>,
     prisma.coachProfile.findUnique({ where: { userId: user.id }, select: { id: true } }),
+    safe(dashboardPuzzle(user.id, null), null),
   ]);
   const summary =
     reportData?.success && reportData.summary ? reportData.summary : { totalStudents: 0, completedAll: 0, missing: 0 };
@@ -121,6 +123,7 @@ export default async function TeacherDashboardPage() {
       penaltyCount={penaltyCount}
       penaltyTotal={penaltyTotal}
       formattedClasses={formattedClasses}
+      puzzleCard={puzzleCard}
       classesSlot={
         <Suspense fallback={<TodayBatchesSkeleton />}>
           <TodayBatches coachUserId={user.id} />

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { FlipVertical2 } from "lucide-react";
+import { FlipVertical2, Volume2, VolumeX } from "lucide-react";
+import { SOUND_EVENT, setSoundOn, soundOn } from "@/lib/chess-sound";
 
 /**
  * Board colour options shared by the Puzzles page, the dashboard puzzle card
@@ -74,12 +75,39 @@ export function FlipBoardButton({ className = "" }: { className?: string }) {
   );
 }
 
+/** Turns the move sounds on or off (remembered on this device). */
+export function SoundButton() {
+  const on = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener(SOUND_EVENT, cb);
+      return () => window.removeEventListener(SOUND_EVENT, cb);
+    },
+    soundOn,
+    () => true,
+  );
+  const Icon = on ? Volume2 : VolumeX;
+  return (
+    <button
+      type="button"
+      onClick={() => setSoundOn(!on)}
+      title={on ? "Move sounds on" : "Move sounds off"}
+      aria-label={on ? "Turn move sounds off" : "Turn move sounds on"}
+      aria-pressed={on}
+      data-testid="board-sound"
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#e3d8c9] bg-white text-[#1a1714] transition hover:border-[#c8892a]/60 hover:bg-[#f8f1e6]"
+    >
+      <Icon className="h-4 w-4" />
+    </button>
+  );
+}
+
 /** A Flip button and three small two-tone swatches to pick the board colours. */
 export function BoardThemePicker({ className = "", flip = true }: { className?: string; flip?: boolean }) {
   const [theme, setTheme] = useBoardTheme();
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
       {flip && <FlipBoardButton className="mr-1" />}
+      <SoundButton />
       <div role="radiogroup" aria-label="Board colours" className="flex items-center gap-2">
       <span className="text-[13px] font-semibold text-[#5c5148]">Board</span>
       {BOARD_THEMES.map((t) => (

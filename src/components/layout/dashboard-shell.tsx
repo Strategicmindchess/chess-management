@@ -6,6 +6,7 @@ import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { NavigationProgress } from "./navigation-progress";
 import { PsychologyCoach } from "./psychology-coach";
+import { UpcomingTournamentBar } from "@/components/tournaments/upcoming-bar";
 import type { Role } from "@/lib/enums";
 
 // `role` is a plain string, not the rendered nav items (which reference icon
@@ -56,7 +57,11 @@ export function DashboardShell({
             mobileOpen={mobileSidebarOpen}
             onClose={() => setMobileSidebarOpen(false)}
           />
-          <main className="min-w-0 flex-1 px-5 py-7 sm:px-6 lg:px-5 dark:text-slate-200 z-0">{children}</main>
+          <main className="min-w-0 flex-1 px-5 py-7 sm:px-6 lg:px-5 dark:text-slate-200 z-0">
+            {/* The next SMC tournament, floating at the top for students and coaches. */}
+            {(role === "STUDENT" || role === "TEACHER") && <UpcomingTournamentBar base={role === "STUDENT" ? "/student" : "/teacher"} />}
+            {children}
+          </main>
         </div>
       </div>
     </div>

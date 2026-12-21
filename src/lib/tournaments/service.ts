@@ -721,11 +721,26 @@ export async function listTournaments() {
 
 export type TournamentView = Awaited<ReturnType<typeof tournamentView>>;
 
-export async function tournamentView(tournamentId: string, viewerUserId: string) {
+/**
+ * Performance rating of a tournament (as on Lichess): the average rating of the
+ * opponents actually played, plus 400 × (wins − losses) ÷ games. Byes don't count.
+ */
+export function performanceRating(games: { oppRating: number; score: number }[]): number | null {
+  if (!games.length) return null;
+  const avg = games.reduce((s, g) => s + g.oppRating, 0) / games.length;
+  const diff = games.reduce((s, g) => s + (g.score === 1 ? 1 : g.score === 0 ? -1 : 0), 0);
+  return Math.round(avg + (400 * diff) / games.length);
+}
+
+export async function tournamentView(tournamentId: string, viewerUserId: string, viewerRole = "STUDENT") {
   void tick().catch(() => undefined);
   const t = await prisma.swissTournament.findUnique({ where: { id: tournamentId } });
   if (!t) throw new TournamentError("Tournament not found.");
-  const [{ rows, players, games }, myUsername] = await Promise.all([computeStandings(tournamentId), getTournamentUsername(viewerUserId)]);
+  const [{ rows, players, games }, myUsername, chat] = await Promise.all([
+    computeStandings(tournamentId),
+    getTournamentUsername(viewerUserId),
+    prisma.swissChatMessage.findMany({ where: { tournamentId, deleted: false }, orderBy: { createdAt: "desc" }, take: CHAT_SHOWN }),
+  ]);
   const byId = new Map(players.map((p) => [p.id, p]));
   const me = players.find((p) => p.userId === viewerUserId) ?? null;
   const now = Date.now();
@@ -765,8 +780,14 @@ export async function tournamentView(tournamentId: string, viewerUserId: string)
           bye: myGame && !myGame.blackId ? (myGame.result === "half" ? "half" : "full") : null,
         }
       : null,
+    /** Players (and admins) may write in the chat; everyone can read it. */
+    canChat: viewerRole === "ADMIN" || (!!me && !me.disqualified),
+    chat: chat.reverse().map((m) => ({ id: m.id, name: m.name, role: m.role, text: m.text, at: m.createdAt.toISOString(), mine: m.userId === viewerUserId })),
     standings: rows.map((r) => {
       const p = byId.get(r.id)!;
+      const played = r.rounds
+        .filter((x) => x.opponentId && (x.result === "W" || x.result === "L" || x.result === "D"))
+        .map((x) => ({ oppRating: byId.get(x.opponentId!)?.rating ?? 1500, score: x.result === "W" ? 1 : x.result === "L" ? 0 : 0.5 }));
       return {
         id: r.id,
         rank: r.rank,
@@ -783,6 +804,12 @@ export async function tournamentView(tournamentId: string, viewerUserId: string)
         isMe: p.userId === viewerUserId,
         points: p.studentProfileId && t.status === "FINISHED" && !t.classSessionId && !p.disqualified ? leaderboardPoints(r.score, t.rounds, t.maxPoints) : null,
         rounds: r.rounds.map((x) => ({ round: x.round, result: x.result, colour: x.colour, opponent: nameOf(x.opponentId) })),
+        /** Performance rating over the games actually played (null before the first game). */
+        performance: performanceRating(played),
+        /** Games actually played over the board (byes and no-shows don't count). */
+        gamesPlayed: played.length,
+        /** Share of those games won, in % (null before the first game). */
+        winRate: played.length ? Math.round((100 * played.filter((x) => x.score === 1).length) / played.length) : null,
       };
     }),
     games: games.map((g) => ({
@@ -919,6 +946,69 @@ export async function cancelTournament(id: string, note: string) {
 const WAIT_FOR_COACH = new Date("2100-01-01T00:00:00Z");
 
 /** A mini tournament inside a live class, open for the class to join until the coach starts it. */
+// ─── Chat ────────────────────────────────────────────────────────────────────
+
+const CHAT_SHOWN = 80;
+export const CHAT_MAX_LEN = 200;
+
+/** Write in a tournament's chat: players who joined (not disqualified) and admins. */
+export async function postChat(tournamentId: string, viewer: Viewer, raw: string) {
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!text) throw new TournamentError("Type a message first.");
+  if (text.length > CHAT_MAX_LEN) throw new TournamentError(`Keep messages under ${CHAT_MAX_LEN} characters.`);
+  const [t, player, username] = await Promise.all([
+    prisma.swissTournament.findUnique({ where: { id: tournamentId }, select: { id: true, status: true } }),
+    prisma.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId: viewer.id } }, select: { name: true, disqualified: true } }),
+    getTournamentUsername(viewer.id),
+  ]);
+  if (!t) throw new TournamentError("Tournament not found.");
+  if (t.status === "CANCELLED") throw new TournamentError("This tournament was cancelled.");
+  if (viewer.role !== "ADMIN" && (!player || player.disqualified)) throw new TournamentError("Join the tournament to chat.");
+  // No flooding: one message every 2 seconds, 60 per tournament.
+  const [last, count] = await Promise.all([
+    prisma.swissChatMessage.findFirst({ where: { tournamentId, userId: viewer.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+    prisma.swissChatMessage.count({ where: { tournamentId, userId: viewer.id } }),
+  ]);
+  if (last && Date.now() - last.createdAt.getTime() < 2000) throw new TournamentError("Slow down a little.");
+  if (count >= 60) throw new TournamentError("You have sent the most messages allowed in this tournament.");
+  await prisma.swissChatMessage.create({
+    data: { tournamentId, userId: viewer.id, name: player?.name ?? username ?? viewer.name, role: viewer.role, text },
+  });
+  await bumpTournament(tournamentId);
+}
+
+/** Admin: hide a chat message. */
+export async function deleteChat(messageId: string) {
+  const m = await prisma.swissChatMessage.update({ where: { id: messageId }, data: { deleted: true }, select: { tournamentId: true } });
+  await bumpTournament(m.tournamentId);
+}
+
+// ─── Next tournament (the floating bar in the portals) ──────────────────────
+
+/** The next open tournament (running, or the soonest scheduled one), and whether the viewer is in it. */
+export async function nextTournament(userId: string) {
+  const t =
+    (await prisma.swissTournament.findFirst({ where: { status: "RUNNING", classSessionId: null }, orderBy: { startsAt: "asc" } })) ??
+    (await prisma.swissTournament.findFirst({ where: { status: "SCHEDULED", classSessionId: null, startsAt: { gt: new Date(Date.now() - 60_000) } }, orderBy: { startsAt: "asc" } }));
+  if (!t) return null;
+  const [players, me] = await Promise.all([
+    prisma.swissPlayer.count({ where: { tournamentId: t.id, withdrawn: false, disqualified: false } }),
+    prisma.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId: t.id, userId } }, select: { withdrawn: true, disqualified: true } }),
+  ]);
+  return {
+    id: t.id,
+    name: t.name,
+    kind: t.kind,
+    timeControl: t.timeControl,
+    rounds: t.rounds,
+    status: t.status,
+    startsAt: t.startsAt.toISOString(),
+    players,
+    joined: !!me && !me.withdrawn && !me.disqualified,
+    serverNow: Date.now(),
+  };
+}
+
 export async function createClassTournament(input: { classSessionId: string; name: string; timeControl: string; rounds: number; createdByUserId: string }) {
   const tc = parseTimeControl(input.timeControl);
   if (!tc) throw new TournamentError("Time control must look like 3+2 or 5+0.");

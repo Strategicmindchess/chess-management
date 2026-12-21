@@ -1,13 +1,12 @@
-import { requireRole } from "@/lib/dal";
+import { requireEnrolledStudent } from "@/lib/dal";
 import { requireBatchStudent } from "@/lib/member";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getStudentDashboardData } from "@/actions/dashboard-actions";
 import { ClassSessionCard } from "@/components/dashboard/class-session-card";
 
 export default async function StudentUpcomingClassesPage() {
-  const user = await requireRole([Role.STUDENT]);
+  const user = await requireEnrolledStudent();
   await requireBatchStudent(user.id);
 
   const studentProfile = await prisma.studentProfile.findUnique({

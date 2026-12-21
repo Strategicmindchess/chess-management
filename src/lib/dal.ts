@@ -74,6 +74,17 @@ export const getCurrentUser = cache(async () => {
  * Guards a Server Component/Server Action/Route Handler so that only the
  * given roles may proceed. Anyone else is redirected to their own dashboard.
  */
+/**
+ * Student pages that only make sense inside a batch (classes, assignments,
+ * leaderboard, passport, certificates). Members (signed up, no batch yet)
+ * are sent back to their member dashboard.
+ */
+export async function requireEnrolledStudent() {
+  const user = await requireRole([Role.STUDENT]);
+  if (!user.hasBatch) redirect(ROLE_HOME_PATH[Role.STUDENT]);
+  return user;
+}
+
 export async function requireRole<T extends Role>(allowedRoles: readonly T[]) {
   const user = await getCurrentUser();
 
