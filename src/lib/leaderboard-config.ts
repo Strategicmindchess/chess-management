@@ -14,7 +14,7 @@ export const LEADERBOARD_CONFIG = {
   CACHE_TTL_SECONDS: parseInt(process.env.LEADERBOARD_CACHE_TTL ?? '86400', 10),
 
   /** Secret for the webhook/cron refresh endpoint */
-  REFRESH_SECRET: process.env.LEADERBOARD_REFRESH_SECRET ?? 'change-me-in-env',
+  REFRESH_SECRET: process.env.LEADERBOARD_REFRESH_SECRET ?? '' /* unset = nobody can use the link */,
 
   /** Leaderboard recalculation mode */
   LEADERBOARD_MODE: (process.env.LEADERBOARD_MODE ?? 'daily') as

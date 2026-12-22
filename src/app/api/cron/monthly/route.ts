@@ -4,10 +4,15 @@ import { logger } from '@/lib/logger';
 import { JOB_NAMES } from '@/lib/leaderboard-config';
 import { startOfMonth, endOfMonth } from 'date-fns';
 import { toDate } from 'date-fns-tz';
+import { canRunCron } from '@/lib/api-access';
 import { withLogging } from "../../../../lib/api-logger";
 
 const TIMEZONE = 'Asia/Kolkata';
 export let GET = withLogging(async function(req: Request) {
+    if (!(await canRunCron(req))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     try {
     const now = toDate(new Date(), { timeZone: TIMEZONE });
     const mStart = startOfMonth(now).toISOString();

@@ -98,7 +98,7 @@ export function ProfileForm({
       <div className="flex items-center gap-6 pb-6 border-b border-slate-100 dark:border-slate-800">
         <div className="relative h-20 w-20 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
           {avatarUrl ? (
-            <Image src={avatarUrl} alt="Avatar" fill className="object-cover" />
+            <Image src={avatarUrl} alt="Avatar" fill unoptimized className="object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-slate-400">
               <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">

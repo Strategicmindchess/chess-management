@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { LEADERBOARD_CONFIG, JOB_NAMES } from '@/lib/leaderboard-config';
 import { prisma } from '@/lib/prisma';
 import { getCurrentPeriod } from '@/lib/leaderboard-period';
+import { secretMatches } from '@/lib/api-access';
 import { withLogging } from "../../../../lib/api-logger";
 
 export let POST = withLogging(async function(req: NextRequest) {
@@ -19,7 +20,7 @@ export let POST = withLogging(async function(req: NextRequest) {
     };
 
     // Auth check
-    if (secret !== LEADERBOARD_CONFIG.REFRESH_SECRET) {
+    if (!secretMatches(secret, LEADERBOARD_CONFIG.REFRESH_SECRET)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -111,7 +112,7 @@ export let POST = withLogging(async function(req: NextRequest) {
     });
 export let GET = withLogging(async function(req: NextRequest) {
     const secret = req.nextUrl.searchParams.get('secret');
-    if (secret !== LEADERBOARD_CONFIG.REFRESH_SECRET) {
+    if (!secretMatches(secret, LEADERBOARD_CONFIG.REFRESH_SECRET)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
