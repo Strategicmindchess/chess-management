@@ -124,12 +124,14 @@ export type MoveOutcome =
 /**
  * Plays `uci` for the side to move at time `now`. If that side's time had
  * already run out, the move is refused and `flagged` says how the game ends.
+ * `position` is the game's position if the caller already has it set up (it
+ * saves replaying the whole game); a legal move is played on it.
  */
-export function applyMove(g: ClockGame, uci: string, now: number, incrementMs: number): MoveOutcome {
+export function applyMove(g: ClockGame, uci: string, now: number, incrementMs: number, position?: Chess): MoveOutcome {
   if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return { ok: false, error: "Invalid move." };
   const flag = checkFlag(g, now);
   if (flag) return { ok: false, error: "Time is up.", flagged: flag };
-  const c = replay(g.moves);
+  const c = position ?? replay(g.moves);
   let san: string;
   try {
     san = c.move(uciParts(uci)).san;
@@ -172,7 +174,10 @@ export function sanList(moves: string[]): string[] {
 }
 
 export function toPgn(moves: string[], headers: Record<string, string>): string {
-  const sans = sanList(moves);
+  return pgnFromSan(sanList(moves), headers);
+}
+
+export function pgnFromSan(sans: string[], headers: Record<string, string>): string {
   const head = Object.entries(headers).map(([k, v]) => `[${k} "${v.replace(/"/g, "'")}"]`).join("\n");
   const body = sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${s}` : s)).join(" ");
   return `${head}\n\n${body} ${headers.Result ?? "*"}\n`;

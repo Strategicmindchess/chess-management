@@ -8,12 +8,16 @@
 /// Each user's own SMC tournament rating (Elo, starts at 1500). It changes
 /// only with SMC tournament games: no Lichess/Chess.com account is needed.
 model SwissRating {
-  userId    String   @id
+  userId         String    @id
   /// The player's SMC tournament username: chosen once, then fixed.
-  username  String?  @unique
-  rating    Int      @default(1500)
-  games     Int      @default(0)
-  updatedAt DateTime @updatedAt
+  username       String?   @unique
+  rating         Int       @default(1500)
+  games          Int       @default(0)
+  /// Set when an admin banned this player from SMC tournaments (cheating).
+  bannedAt       DateTime?
+  banReason      String?
+  bannedByUserId String?
+  updatedAt      DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -75,7 +79,7 @@ model SwissTournament {
   /// it is not listed on the Tournaments page and earns no leaderboard points.
   classSessionId String?
 
-  classSession ClassroomSession? @relation(fields: [classSessionId], references: [id], onDelete: Cascade)
+  classSession ClassroomSession?  @relation(fields: [classSessionId], references: [id], onDelete: Cascade)
   players      SwissPlayer[]
   games        SwissGame[]
   chat         SwissChatMessage[]
@@ -94,8 +98,10 @@ model SwissPlayer {
   /// STUDENT, TEACHER or ADMIN at the time of joining
   role             String
   studentProfileId String?
-  /// SMC tournament rating when joining (used for seeding)
+  /// SMC tournament rating at the start (or when joining late): used for seeding
   rating           Int      @default(1500)
+  /// SMC rating after the player's latest rated game here (null before the first)
+  ratingAfter      Int?
   /// Starting rank (1 = highest rating), set when round 1 is paired
   seed             Int      @default(0)
   /// Round in progress when the player joined (0 = before the start)
@@ -136,6 +142,11 @@ model SwissGame {
   fen           String    @default("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
   whiteMs       Int       @default(0)
   blackMs       Int       @default(0)
+  /// Ratings when the round was paired, and what this game changed (null = not rated)
+  whiteRating   Int?
+  blackRating   Int?
+  whiteDiff     Int?
+  blackDiff     Int?
   /// When the side to move started thinking (clocks run from the 3rd ply on)
   turnStartedAt DateTime  @default(now())
   /// "white" or "black" when a draw is offered

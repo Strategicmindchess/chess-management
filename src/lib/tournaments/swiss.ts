@@ -233,29 +233,29 @@ export function standings(players: { id: string; seed: number }[], games: GameRo
 
   for (const g of games) {
     const w = s.get(g.whiteId);
-    if (!w) continue;
     if (!g.blackId) {
+      if (!w) continue;
       w.rounds.push({ round: g.round, opponentId: null, colour: null, result: g.result === "half" ? "HALF" : g.result === "bye" ? "BYE" : null });
       continue;
     }
     const b = s.get(g.blackId);
-    if (!b) continue;
     const pts = resultPoints(g.result);
     const finished = g.result !== null;
     const wr = !finished ? null : pts.white === 1 ? "W" : pts.white === 0.5 ? "D" : "L";
     const br = !finished ? null : pts.black === 1 ? "W" : pts.black === 0.5 ? "D" : "L";
-    w.rounds.push({ round: g.round, opponentId: b.id, colour: "w", result: wr });
-    b.rounds.push({ round: g.round, opponentId: w.id, colour: "b", result: br });
+    // (Either player may be gone: their account was deleted. The other keeps the game.)
+    w?.rounds.push({ round: g.round, opponentId: g.blackId, colour: "w", result: wr });
+    b?.rounds.push({ round: g.round, opponentId: g.whiteId, colour: "b", result: br });
     if (finished) {
-      w.played++;
-      b.played++;
-      if (wr === "W") w.wins++;
-      if (br === "W") b.wins++;
+      if (w) w.played++;
+      if (b) b.played++;
+      if (w && wr === "W") w.wins++;
+      if (b && br === "W") b.wins++;
     }
   }
 
   for (const st of s.values()) {
-    const opp = st.rounds.filter((r) => r.opponentId && r.result).map((r) => ({ score: s.get(r.opponentId!)!.score, res: r.result }));
+    const opp = st.rounds.filter((r) => r.opponentId && r.result && s.has(r.opponentId)).map((r) => ({ score: s.get(r.opponentId!)!.score, res: r.result }));
     const scores = opp.map((o) => o.score);
     st.buchholz = scores.reduce((a, x) => a + x, 0);
     st.buchholzCut1 = scores.length > 1 ? st.buchholz - Math.min(...scores) : st.buchholz;

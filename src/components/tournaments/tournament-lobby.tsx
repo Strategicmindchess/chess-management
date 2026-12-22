@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useUsernameGate } from "@/components/tournaments/username";
+import { BannedPlayers, RatingList } from "@/components/tournaments/rating-list";
 import { CalendarClock, Plus, Settings2, Swords, Trophy, Users, Zap, Timer } from "lucide-react";
 import {
   cancelTournamentAction,
@@ -115,7 +116,9 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
       <div className="flex flex-wrap gap-2">
         {section !== "finished" &&
           (t.joined ? (
-            <button type="button" disabled={pending} onClick={() => run(() => withdrawTournamentAction(t.id))} className="smc-control rounded-full px-4 py-2 text-sm font-semibold">
+            <button type="button" disabled={pending} onClick={() => {
+                if (section === "upcoming" || window.confirm("Leave the tournament? If you are playing a game now, you lose it.\n\nYou can come back with Rejoin until the last round starts.")) run(() => withdrawTournamentAction(t.id));
+              }} className="smc-control rounded-full px-4 py-2 text-sm font-semibold">
               Leave
             </button>
           ) : (
@@ -125,7 +128,7 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
               onClick={() => joinT(t.id)}
               className="rounded-full bg-[#3a2210] px-5 py-2 text-sm font-semibold text-white hover:bg-[#5a3a24] disabled:opacity-60"
             >
-              Join
+              {t.left && section === "running" ? "Rejoin" : "Join"}
             </button>
           ))}
         <Link href={`${base}/tournaments/${t.id}`} className="smc-control rounded-full px-4 py-2 text-sm font-semibold">
@@ -283,6 +286,8 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
             </h2>
             {lists.finished.length === 0 ? <p className="text-sm text-[#7a6e62]">No finished tournaments yet.</p> : lists.finished.map((t) => card(t, "finished"))}
           </section>
+          <RatingList />
+          {isAdmin && <BannedPlayers />}
         </>
       )}
     </div>

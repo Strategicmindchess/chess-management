@@ -2,21 +2,34 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { bumpTournament, notify } from "@/lib/tournaments/live";
+import {
+  adopt,
+  changeGame,
+  clockOf,
+  getGame,
+  peekGame,
+  positionOf,
+  publicState,
+  recheckLater,
+  recheckTournamentGames,
+  showRatings,
+  sideOf,
+  utcDate,
+  type GamePatch,
+  type HotGame,
+  type Step,
+} from "@/lib/tournaments/hot";
+import { bumpTournament, knownVersion } from "@/lib/tournaments/live";
 import { leaderboardPoints, pairingInput, pairRound, standings, type GameRow, type Standing } from "@/lib/tournaments/swiss";
 import {
   applyMove,
   checkFlag,
   clocksAt,
-  firstMoveDeadline,
-  FIRST_MOVE_MS,
   other,
   parseTimeControl,
   replay,
-  sanList,
   sideToMove,
   START_FEN,
-  toPgn,
   type GameEnd,
   type Side,
 } from "@/lib/tournaments/game-logic";
@@ -31,6 +44,8 @@ import {
  */
 
 export class TournamentError extends Error {}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const IST_OFFSET_MIN = 330;
 /** Pause between rounds (after the last game of a round ends). */
@@ -189,15 +204,15 @@ export async function resyncSchedule() {
 type Viewer = { id: string; name: string; role: string };
 
 /**
- * The player's own SMC tournament rating (no Lichess/Chess.com account is
+ * The player's own SMC tournament rating (no other chess account is
  * involved), and their student profile if they have one.
  */
 async function ratingFor(userId: string) {
   const [r, sp] = await Promise.all([
-    prisma.swissRating.findUnique({ where: { userId }, select: { rating: true, username: true } }),
+    prisma.swissRating.findUnique({ where: { userId }, select: { rating: true, username: true, bannedAt: true } }),
     prisma.studentProfile.findUnique({ where: { userId }, select: { id: true } }),
   ]);
-  return { rating: r?.rating ?? 1500, username: r?.username ?? null, studentProfileId: sp?.id ?? null };
+  return { rating: r?.rating ?? 1500, username: r?.username ?? null, studentProfileId: sp?.id ?? null, banned: !!r?.bannedAt };
 }
 
 // ─── Tournament usernames ────────────────────────────────────────────────────
@@ -230,6 +245,7 @@ export async function setTournamentUsername(userId: string, raw: string) {
   if (taken) throw new TournamentError("That username is taken — try another.");
   try {
     await prisma.swissRating.upsert({ where: { userId }, create: { userId, username }, update: { username } });
+    whoCache.delete(userId);
   } catch {
     throw new TournamentError("That username is taken — try another.");
   }
@@ -243,41 +259,92 @@ export function eloChange(a: number, b: number, scoreA: number, gamesA: number) 
   return Math.round(k * (scoreA - expected));
 }
 
-async function rateGame(whiteId: string, blackId: string, result: string) {
-  const score = result === "1-0" ? 1 : result === "0-1" ? 0 : 0.5;
-  const players = await prisma.swissPlayer.findMany({ where: { id: { in: [whiteId, blackId] } }, select: { id: true, userId: true } });
-  const w = players.find((p) => p.id === whiteId);
-  const b = players.find((p) => p.id === blackId);
-  if (!w || !b) return;
-  await prisma.$transaction(async (tx) => {
-    const [rw, rb] = await Promise.all([
-      tx.swissRating.upsert({ where: { userId: w.userId }, create: { userId: w.userId }, update: {} }),
-      tx.swissRating.upsert({ where: { userId: b.userId }, create: { userId: b.userId }, update: {} }),
-    ]);
-    await tx.swissRating.update({ where: { userId: w.userId }, data: { rating: Math.max(100, rw.rating + eloChange(rw.rating, rb.rating, score, rw.games)), games: { increment: 1 } } });
-    await tx.swissRating.update({ where: { userId: b.userId }, data: { rating: Math.max(100, rb.rating + eloChange(rb.rating, rw.rating, 1 - score, rb.games)), games: { increment: 1 } } });
-  });
+/**
+ * Both players' new ratings after a game that really took place. One database
+ * statement does all of it (ratings, the game's changes, the tournament's
+ * "rating after"), and only once per game, so it is safe to try again.
+ */
+async function rateGame(h: HotGame) {
+  const { row, meta } = h;
+  const uw = meta.white.userId;
+  const ub = meta.black.userId;
+  if (!uw || !ub || uw === ub || !row.result) return;
+  const score = row.result === "1-0" ? 1 : row.result === "0-1" ? 0 : 0.5;
+  for (let i = 0; ; i++) {
+    try {
+      const rows = await prisma.swissRating.findMany({ where: { userId: { in: [uw, ub] } }, select: { userId: true, rating: true, games: true } });
+      const of = (id: string) => rows.find((r) => r.userId === id) ?? { rating: 1500, games: 0 };
+      const w = of(uw);
+      const b = of(ub);
+      const floor = (r: number, d: number) => Math.max(100, r + d) - r; // never below 100
+      const dw = floor(w.rating, eloChange(w.rating, b.rating, score, w.games));
+      const db = floor(b.rating, eloChange(b.rating, w.rating, 1 - score, b.games));
+      await prisma.$executeRaw`
+        WITH done AS (
+          UPDATE swiss_games SET "whiteDiff" = ${dw}::int, "blackDiff" = ${db}::int WHERE id = ${row.id} AND "whiteDiff" IS NULL RETURNING id
+        ), rw AS (
+          UPDATE swiss_ratings SET rating = GREATEST(100, rating + ${dw}::int), games = games + 1, "updatedAt" = (now() AT TIME ZONE 'UTC')
+          WHERE "userId" = ${uw} AND EXISTS (SELECT 1 FROM done) RETURNING rating
+        ), rb AS (
+          UPDATE swiss_ratings SET rating = GREATEST(100, rating + ${db}::int), games = games + 1, "updatedAt" = (now() AT TIME ZONE 'UTC')
+          WHERE "userId" = ${ub} AND EXISTS (SELECT 1 FROM done) RETURNING rating
+        ), pw AS (
+          UPDATE swiss_players SET "ratingAfter" = (SELECT rating FROM rw) WHERE id = ${row.whiteId} AND EXISTS (SELECT 1 FROM rw)
+        )
+        UPDATE swiss_players SET "ratingAfter" = (SELECT rating FROM rb) WHERE id = ${row.blackId} AND EXISTS (SELECT 1 FROM rb)`;
+      showRatings(row.id, dw, db);
+      return;
+    } catch (e) {
+      if (i >= 3) throw e;
+      await sleep(500 * 2 ** i);
+    }
+  }
 }
 
-/** Late joining is allowed until more than half of the rounds have started (as on Lichess). */
+/** Late joining is allowed until more than half of the rounds have started. */
 export const canLateJoin = (currentRound: number, rounds: number) => currentRound <= Math.floor(rounds / 2);
+
+/** A player who left (or missed a game) may come back while there is another round to be paired in. */
+export const canRejoin = (currentRound: number, rounds: number) => currentRound < rounds;
+
+export const BANNED_MESSAGE = "You are banned from SMC tournaments for breaking the fair play rules. Please talk to the academy.";
 
 export async function join(tournamentId: string, viewer: Viewer, opts: { classMember?: boolean } = {}) {
   // Read before taking the lock: inside the transaction only `tx` may be used.
-  const { rating, username, studentProfileId } = await ratingFor(viewer.id);
+  const [{ rating, username, studentProfileId, banned }, open, before] = await Promise.all([
+    ratingFor(viewer.id),
+    prisma.swissTournament.findUnique({ where: { id: tournamentId } }),
+    prisma.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId: viewer.id } } }),
+  ]);
+  if (banned && !opts.classMember) throw new TournamentError(BANNED_MESSAGE);
   if (!username) throw new UsernameRequired();
-  await withTournamentLock(tournamentId, async (tx) => {
-    const t = await tx.swissTournament.findUnique({ where: { id: tournamentId } });
+  const check = (t: { status: string; classSessionId: string | null } | null) => {
     if (!t) throw new TournamentError("Tournament not found.");
     if (t.classSessionId && !opts.classMember) throw new TournamentError("This tournament is for one class only.");
     if (t.status === "FINISHED" || t.status === "CANCELLED") throw new TournamentError("This tournament is over.");
-    if (t.status === "RUNNING" && !canLateJoin(t.currentRound, t.rounds)) throw new TournamentError("Joining has closed: more than half the rounds have started.");
+  };
+  check(open);
+  if (before?.disqualified) throw new TournamentError("You can't rejoin this tournament.");
+  if (before && open!.status === "RUNNING") {
+    // Coming back: paired from the next round on, whichever round it is.
+    if (before.withdrawn) {
+      if (!canRejoin(open!.currentRound, open!.rounds)) throw new TournamentError("The last round has already started, so there are no more games to join.");
+      await prisma.swissPlayer.updateMany({ where: { id: before.id, disqualified: false }, data: { withdrawn: false } });
+      await bumpTournament(tournamentId);
+      wakeSoon();
+    }
+    return;
+  }
+  await withTournamentLock(tournamentId, async (tx) => {
+    const t = await tx.swissTournament.findUnique({ where: { id: tournamentId } });
+    check(t);
     const existing = await tx.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId: viewer.id } } });
     if (existing?.disqualified) throw new TournamentError("You can't rejoin this tournament.");
     if (existing) {
       if (existing.withdrawn || existing.name !== username) await tx.swissPlayer.update({ where: { id: existing.id }, data: { withdrawn: false, name: username } });
       return;
     }
+    if (t!.status === "RUNNING" && !canLateJoin(t!.currentRound, t!.rounds)) throw new TournamentError("Joining has closed: more than half the rounds have started.");
     const count = await tx.swissPlayer.count({ where: { tournamentId } });
     const p = await tx.swissPlayer.create({
       data: {
@@ -287,14 +354,14 @@ export async function join(tournamentId: string, viewer: Viewer, opts: { classMe
         role: viewer.role,
         studentProfileId,
         rating,
-        joinedRound: t.currentRound,
-        seed: t.status === "RUNNING" ? count + 1 : 0,
+        joinedRound: t!.currentRound,
+        seed: t!.status === "RUNNING" ? count + 1 : 0,
       },
     });
     // Joining during a round: half a point for that round (once).
-    if (t.status === "RUNNING" && t.currentRound >= 1) {
+    if (t!.status === "RUNNING" && t!.currentRound >= 1) {
       await tx.swissGame.create({
-        data: { tournamentId, round: t.currentRound, board: 999, whiteId: p.id, status: "BYE", result: "half", endReason: "half", finishedAt: new Date() },
+        data: { tournamentId, round: t!.currentRound, board: 999, whiteId: p.id, status: "BYE", result: "half", endReason: "half", finishedAt: new Date() },
       });
     }
   });
@@ -302,13 +369,36 @@ export async function join(tournamentId: string, viewer: Viewer, opts: { classMe
   wakeSoon();
 }
 
+/** Leave a tournament. A game being played is given up, so the opponent isn't left waiting. */
 export async function withdraw(tournamentId: string, userId: string) {
-  const p = await prisma.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId } } });
-  if (!p) return;
-  const t = await prisma.swissTournament.findUnique({ where: { id: tournamentId }, select: { status: true } });
-  if (t?.status === "SCHEDULED") await prisma.swissPlayer.delete({ where: { id: p.id } });
-  else await prisma.swissPlayer.update({ where: { id: p.id }, data: { withdrawn: true } });
+  const [p, t] = await Promise.all([
+    prisma.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId } } }),
+    prisma.swissTournament.findUnique({ where: { id: tournamentId }, select: { status: true } }),
+  ]);
+  if (!p || !t) return;
+  if (t.status === "SCHEDULED") await prisma.swissPlayer.deleteMany({ where: { id: p.id } });
+  else {
+    await prisma.swissPlayer.updateMany({ where: { id: p.id }, data: { withdrawn: true } });
+    await giveUpGame(tournamentId, p.id);
+  }
   await bumpTournament(tournamentId);
+  wakeSoon();
+}
+
+/** The player's game in this tournament, if one is being played, is lost. */
+async function giveUpGame(tournamentId: string, playerId: string, reason?: "admin") {
+  const g = await prisma.swissGame.findFirst({ where: { tournamentId, status: "PLAYING", OR: [{ whiteId: playerId }, { blackId: playerId }] }, select: { id: true } });
+  if (!g) return;
+  await endGame(
+    g.id,
+    (h) => ({
+      result: lossFor(h.row.whiteId === playerId ? "white" : "black"),
+      // Before both first moves there was no real game: it isn't rated.
+      reason: reason ?? (clockOf(h.row).moves.length < 2 ? "noshow" : "resign"),
+    }),
+    Date.now(),
+    { manual: !!reason },
+  );
 }
 
 // ─── Locking ─────────────────────────────────────────────────────────────────
@@ -346,44 +436,65 @@ export function effectiveRounds(configured: number, players: number) {
   return Math.min(configured, Math.ceil(players / 2) + 1);
 }
 
-async function startTournament(tx: Tx, t: { id: string; rounds: number }, now: Date) {
-  const players = await tx.swissPlayer.findMany({ where: { tournamentId: t.id, withdrawn: false, disqualified: false }, orderBy: [{ rating: "desc" }, { createdAt: "asc" }] });
-  if (players.length < 2) {
+async function startTournament(tx: Tx, t: { id: string; rounds: number; limitSec: number }, now: Date) {
+  // (Ratings as they are now, not as they were when each player pressed Join.)
+  const joined = await tx.$queryRaw<{ id: string; createdAt: Date; rating: number }[]>`
+    SELECT p.id, p."createdAt", COALESCE(r.rating, 1500)::int AS rating
+    FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId"
+    WHERE p."tournamentId" = ${t.id} AND NOT p.withdrawn AND NOT p.disqualified`;
+  if (joined.length < 2) {
     await tx.swissTournament.update({ where: { id: t.id }, data: { status: "CANCELLED", note: "Not enough players joined (at least 2 are needed).", finishedAt: now } });
     return;
   }
-  for (let i = 0; i < players.length; i++) await tx.swissPlayer.update({ where: { id: players[i].id }, data: { seed: i + 1 } });
-  await tx.swissTournament.update({
-    where: { id: t.id },
-    data: { status: "RUNNING", rounds: effectiveRounds(t.rounds, players.length), currentRound: 0 },
-  });
-  await pairNextRound(tx, t.id, now);
+  const players = joined.sort((a, b) => b.rating - a.rating || a.createdAt.getTime() - b.createdAt.getTime());
+  await tx.$executeRaw`
+    UPDATE swiss_players p SET seed = v.seed, rating = v.rating
+    FROM (SELECT unnest(${players.map((p) => p.id)}::text[]) AS id, unnest(${players.map((_, i) => i + 1)}::int[]) AS seed, unnest(${players.map((p) => p.rating)}::int[]) AS rating) v
+    WHERE p.id = v.id`;
+  const rounds = effectiveRounds(t.rounds, players.length);
+  await tx.swissTournament.update({ where: { id: t.id }, data: { status: "RUNNING", rounds, currentRound: 0 } });
+  await pairNextRound(tx, { id: t.id, currentRound: 0, limitSec: t.limitSec });
 }
 
-async function pairNextRound(tx: Tx, tournamentId: string, now: Date) {
-  const t = await tx.swissTournament.findUniqueOrThrow({ where: { id: tournamentId } });
+async function pairNextRound(tx: Tx, t: { id: string; currentRound: number; limitSec: number }) {
+  const tournamentId = t.id;
   const round = t.currentRound + 1;
-  const [all, games] = await Promise.all([
-    tx.swissPlayer.findMany({ where: { tournamentId } }),
-    tx.swissGame.findMany({ where: { tournamentId }, select: { round: true, whiteId: true, blackId: true, result: true } }),
-  ]);
+  const all = await tx.$queryRaw<{ id: string; seed: number; withdrawn: boolean; disqualified: boolean; rating: number }[]>`
+    SELECT p.id, p.seed, p.withdrawn, p.disqualified, COALESCE(r.rating, p.rating)::int AS rating
+    FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId"
+    WHERE p."tournamentId" = ${tournamentId}`;
+  const games = await tx.swissGame.findMany({ where: { tournamentId }, select: { round: true, whiteId: true, blackId: true, result: true } });
   const active = all.filter((p) => !p.withdrawn && !p.disqualified);
   // Someone who already has a result this round (late-join half point) sits it out.
   const hasRow = new Set(games.filter((g) => g.round === round).flatMap((g) => [g.whiteId, g.blackId]));
-  const toPair = active.filter((p) => !hasRow.has(p.id));
-  const input = pairingInput(all.map((p) => ({ id: p.id, seed: p.seed || 9999 })), games).filter((x) => toPair.some((p) => p.id === x.id));
+  const toPair = new Set(active.filter((p) => !hasRow.has(p.id)).map((p) => p.id));
+  const input = pairingInput(all.map((p) => ({ id: p.id, seed: p.seed || 9999 })), games).filter((x) => toPair.has(x.id));
   const pairs = pairRound(input);
+  const ratingOf = new Map(all.map((p) => [p.id, p.rating]));
   const ms = t.limitSec * 1000;
-  let board = 0;
-  for (const p of pairs) {
-    board++;
-    await tx.swissGame.create({
-      data: p.black
-        ? { tournamentId, round, board, whiteId: p.white, blackId: p.black, status: "PLAYING", whiteMs: ms, blackMs: ms, turnStartedAt: now, fen: START_FEN }
-        : { tournamentId, round, board, whiteId: p.white, status: "BYE", result: "bye", endReason: "bye", finishedAt: now },
-    });
-  }
-  await tx.swissTournament.update({ where: { id: tournamentId }, data: { currentRound: round, roundStartedAt: now } });
+  // The first-move minute starts when the boards are ready, not when we began to work them out.
+  const at = new Date();
+  await tx.swissGame.createMany({
+    data: pairs.map((p, i) =>
+      p.black
+        ? {
+            tournamentId,
+            round,
+            board: i + 1,
+            whiteId: p.white,
+            blackId: p.black,
+            status: "PLAYING",
+            whiteMs: ms,
+            blackMs: ms,
+            whiteRating: ratingOf.get(p.white),
+            blackRating: ratingOf.get(p.black),
+            turnStartedAt: at,
+            fen: START_FEN,
+          }
+        : { tournamentId, round, board: i + 1, whiteId: p.white, status: "BYE", result: "bye", endReason: "bye", finishedAt: at },
+    ),
+  });
+  await tx.swissTournament.update({ where: { id: tournamentId }, data: { currentRound: round, roundStartedAt: at } });
 }
 
 async function finishTournament(tx: Tx, tournamentId: string, now: Date) {
@@ -410,130 +521,144 @@ async function advance(tournamentId: string, now: Date) {
       return "finished" as const;
     }
     if (now.getTime() - lastEnd < ROUND_BREAK_MS) return false;
-    await pairNextRound(tx, tournamentId, now);
+    await pairNextRound(tx, t);
     return true;
   });
 }
 
 // ─── Games ───────────────────────────────────────────────────────────────────
 
-type GameRowDb = Prisma.SwissGameGetPayload<object>;
+/** Several changes at once (games ending together, chat) become one update for the screens. */
+const bumpState = globalThis as unknown as { __smcSwissBumps?: Map<string, Promise<unknown>> };
+const bumps = (bumpState.__smcSwissBumps ??= new Map());
+function bumpSoon(tournamentId: string): Promise<unknown> {
+  let p = bumps.get(tournamentId);
+  if (!p) {
+    p = sleep(120).then(() => {
+      bumps.delete(tournamentId);
+      return bumpTournament(tournamentId);
+    });
+    bumps.set(tournamentId, p);
+  }
+  return p;
+}
 
-const clockOf = (g: GameRowDb) => ({
-  moves: g.moves ? g.moves.split(" ") : [],
-  whiteMs: g.whiteMs,
-  blackMs: g.blackMs,
-  turnStartedAt: g.turnStartedAt.getTime(),
-});
-
-/** Ends a game (if it is still being played). Returns false if it changed meanwhile. */
-async function endGame(g: GameRowDb, end: GameEnd, now: number, extra: Partial<{ whiteMs: number; blackMs: number; manual: boolean }> = {}) {
-  const c = clocksAt(clockOf(g), now);
-  const res = await prisma.swissGame.updateMany({
-    where: { id: g.id, version: g.version, status: "PLAYING" },
-    data: {
-      status: "FINISHED",
-      result: end.result,
-      endReason: end.reason,
-      whiteMs: extra.whiteMs ?? c.whiteMs,
-      blackMs: extra.blackMs ?? c.blackMs,
-      drawOffer: null,
-      finishedAt: new Date(now),
-      version: { increment: 1 },
-      ...(extra.manual ? { manual: true } : {}),
-    },
-  });
-  if (res.count === 0) return false;
-  notify("game", g.id, g.version + 1);
+/** What follows once a game is over: ratings, standings, the next round. */
+async function afterEnd(h: HotGame) {
+  const { row } = h;
   // Games that really took place count for the SMC rating.
-  if (g.blackId && end.reason !== "noshow" && end.reason !== "admin") await rateGame(g.whiteId, g.blackId, end.result).catch((e) => console.error("[swiss] rating", e));
+  if (row.endReason !== "noshow" && row.endReason !== "admin") await rateGame(h).catch((e) => console.error("[swiss] rating", e));
   // A player who never made their first move leaves the tournament (they can rejoin).
-  if (end.reason === "noshow") {
-    const loser = end.result === "1-0" ? g.blackId : g.whiteId;
-    if (loser) await prisma.swissPlayer.update({ where: { id: loser }, data: { withdrawn: true } });
+  if (row.endReason === "noshow") {
+    const loser = row.result === "1-0" ? row.blackId : row.whiteId;
+    if (loser) await prisma.swissPlayer.updateMany({ where: { id: loser }, data: { withdrawn: true } });
   }
-  await bumpTournament(g.tournamentId);
+  await bumpSoon(row.tournamentId);
   wakeSoon();
-  return true;
 }
 
-async function loadGameForUser(gameId: string, userId: string) {
-  const g = await prisma.swissGame.findUnique({ where: { id: gameId } });
-  if (!g || !g.blackId) throw new TournamentError("Game not found.");
-  const players = await prisma.swissPlayer.findMany({ where: { id: { in: [g.whiteId, g.blackId] } }, select: { id: true, userId: true } });
-  const white = players.find((p) => p.id === g.whiteId)!;
-  const black = players.find((p) => p.id === g.blackId)!;
-  const side: Side | null = white.userId === userId ? "white" : black.userId === userId ? "black" : null;
-  return { g, side };
-}
+const later = (p: Promise<unknown>) => void p.catch((e) => console.error("[swiss] after a game", e));
 
-export async function playMove(gameId: string, userId: string, uci: string) {
-  const { g, side } = await loadGameForUser(gameId, userId);
-  if (!side) throw new TournamentError("You are not playing this game.");
-  if (g.status !== "PLAYING") return { ok: false as const, error: "The game is over." };
-  const clock = clockOf(g);
-  if (sideToMove(clock.moves.length) !== side) return { ok: false as const, error: "It's not your turn." };
-  const t = await prisma.swissTournament.findUniqueOrThrow({ where: { id: g.tournamentId }, select: { incrementSec: true } });
-  const now = Date.now();
-  const out = applyMove(clock, uci, now, t.incrementSec * 1000);
-  if (!out.ok) {
-    if (out.flagged) await endGame(g, out.flagged, now);
-    return { ok: false as const, error: out.error };
-  }
-  const res = await prisma.swissGame.updateMany({
-    where: { id: g.id, version: g.version, status: "PLAYING" },
-    data: {
-      moves: out.moves.join(" "),
-      fen: out.fen,
-      whiteMs: out.whiteMs,
-      blackMs: out.blackMs,
-      turnStartedAt: new Date(out.turnStartedAt),
-      // A move declines the opponent's draw offer; your own offer stays.
-      drawOffer: g.drawOffer === side ? side : null,
-      version: { increment: 1 },
-      ...(out.end ? { status: "FINISHED", result: out.end.result, endReason: out.end.reason, finishedAt: new Date(now), drawOffer: null } : {}),
-    },
+const endPatch = (h: HotGame, end: GameEnd, now: number, manual = false): GamePatch => {
+  const c = clocksAt(clockOf(h.row), now);
+  return {
+    status: "FINISHED",
+    result: end.result,
+    endReason: end.reason,
+    whiteMs: c.whiteMs,
+    blackMs: c.blackMs,
+    drawOffer: null,
+    finishedAt: new Date(now),
+    ...(manual ? { manual: true } : {}),
+  };
+};
+
+/** Ends a game if it is still being played and `decide` (looking at its newest state) says so. */
+async function endGame(gameId: string, decide: (h: HotGame) => GameEnd | null, now: number, opts: { manual?: boolean } = {}) {
+  const r = await changeGame<boolean>(gameId, (h) => {
+    if (h.row.status !== "PLAYING") return { value: false };
+    const end = decide(h);
+    return end ? { patch: endPatch(h, end, now, opts.manual), value: true } : { value: false };
   });
-  if (res.count === 0) return { ok: false as const, error: "The position changed. Try again." };
-  notify("game", g.id, g.version + 1);
-  if (out.end) {
-    await rateGame(g.whiteId, g.blackId!, out.end.result).catch((e) => console.error("[swiss] rating", e));
-    await bumpTournament(g.tournamentId);
-    wakeSoon();
-  }
-  return { ok: true as const };
+  if (r?.changed) await afterEnd(r.game);
+  return !!r?.changed;
+}
+
+const lossFor = (side: Side): "1-0" | "0-1" => (side === "white" ? "0-1" : "1-0");
+
+type MoveResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * A player's move. `ply` is the move's place in the game (0 = white's first),
+ * so a move sent twice over a weak connection is played once; `at` is when it
+ * reached the server.
+ */
+export async function playMove(gameId: string, userId: string, uci: string, opts: { ply?: number; at?: number } = {}): Promise<MoveResult> {
+  const no = (error: string, recheck = false): Step<MoveResult> => ({ value: { ok: false, error }, recheck });
+  let ended = false;
+  const r = await changeGame<MoveResult>(gameId, (h) => {
+    ended = false;
+    const { row } = h;
+    const side = sideOf(h, userId);
+    if (!side) throw new TournamentError("You are not playing this game.");
+    const clock = clockOf(row);
+    if (opts.ply !== undefined && sideToMove(opts.ply) === side && clock.moves[opts.ply] === uci) return { value: { ok: true } };
+    if (row.status !== "PLAYING") return no("The game is over.");
+    if (opts.ply !== undefined && opts.ply !== clock.moves.length) return no("The position changed. Try again.", true);
+    if (sideToMove(clock.moves.length) !== side) return no("It's not your turn.", true);
+    const now = Math.max(opts.at ?? Date.now(), clock.turnStartedAt);
+    const pos = positionOf(h);
+    const out = applyMove(clock, uci, now, h.meta.tournament.incrementSec * 1000, pos.chess);
+    if (!out.ok) {
+      if (!out.flagged) return no(out.error, true);
+      ended = true;
+      return { patch: endPatch(h, out.flagged, now), value: { ok: false, error: out.error } };
+    }
+    pos.san.push(out.san);
+    pos.moves = out.moves.join(" ");
+    ended = !!out.end;
+    return {
+      value: { ok: true },
+      patch: {
+        moves: pos.moves,
+        fen: out.fen,
+        whiteMs: out.whiteMs,
+        blackMs: out.blackMs,
+        turnStartedAt: new Date(out.turnStartedAt),
+        // A move declines the opponent's draw offer; your own offer stays.
+        drawOffer: row.drawOffer === side ? side : null,
+        ...(out.end ? { status: "FINISHED", result: out.end.result, endReason: out.end.reason, finishedAt: new Date(now), drawOffer: null } : {}),
+      },
+    };
+  });
+  if (!r) throw new TournamentError("Game not found.");
+  if (r.changed && ended) later(afterEnd(r.game));
+  return r.value;
 }
 
 export async function gameCommand(gameId: string, userId: string, cmd: "resign" | "draw-offer" | "draw-decline" | "flag") {
-  const { g, side } = await loadGameForUser(gameId, userId);
-  if (g.status !== "PLAYING") return;
   const now = Date.now();
-  if (cmd === "flag") {
-    // Anyone watching may ask the server to check the clock.
-    const end = checkFlag(clockOf(g), now);
-    if (end) await endGame(g, end, now);
-    return;
-  }
-  if (!side) throw new TournamentError("You are not playing this game.");
-  if (cmd === "resign") {
-    await endGame(g, { result: side === "white" ? "0-1" : "1-0", reason: "resign" }, now);
-    return;
-  }
-  if (cmd === "draw-offer") {
-    if (g.drawOffer === other(side)) {
-      await endGame(g, { result: "1/2-1/2", reason: "agreement" }, now);
-      return;
+  const r = await changeGame<boolean>(gameId, (h) => {
+    const { row } = h;
+    if (row.status !== "PLAYING") return { value: false };
+    const clock = clockOf(row);
+    if (cmd === "flag") {
+      // Anyone watching may ask the server to check the clock.
+      const end = checkFlag(clock, now);
+      return end ? { patch: endPatch(h, end, now), value: true } : { value: false };
     }
-    if (clockOf(g).moves.length < 2) throw new TournamentError("You can offer a draw after the first moves.");
-    await bumpGame(g, { drawOffer: side });
-    return;
-  }
-  if (cmd === "draw-decline" && g.drawOffer === other(side)) await bumpGame(g, { drawOffer: null });
-}
-
-async function bumpGame(g: GameRowDb, data: Prisma.SwissGameUpdateManyMutationInput) {
-  const res = await prisma.swissGame.updateMany({ where: { id: g.id, version: g.version }, data: { ...data, version: { increment: 1 } } });
-  if (res.count) notify("game", g.id, g.version + 1);
+    const side = sideOf(h, userId);
+    if (!side) throw new TournamentError("You are not playing this game.");
+    if (cmd === "resign") return { patch: endPatch(h, { result: lossFor(side), reason: "resign" }, now), value: true };
+    if (cmd === "draw-offer") {
+      if (row.drawOffer === other(side)) return { patch: endPatch(h, { result: "1/2-1/2", reason: "agreement" }, now), value: true };
+      if (clock.moves.length < 2) throw new TournamentError("You can offer a draw after the first moves.");
+      return row.drawOffer === side ? { value: false } : { patch: { drawOffer: side }, value: false };
+    }
+    return row.drawOffer === other(side) ? { patch: { drawOffer: null }, value: false } : { value: false };
+  });
+  if (!r) throw new TournamentError("Game not found.");
+  if (r.changed && r.value) later(afterEnd(r.game));
 }
 
 // ─── The background tick ─────────────────────────────────────────────────────
@@ -571,14 +696,25 @@ export async function tick(force = false) {
       prisma.swissTournament.findMany({ where: { status: "SCHEDULED", startsAt: { lte: now } }, select: { id: true } }),
       prisma.swissTournament.findMany({ where: { status: "RUNNING" }, select: { id: true } }),
     ]);
+    const busy = new Set<string>();
     if (running.length) {
       const playing = await prisma.swissGame.findMany({ where: { status: "PLAYING", tournamentId: { in: running.map((r) => r.id) } } });
-      for (const g of playing) {
-        const end = checkFlag(clockOf(g), nowMs);
-        if (end) await endGame(g, end, nowMs).catch((e) => console.error("[swiss] end game", e));
+      const at = Date.now();
+      const out: string[] = [];
+      for (const db of playing) {
+        busy.add(db.tournamentId);
+        const h = peekGame(db.id);
+        if (h) adopt(h, db);
+        const row = h?.row ?? db;
+        if (row.status !== "PLAYING") continue; // over; the database hears of it in a moment
+        // A game played through another server may have a move on its way to the database: wait a little longer.
+        const grace = h && h.playedAt > 0 ? 300 : 3000;
+        if (checkFlag(clockOf(row), at - grace)) out.push(db.id);
       }
+      await Promise.all(out.map((id) => endGame(id, (h) => checkFlag(clockOf(h.row), at), at).catch((e) => console.error("[swiss] end game", e))));
     }
-    for (const t of [...due, ...running]) {
+    // A round with games still on needs nothing.
+    for (const t of [...due, ...running.filter((r) => !busy.has(r.id))]) {
       const r = await advance(t.id, now).catch((e) => {
         console.error("[swiss] advance", e);
         return false;
@@ -586,8 +722,7 @@ export async function tick(force = false) {
       if (r) await bumpTournament(t.id);
       if (r === "finished") await awardPoints(t.id).catch((e) => console.error("[swiss] points", e));
     }
-    const stillRunning = await prisma.swissTournament.count({ where: { status: "RUNNING" } });
-    if (stillRunning) ts.nextWake = Date.now() + 1000;
+    if (running.length || due.length) ts.nextWake = Date.now() + 1000;
     else {
       const next = await prisma.swissTournament.findFirst({ where: { status: "SCHEDULED" }, orderBy: { startsAt: "asc" }, select: { startsAt: true } });
       ts.nextWake = Math.min(Date.now() + 60_000, next ? next.startsAt.getTime() : Infinity);
@@ -689,40 +824,51 @@ export async function computeStandings(tournamentId: string) {
     prisma.swissPlayer.findMany({ where: { tournamentId } }),
     prisma.swissGame.findMany({ where: { tournamentId }, orderBy: [{ round: "asc" }, { board: "asc" }] }),
   ]);
+  return { rows: rankPlayers(players, games), players, games };
+}
+
+/** The standings, with disqualified players unranked at the bottom. */
+function rankPlayers(
+  players: { id: string; seed: number; disqualified: boolean }[],
+  games: { round: number; whiteId: string; blackId: string | null; result: string | null; status: string }[],
+): Standing[] {
   const rowsIn: GameRow[] = games.map((g) => ({ round: g.round, whiteId: g.whiteId, blackId: g.blackId, result: g.status === "PLAYING" ? null : g.result }));
   const ranked = standings(
     players.map((p) => ({ id: p.id, seed: p.seed || 9999 })),
     rowsIn,
     0,
   );
-  // Disqualified players go to the bottom, unranked.
-  const ok = ranked.filter((r) => !players.find((p) => p.id === r.id)?.disqualified);
-  const dq = ranked.filter((r) => players.find((p) => p.id === r.id)?.disqualified);
+  const out = new Set(players.filter((p) => p.disqualified).map((p) => p.id));
+  const ok = ranked.filter((r) => !out.has(r.id));
+  const dq = ranked.filter((r) => out.has(r.id));
   ok.forEach((r, i) => (r.rank = i + 1));
   dq.forEach((r) => (r.rank = 0));
-  return { rows: [...ok, ...dq] as Standing[], players, games };
+  return [...ok, ...dq];
+}
+
+async function tournamentLists() {
+  const select = { include: { _count: { select: { players: true } } } } as const;
+  const [upcoming, running, finished] = await Promise.all([
+    prisma.swissTournament.findMany({ where: { status: "SCHEDULED", classSessionId: null }, orderBy: { startsAt: "asc" }, take: 20, ...select }),
+    prisma.swissTournament.findMany({ where: { status: "RUNNING", classSessionId: null }, orderBy: { startsAt: "asc" }, ...select }),
+    prisma.swissTournament.findMany({ where: { status: { in: ["FINISHED", "CANCELLED"] }, classSessionId: null }, orderBy: { startsAt: "desc" }, take: 20, ...select }),
+  ]);
+  return { upcoming, running, finished };
 }
 
 export async function listTournaments() {
+  void tick().catch(() => undefined);
+  const lists = await tournamentLists();
+  if (lists.upcoming.length) return lists;
+  // Nothing coming up: make the weekly ones now rather than at the next background check.
   await ensureScheduled().catch((e) => console.error("[swiss] schedule", e));
-  await tick().catch(() => undefined);
-  const [upcoming, running, finished] = await Promise.all([
-    prisma.swissTournament.findMany({ where: { status: "SCHEDULED", classSessionId: null }, orderBy: { startsAt: "asc" }, take: 20, include: { _count: { select: { players: true } } } }),
-    prisma.swissTournament.findMany({ where: { status: "RUNNING", classSessionId: null }, orderBy: { startsAt: "asc" }, include: { _count: { select: { players: true } } } }),
-    prisma.swissTournament.findMany({
-      where: { status: { in: ["FINISHED", "CANCELLED"] }, classSessionId: null },
-      orderBy: { startsAt: "desc" },
-      take: 20,
-      include: { _count: { select: { players: true } } },
-    }),
-  ]);
-  return { upcoming, running, finished };
+  return tournamentLists();
 }
 
 export type TournamentView = Awaited<ReturnType<typeof tournamentView>>;
 
 /**
- * Performance rating of a tournament (as on Lichess): the average rating of the
+ * Performance rating of a tournament: the average rating of the
  * opponents actually played, plus 400 × (wins − losses) ÷ games. Byes don't count.
  */
 export function performanceRating(games: { oppRating: number; score: number }[]): number | null {
@@ -732,27 +878,92 @@ export function performanceRating(games: { oppRating: number; score: number }[])
   return Math.round(avg + (400 * diff) / games.length);
 }
 
-export async function tournamentView(tournamentId: string, viewerUserId: string, viewerRole = "STUDENT") {
-  void tick().catch(() => undefined);
-  const t = await prisma.swissTournament.findUnique({ where: { id: tournamentId } });
-  if (!t) throw new TournamentError("Tournament not found.");
-  const [{ rows, players, games }, myUsername, chat] = await Promise.all([
-    computeStandings(tournamentId),
-    getTournamentUsername(viewerUserId),
-    prisma.swissChatMessage.findMany({ where: { tournamentId, deleted: false }, orderBy: { createdAt: "desc" }, take: CHAT_SHOWN }),
-  ]);
+// ── The tournament as it is now, read once for everybody who is looking ──
+
+type SnapPlayer = {
+  id: string;
+  userId: string;
+  name: string;
+  role: string;
+  studentProfileId: string | null;
+  rating: number;
+  ratingAfter: number | null;
+  seed: number;
+  withdrawn: boolean;
+  disqualified: boolean;
+  /** The player's rating today, and whether an admin banned them. */
+  liveRating: number | null;
+  banned: boolean;
+};
+type SnapGame = {
+  id: string;
+  round: number;
+  board: number;
+  whiteId: string;
+  blackId: string | null;
+  result: string | null;
+  status: string;
+  endReason: string | null;
+  whiteRating: number | null;
+  blackRating: number | null;
+  whiteDiff: number | null;
+  blackDiff: number | null;
+  finishedAt: string | null;
+};
+type SnapChat = { id: string; userId: string; name: string; role: string; text: string; createdAt: string };
+type SnapTournament = {
+  id: string;
+  name: string;
+  kind: string;
+  timeControl: string;
+  rounds: number;
+  currentRound: number;
+  status: "SCHEDULED" | "RUNNING" | "FINISHED" | "CANCELLED";
+  startsAt: string;
+  finishedAt: string | null;
+  roundStartedAt: string | null;
+  maxPoints: number;
+  note: string | null;
+  classSessionId: string | null;
+  version: number;
+};
+type Snapshot = ReturnType<typeof buildSnapshot>;
+
+const REMOVED_NAME = "Removed player";
+const iso = (x: string) => utcDate(x)!.toISOString();
+
+function buildSnapshot(t: SnapTournament, players: SnapPlayer[], games: SnapGame[], chat: SnapChat[]) {
   const byId = new Map(players.map((p) => [p.id, p]));
-  const me = players.find((p) => p.userId === viewerUserId) ?? null;
-  const now = Date.now();
-  const nameOf = (id: string | null) => (id ? byId.get(id)?.name ?? "?" : null);
-  const myGame = me ? games.find((g) => g.round === t.currentRound && (g.whiteId === me.id || g.blackId === me.id)) : undefined;
-  const lastEnd = Math.max(t.roundStartedAt?.getTime() ?? 0, ...games.filter((g) => g.round === t.currentRound).map((g) => g.finishedAt?.getTime() ?? 0));
-  const roundOver = t.status === "RUNNING" && !games.some((g) => g.round === t.currentRound && g.status === "PLAYING");
+  const byUser = new Map(players.map((p) => [p.userId, p]));
+  const nameOf = (id: string) => byId.get(id)?.name ?? REMOVED_NAME;
+  const rows = rankPlayers(players, games);
+  // Before the start everyone's rating today; afterwards the rating they started with, or have reached here.
+  const ratingOf = (p: SnapPlayer) => (t.status === "SCHEDULED" ? (p.liveRating ?? p.rating) : (p.ratingAfter ?? p.rating));
+  const atPairing = (g: SnapGame, id: string) => (g.whiteId === id ? g.whiteRating : g.blackRating) ?? byId.get(id)?.rating ?? 1500;
+  const played = new Map<string, { oppRating: number; score: number }[]>();
+  for (const g of games) {
+    // No-shows and byes were not played over the board.
+    if (!g.blackId || g.status !== "FINISHED" || !g.result || g.endReason === "noshow") continue;
+    const w = g.result === "1-0" ? 1 : g.result === "0-1" ? 0 : 0.5;
+    for (const [id, opp, sc] of [
+      [g.whiteId, g.blackId, w],
+      [g.blackId, g.whiteId, 1 - w],
+    ] as const) {
+      const list = played.get(id) ?? [];
+      list.push({ oppRating: atPairing(g, opp), score: sc });
+      played.set(id, list);
+    }
+  }
+  const current = games.filter((g) => g.round === t.currentRound);
+  const roundOver = t.status === "RUNNING" && !current.some((g) => g.status === "PLAYING");
+  const lastEnd = Math.max(t.roundStartedAt ? utcDate(t.roundStartedAt)!.getTime() : 0, ...current.map((g) => (g.finishedAt ? utcDate(g.finishedAt)!.getTime() : 0)));
   return {
-    serverNow: now,
     version: t.version,
-    /** The viewer's tournament username (null until chosen; fixed once chosen). */
-    myUsername,
+    at: Date.now(),
+    status: t.status,
+    byUser,
+    current,
+    games,
     tournament: {
       id: t.id,
       name: t.name,
@@ -761,39 +972,30 @@ export async function tournamentView(tournamentId: string, viewerUserId: string,
       rounds: t.rounds,
       currentRound: t.currentRound,
       status: t.status,
-      startsAt: t.startsAt.toISOString(),
-      finishedAt: t.finishedAt?.toISOString() ?? null,
+      startsAt: iso(t.startsAt),
+      finishedAt: t.finishedAt ? iso(t.finishedAt) : null,
       maxPoints: t.maxPoints,
       note: t.note,
       /** A class mini tournament: waits for the coach's Start, no leaderboard points. */
       classSessionId: t.classSessionId,
+      /** New players may join. */
       canJoin: t.status === "SCHEDULED" || (t.status === "RUNNING" && canLateJoin(t.currentRound, t.rounds)),
+      /** Players who left or missed a game may come back. */
+      canRejoin: t.status === "RUNNING" && canRejoin(t.currentRound, t.rounds),
       nextRoundAt: roundOver && t.currentRound < t.rounds ? lastEnd + ROUND_BREAK_MS : null,
     },
-    me: me
-      ? {
-          playerId: me.id,
-          withdrawn: me.withdrawn,
-          disqualified: me.disqualified,
-          gameId: myGame && myGame.blackId ? myGame.id : null,
-          gamePlaying: myGame?.status === "PLAYING",
-          bye: myGame && !myGame.blackId ? (myGame.result === "half" ? "half" : "full") : null,
-        }
-      : null,
-    /** Players (and admins) may write in the chat; everyone can read it. */
-    canChat: viewerRole === "ADMIN" || (!!me && !me.disqualified),
-    chat: chat.reverse().map((m) => ({ id: m.id, name: m.name, role: m.role, text: m.text, at: m.createdAt.toISOString(), mine: m.userId === viewerUserId })),
+    chat: chat.reverse().map((m) => ({ id: m.id, name: m.name, role: m.role, text: m.text, at: iso(m.createdAt), playerId: byUser.get(m.userId)?.id ?? null, userId: m.userId })),
     standings: rows.map((r) => {
       const p = byId.get(r.id)!;
-      const played = r.rounds
-        .filter((x) => x.opponentId && (x.result === "W" || x.result === "L" || x.result === "D"))
-        .map((x) => ({ oppRating: byId.get(x.opponentId!)?.rating ?? 1500, score: x.result === "W" ? 1 : x.result === "L" ? 0 : 0.5 }));
+      const mine = played.get(r.id) ?? [];
       return {
         id: r.id,
         rank: r.rank,
         name: p.name,
         role: p.role,
-        rating: p.rating,
+        rating: ratingOf(p),
+        /** What this tournament did to their rating (null before their first rated game). */
+        ratingDiff: p.ratingAfter === null ? null : p.ratingAfter - p.rating,
         score: r.score,
         buchholzCut1: r.buchholzCut1,
         buchholz: r.buchholz,
@@ -801,25 +1003,28 @@ export async function tournamentView(tournamentId: string, viewerUserId: string,
         wins: r.wins,
         withdrawn: p.withdrawn,
         disqualified: p.disqualified,
-        isMe: p.userId === viewerUserId,
+        banned: p.banned,
         points: p.studentProfileId && t.status === "FINISHED" && !t.classSessionId && !p.disqualified ? leaderboardPoints(r.score, t.rounds, t.maxPoints) : null,
-        rounds: r.rounds.map((x) => ({ round: x.round, result: x.result, colour: x.colour, opponent: nameOf(x.opponentId) })),
+        rounds: r.rounds.map((x) => ({ round: x.round, result: x.result, colour: x.colour, opponent: x.opponentId ? nameOf(x.opponentId) : null })),
         /** Performance rating over the games actually played (null before the first game). */
-        performance: performanceRating(played),
-        /** Games actually played over the board (byes and no-shows don't count). */
-        gamesPlayed: played.length,
+        performance: performanceRating(mine),
+        gamesPlayed: mine.length,
         /** Share of those games won, in % (null before the first game). */
-        winRate: played.length ? Math.round((100 * played.filter((x) => x.score === 1).length) / played.length) : null,
+        winRate: mine.length ? Math.round((100 * mine.filter((x) => x.score === 1).length) / mine.length) : null,
       };
     }),
-    games: games.map((g) => ({
+    gameList: games.map((g) => ({
       id: g.id,
       round: g.round,
       board: g.board,
-      white: nameOf(g.whiteId)!,
-      black: nameOf(g.blackId),
-      whiteRating: byId.get(g.whiteId)?.rating ?? 0,
-      blackRating: g.blackId ? byId.get(g.blackId)?.rating ?? 0 : 0,
+      whiteId: g.whiteId,
+      blackId: g.blackId,
+      white: nameOf(g.whiteId),
+      black: g.blackId ? nameOf(g.blackId) : null,
+      whiteRating: atPairing(g, g.whiteId),
+      blackRating: g.blackId ? atPairing(g, g.blackId) : 0,
+      whiteDiff: g.whiteDiff,
+      blackDiff: g.blackDiff,
       result: g.result,
       status: g.status,
       endReason: g.endReason,
@@ -827,57 +1032,189 @@ export async function tournamentView(tournamentId: string, viewerUserId: string,
   };
 }
 
+const snapState = globalThis as unknown as { __smcSwissSnaps?: { ready: Map<string, Snapshot>; loading: Map<string, { at: number; job: Promise<Snapshot | null> }> } };
+const snaps = (snapState.__smcSwissSnaps ??= { ready: new Map(), loading: new Map() });
+
+/** Everything about a tournament in a single database query (so it is all from the same moment). */
+async function loadSnapshot(id: string): Promise<Snapshot | null> {
+  const rows = await prisma.$queryRaw<{ t: SnapTournament; players: SnapPlayer[]; games: SnapGame[]; chat: SnapChat[] }[]>`
+    SELECT to_jsonb(t) AS t,
+      (SELECT coalesce(jsonb_agg(to_jsonb(p) || jsonb_build_object('liveRating', r.rating, 'banned', r."bannedAt" IS NOT NULL) ORDER BY p."createdAt"), '[]'::jsonb)
+         FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId" WHERE p."tournamentId" = t.id) AS players,
+      (SELECT coalesce(jsonb_agg(to_jsonb(g) - 'moves' - 'fen' ORDER BY g.round, g.board), '[]'::jsonb)
+         FROM swiss_games g WHERE g."tournamentId" = t.id) AS games,
+      (SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c."createdAt" DESC), '[]'::jsonb)
+         FROM (SELECT id, "userId", name, role, text, "createdAt" FROM swiss_chat_messages
+               WHERE "tournamentId" = t.id AND NOT deleted ORDER BY "createdAt" DESC LIMIT ${CHAT_SHOWN}) c) AS chat
+    FROM swiss_tournaments t WHERE t.id = ${id}`;
+  const x = rows[0];
+  if (!x) return null;
+  const snap = buildSnapshot(x.t, x.players, x.games, x.chat);
+  if (snaps.ready.size > 100) snaps.ready.clear();
+  snaps.ready.set(id, snap);
+  return snap;
+}
+
+/** The shared snapshot, read again only when the tournament changed. */
+async function snapshot(id: string): Promise<Snapshot | null> {
+  const asked = Date.now();
+  for (let i = 0; i < 4; i++) {
+    const known = knownVersion("tournament", id);
+    const have = snaps.ready.get(id);
+    if (have && known !== null && have.version >= known && Date.now() - have.at < 10_000) return have;
+    const running = snaps.loading.get(id);
+    if (!running) {
+      const p = loadSnapshot(id).finally(() => snaps.loading.delete(id));
+      snaps.loading.set(id, { at: Date.now(), job: p });
+      return p;
+    }
+    // Someone else is reading it: good enough unless it began before the latest change.
+    const s = await running.job;
+    if (!s || running.at >= asked || (known !== null && s.version >= known)) return s;
+  }
+  return loadSnapshot(id);
+}
+
+/** A viewer's tournament username and ban, remembered for half a minute. */
+const whoState = globalThis as unknown as { __smcSwissWho?: Map<string, { at: number; username: string | null; banned: boolean }> };
+const whoCache = (whoState.__smcSwissWho ??= new Map());
+async function whoIs(userId: string) {
+  const hit = whoCache.get(userId);
+  if (hit && Date.now() - hit.at < 30_000) return hit;
+  const r = await prisma.swissRating.findUnique({ where: { userId }, select: { username: true, bannedAt: true } });
+  const who = { at: Date.now(), username: r?.username ?? null, banned: !!r?.bannedAt };
+  if (whoCache.size > 5000) whoCache.clear();
+  whoCache.set(userId, who);
+  return who;
+}
+
+export async function tournamentView(tournamentId: string, viewerUserId: string, viewerRole = "STUDENT") {
+  void tick().catch(() => undefined);
+  const [s, who] = await Promise.all([snapshot(tournamentId), whoIs(viewerUserId)]);
+  if (!s) throw new TournamentError("Tournament not found.");
+  const isAdmin = viewerRole === "ADMIN";
+  const me = s.byUser.get(viewerUserId) ?? null;
+  const myGame = me ? s.current.find((g) => g.whiteId === me.id || g.blackId === me.id) : undefined;
+  return {
+    serverNow: Date.now(),
+    version: s.version,
+    /** The viewer's tournament username (null until chosen; fixed once chosen). */
+    myUsername: who.username,
+    /** Banned by an admin: can't join or chat (class tournaments are not affected). */
+    banned: who.banned && !s.tournament.classSessionId,
+    tournament: s.tournament,
+    me: me
+      ? {
+          playerId: me.id,
+          withdrawn: me.withdrawn,
+          disqualified: me.disqualified,
+          gameId: myGame && myGame.blackId ? myGame.id : null,
+          gamePlaying: myGame?.status === "PLAYING",
+          /** Lost this round by not making the first move in time. */
+          missed: myGame?.endReason === "noshow" && (myGame.result === "1-0" ? myGame.blackId : myGame.whiteId) === me.id,
+          bye: myGame && !myGame.blackId ? (myGame.result === "half" ? ("half" as const) : ("full" as const)) : null,
+        }
+      : null,
+    /** Players (and admins) may write in the chat; everyone can read it. */
+    canChat: isAdmin || (!!me && !me.disqualified && !(who.banned && !s.tournament.classSessionId)),
+    chat: s.chat.map(({ userId, ...m }) => ({ ...m, mine: userId === viewerUserId })),
+    standings: s.standings.map((r) => ({ ...r, isMe: r.id === me?.id, banned: isAdmin && r.banned })),
+    games: s.gameList,
+  };
+}
+
+/** The games being played now: position, last move and clocks, for the small boards. */
+export async function liveBoards(tournamentId: string) {
+  const s = await snapshot(tournamentId);
+  const ids = s && s.status === "RUNNING" ? s.current.filter((g) => g.blackId && g.status === "PLAYING").map((g) => g.id) : [];
+  const hot = (await Promise.all(ids.map((id) => getGame(id).catch(() => null)))).filter((h): h is HotGame => !!h);
+  const now = Date.now();
+  // Games without a move here lately might be played through another server: look, behind the scenes.
+  const quiet = hot.filter((h) => now - h.playedAt > 20_000 && now - h.checkedAt > 3000);
+  if (quiet.length) {
+    for (const h of quiet) h.checkedAt = now;
+    void prisma.swissGame
+      .findMany({ where: { id: { in: quiet.map((h) => h.row.id) } } })
+      .then((rows) => rows.forEach((r) => { const h = peekGame(r.id); if (h) adopt(h, r); }))
+      .catch(() => undefined);
+  }
+  return {
+    serverNow: now,
+    boards: hot
+      .filter((h) => h.row.status === "PLAYING")
+      .map((h) => {
+        const c = clocksAt(clockOf(h.row), now);
+        const last = h.row.moves.slice(h.row.moves.lastIndexOf(" ") + 1);
+        return { id: h.row.id, fen: h.row.fen, last: last.slice(0, 4), whiteMs: c.whiteMs, blackMs: c.blackMs, running: c.running };
+      }),
+  };
+}
+
+export type LiveBoards = Awaited<ReturnType<typeof liveBoards>>;
 export type GameView = Awaited<ReturnType<typeof gameView>>;
 
 export async function gameView(gameId: string, viewerUserId: string) {
-  const g = await prisma.swissGame.findUnique({ where: { id: gameId } });
-  if (!g || !g.blackId) throw new TournamentError("Game not found.");
-  const [t, players] = await Promise.all([
-    prisma.swissTournament.findUniqueOrThrow({ where: { id: g.tournamentId }, select: { id: true, name: true, timeControl: true, incrementSec: true, limitSec: true, rounds: true, currentRound: true, status: true, startsAt: true } }),
-    prisma.swissPlayer.findMany({ where: { id: { in: [g.whiteId, g.blackId] } }, select: { id: true, userId: true, name: true, rating: true, role: true } }),
+  const h = await getGame(gameId);
+  if (!h) throw new TournamentError("Game not found.");
+  recheckLater(h);
+  return { ...publicState(h), side: sideOf(h, viewerUserId) };
+}
+
+// ─── Ratings ─────────────────────────────────────────────────────────────────
+
+/** The SMC rating list: everyone who has played a rated tournament game, best first. */
+export async function ratingList(viewerUserId: string) {
+  const rows = await prisma.swissRating.findMany({
+    where: { games: { gt: 0 }, username: { not: null }, bannedAt: null },
+    orderBy: [{ rating: "desc" }, { games: "desc" }],
+    take: 500,
+    select: { userId: true, username: true, rating: true, games: true },
+  });
+  const list = rows.map((r, i) => ({ rank: i + 1, name: r.username!, rating: r.rating, games: r.games, isMe: r.userId === viewerUserId }));
+  return { top: list.slice(0, 50), me: list.find((r) => r.isMe) ?? null, total: list.length };
+}
+
+// ─── Fair play: bans ─────────────────────────────────────────────────────────
+
+/**
+ * Ban a player for cheating: they are disqualified from the tournament the
+ * admin is looking at and from every one being played now (their game is
+ * lost), taken off the coming ones, and can't join or chat until unbanned.
+ */
+export async function banPlayer(playerId: string, reason: string, adminUserId: string) {
+  const p = await prisma.swissPlayer.findUnique({ where: { id: playerId }, select: { userId: true, name: true, user: { select: { role: true } } } });
+  if (!p) throw new TournamentError("Player not found.");
+  if (p.user.role === "ADMIN") throw new TournamentError("An admin can't be banned.");
+  const data = { bannedAt: new Date(), banReason: reason.replace(/\s+/g, " ").trim().slice(0, 300) || "Cheating", bannedByUserId: adminUserId };
+  await prisma.swissRating.upsert({ where: { userId: p.userId }, create: { userId: p.userId, ...data }, update: data });
+  whoCache.delete(p.userId);
+  const [out, coming] = await Promise.all([
+    prisma.swissPlayer.findMany({
+      where: { userId: p.userId, disqualified: false, OR: [{ id: playerId }, { tournament: { status: "RUNNING", classSessionId: null } }], NOT: { tournament: { status: "SCHEDULED" } } },
+      select: { id: true },
+    }),
+    prisma.swissPlayer.findMany({ where: { userId: p.userId, tournament: { status: "SCHEDULED", classSessionId: null } }, select: { id: true, tournamentId: true } }),
   ]);
-  const white = players.find((p) => p.id === g.whiteId)!;
-  const black = players.find((p) => p.id === g.blackId)!;
-  const now = Date.now();
-  const clock = clockOf(g);
-  const c = g.status === "PLAYING" ? clocksAt(clock, now) : { whiteMs: g.whiteMs, blackMs: g.blackMs, running: null };
-  const deadline = g.status === "PLAYING" ? firstMoveDeadline(clock) : null;
-  const side: Side | null = white.userId === viewerUserId ? "white" : black.userId === viewerUserId ? "black" : null;
-  const san = sanList(clock.moves);
-  return {
-    serverNow: now,
-    id: g.id,
-    version: g.version,
-    tournament: { id: t.id, name: t.name, timeControl: t.timeControl, round: g.round, rounds: t.rounds, currentRound: t.currentRound, status: t.status },
-    white: { name: white.name, rating: white.rating, role: white.role },
-    black: { name: black.name, rating: black.rating, role: black.role },
-    side,
-    moves: clock.moves,
-    san,
-    fen: g.fen,
-    status: g.status,
-    result: g.result,
-    endReason: g.endReason,
-    drawOffer: g.drawOffer,
-    whiteMs: c.whiteMs,
-    blackMs: c.blackMs,
-    running: c.running,
-    firstMoveMs: deadline ? Math.max(0, deadline - now) : null,
-    firstMoveTotalMs: FIRST_MOVE_MS,
-    pgn:
-      g.status === "FINISHED"
-        ? toPgn(clock.moves, {
-            Event: t.name,
-            Site: "Strategic Mind Chess",
-            Date: t.startsAt.toISOString().slice(0, 10).replace(/-/g, "."),
-            Round: String(g.round),
-            White: white.name,
-            Black: black.name,
-            Result: g.result === "1/2-1/2" ? "1/2-1/2" : g.result ?? "*",
-            TimeControl: `${t.limitSec}+${t.incrementSec}`,
-          })
-        : null,
-  };
+  for (const x of out) await setDisqualified(x.id, true);
+  if (coming.length) {
+    await prisma.swissPlayer.deleteMany({ where: { id: { in: coming.map((x) => x.id) } } });
+    for (const x of coming) await bumpTournament(x.tournamentId);
+  }
+}
+
+/** Lift a ban. Results they were disqualified from stay that way (undo those one by one). */
+export async function unbanUser(userId: string) {
+  await prisma.swissRating.updateMany({ where: { userId }, data: { bannedAt: null, banReason: null, bannedByUserId: null } });
+  whoCache.delete(userId);
+}
+
+export async function listBanned() {
+  const rows = await prisma.swissRating.findMany({
+    where: { bannedAt: { not: null } },
+    orderBy: { bannedAt: "desc" },
+    select: { userId: true, username: true, rating: true, bannedAt: true, banReason: true, user: { select: { name: true } } },
+  });
+  return rows.map((r) => ({ userId: r.userId, username: r.username ?? r.user.name, name: r.user.name, rating: r.rating, reason: r.banReason ?? "", at: r.bannedAt!.toISOString() }));
 }
 
 // ─── Admin ───────────────────────────────────────────────────────────────────
@@ -938,6 +1275,7 @@ export async function cancelTournament(id: string, note: string) {
     await tx.swissGame.updateMany({ where: { tournamentId: id, status: "PLAYING" }, data: { status: "FINISHED", endReason: "admin", finishedAt: new Date(), version: { increment: 1 } } });
     await tx.swissTournament.update({ where: { id }, data: { status: "CANCELLED", note: note.trim() || "Cancelled by the academy.", finishedAt: new Date() } });
   });
+  await recheckTournamentGames(id);
   await prisma.tournamentScore.deleteMany({ where: { swissTournamentId: id } });
   await bumpTournament(id);
 }
@@ -956,14 +1294,15 @@ export async function postChat(tournamentId: string, viewer: Viewer, raw: string
   const text = raw.replace(/\s+/g, " ").trim();
   if (!text) throw new TournamentError("Type a message first.");
   if (text.length > CHAT_MAX_LEN) throw new TournamentError(`Keep messages under ${CHAT_MAX_LEN} characters.`);
-  const [t, player, username] = await Promise.all([
-    prisma.swissTournament.findUnique({ where: { id: tournamentId }, select: { id: true, status: true } }),
+  const [t, player, who] = await Promise.all([
+    prisma.swissTournament.findUnique({ where: { id: tournamentId }, select: { id: true, status: true, classSessionId: true } }),
     prisma.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId: viewer.id } }, select: { name: true, disqualified: true } }),
-    getTournamentUsername(viewer.id),
+    whoIs(viewer.id),
   ]);
   if (!t) throw new TournamentError("Tournament not found.");
   if (t.status === "CANCELLED") throw new TournamentError("This tournament was cancelled.");
   if (viewer.role !== "ADMIN" && (!player || player.disqualified)) throw new TournamentError("Join the tournament to chat.");
+  if (viewer.role !== "ADMIN" && who.banned && !t.classSessionId) throw new TournamentError(BANNED_MESSAGE);
   // No flooding: one message every 2 seconds, 60 per tournament.
   const [last, count] = await Promise.all([
     prisma.swissChatMessage.findFirst({ where: { tournamentId, userId: viewer.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
@@ -972,9 +1311,9 @@ export async function postChat(tournamentId: string, viewer: Viewer, raw: string
   if (last && Date.now() - last.createdAt.getTime() < 2000) throw new TournamentError("Slow down a little.");
   if (count >= 60) throw new TournamentError("You have sent the most messages allowed in this tournament.");
   await prisma.swissChatMessage.create({
-    data: { tournamentId, userId: viewer.id, name: player?.name ?? username ?? viewer.name, role: viewer.role, text },
+    data: { tournamentId, userId: viewer.id, name: player?.name ?? who.username ?? viewer.name, role: viewer.role, text },
   });
-  await bumpTournament(tournamentId);
+  await bumpSoon(tournamentId);
 }
 
 /** Admin: hide a chat message. */
@@ -1005,6 +1344,8 @@ export async function nextTournament(userId: string) {
     startsAt: t.startsAt.toISOString(),
     players,
     joined: !!me && !me.withdrawn && !me.disqualified,
+    /** Left (or missed a game) and can still come back. */
+    left: !!me && me.withdrawn && !me.disqualified && t.status === "RUNNING" && canRejoin(t.currentRound, t.rounds),
     serverNow: Date.now(),
   };
 }
@@ -1046,11 +1387,9 @@ export async function startNow(id: string) {
 export async function setResult(gameId: string, result: "1-0" | "0-1" | "1/2-1/2") {
   const g = await prisma.swissGame.findUnique({ where: { id: gameId } });
   if (!g || !g.blackId) throw new TournamentError("Game not found.");
-  if (g.status === "PLAYING") {
-    await endGame(g, { result, reason: "admin" }, Date.now(), { manual: true });
-  } else {
-    await prisma.swissGame.update({ where: { id: gameId }, data: { result, endReason: "admin", manual: true, version: { increment: 1 } } });
-    notify("game", g.id, g.version + 1);
+  const ended = await endGame(gameId, () => ({ result, reason: "admin" }), Date.now(), { manual: true });
+  if (!ended) {
+    await changeGame(gameId, () => ({ patch: { result, endReason: "admin", manual: true }, value: true }));
     await bumpTournament(g.tournamentId);
   }
   const t = await prisma.swissTournament.findUnique({ where: { id: g.tournamentId }, select: { status: true } });
@@ -1062,8 +1401,7 @@ export async function setDisqualified(playerId: string, disqualified: boolean) {
   const p = await prisma.swissPlayer.update({ where: { id: playerId }, data: { disqualified } });
   if (disqualified) {
     // An unfinished game is lost.
-    const g = await prisma.swissGame.findFirst({ where: { tournamentId: p.tournamentId, status: "PLAYING", OR: [{ whiteId: p.id }, { blackId: p.id }] } });
-    if (g) await endGame(g, { result: g.whiteId === p.id ? "0-1" : "1-0", reason: "admin" }, Date.now(), { manual: true });
+    await giveUpGame(p.tournamentId, p.id, "admin");
   }
   const t = await prisma.swissTournament.findUnique({ where: { id: p.tournamentId }, select: { status: true } });
   if (t?.status === "FINISHED") await awardPoints(p.tournamentId);
@@ -1096,11 +1434,10 @@ export async function saveSettings(input: { enabled: boolean; rapidPoints: numbe
   await resyncSchedule();
 }
 
-/** Used by the stream route to check a game exists. */
-export async function gameVersion(gameId: string) {
-  return (await prisma.swissGame.findUnique({ where: { id: gameId }, select: { version: true } }))?.version ?? null;
-}
+/** Used by the stream route to check a tournament exists. */
 export async function tournamentVersion(id: string) {
+  const known = knownVersion("tournament", id);
+  if (known !== null) return known;
   return (await prisma.swissTournament.findUnique({ where: { id }, select: { version: true } }))?.version ?? null;
 }
 

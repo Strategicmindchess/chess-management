@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { MessageCircle, Send, Trash2 } from "lucide-react";
 import { deleteTournamentChatAction, postTournamentChatAction } from "@/actions/tournament-actions";
 
-export type ChatMessage = { id: string; name: string; role: string; text: string; at: string; mine: boolean };
+export type ChatMessage = { id: string; name: string; role: string; text: string; at: string; mine: boolean; playerId: string | null };
 
 const MAX = 200;
 const timeIST = (iso: string) =>
@@ -18,6 +18,7 @@ export function TournamentChat({
   isAdmin,
   closed,
   onChange,
+  onPlayer,
 }: {
   tournamentId: string;
   messages: ChatMessage[];
@@ -26,6 +27,8 @@ export function TournamentChat({
   /** Cancelled tournaments take no new messages. */
   closed: boolean;
   onChange: () => void;
+  /** A player's name was clicked. */
+  onPlayer?: (playerId: string) => void;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +87,14 @@ export function TournamentChat({
           messages.map((m) => (
             <div key={m.id} className={`group flex items-start gap-1.5 ${m.mine ? "rounded-lg bg-[#fbe8c4]/70 px-1.5 py-0.5" : "px-1.5 py-0.5"}`}>
               <p className="min-w-0 flex-1 break-words leading-snug">
-                <span className={`mr-1 font-bold ${m.role === "TEACHER" || m.role === "ADMIN" ? "text-[#7a4a12]" : "text-[#3a2210]"}`}>{m.name}</span>
+                <button
+                  type="button"
+                  disabled={!m.playerId || !onPlayer}
+                  onClick={() => m.playerId && onPlayer?.(m.playerId)}
+                  className={`mr-1 font-bold underline-offset-2 enabled:hover:underline ${m.role === "TEACHER" || m.role === "ADMIN" ? "text-[#7a4a12]" : "text-[#3a2210]"}`}
+                >
+                  {m.name}
+                </button>{" "}
                 {(m.role === "TEACHER" || m.role === "ADMIN") && (
                   <span className="mr-1 rounded-full bg-[#2a1d14] px-1.5 py-px align-middle text-[8px] font-bold uppercase text-white">{m.role === "ADMIN" ? "SMC" : "Coach"}</span>
                 )}

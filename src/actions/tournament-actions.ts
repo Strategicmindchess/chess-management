@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
 import {
+  banPlayer,
   cancelTournament,
   createTournament,
   deleteChat,
@@ -11,12 +12,15 @@ import {
   getSettings,
   getTournamentUsername,
   join,
+  listBanned,
+  ratingList,
   setTournamentUsername,
   listTournaments,
   saveSettings,
   setDisqualified,
   setResult,
   startNow,
+  unbanUser,
   updateScheduled,
   withdraw,
   type Kind,
@@ -67,8 +71,9 @@ export async function listTournamentsAction() {
     const u = await anyone();
     const l = await listTournaments();
     const ids = [...l.upcoming, ...l.running, ...l.finished].map((t) => t.id);
-    const mine = await prisma.swissPlayer.findMany({ where: { userId: u.id, tournamentId: { in: ids } }, select: { tournamentId: true, withdrawn: true } });
+    const mine = await prisma.swissPlayer.findMany({ where: { userId: u.id, tournamentId: { in: ids } }, select: { tournamentId: true, withdrawn: true, disqualified: true } });
     const joined = new Map(mine.map((m) => [m.tournamentId, !m.withdrawn]));
+    const left = new Set(mine.filter((m) => m.withdrawn && !m.disqualified).map((m) => m.tournamentId));
     const map = (t: (typeof l.upcoming)[number]) => ({
       id: t.id,
       name: t.name,
@@ -81,6 +86,8 @@ export async function listTournamentsAction() {
       currentRound: t.currentRound,
       note: t.note,
       joined: joined.get(t.id) ?? false,
+      /** Left it (or missed a game): the button says Rejoin. */
+      left: left.has(t.id),
     });
     return { upcoming: l.upcoming.map(map), running: l.running.map(map), finished: l.finished.map(map) };
   });
@@ -130,6 +137,33 @@ export async function disqualifyPlayerAction(playerId: string, disqualified: boo
     await admin();
     await setDisqualified(playerId, disqualified);
   });
+}
+
+/** Admin: ban a player from all SMC tournaments for cheating. */
+export async function banPlayerAction(playerId: string, reason: string) {
+  return wrap(async () => {
+    const a = await admin();
+    await banPlayer(String(playerId), String(reason ?? "").slice(0, 300), a.id);
+  });
+}
+
+export async function unbanUserAction(userId: string) {
+  return wrap(async () => {
+    await admin();
+    await unbanUser(String(userId));
+  });
+}
+
+export async function listBannedAction() {
+  return wrap(async () => {
+    await admin();
+    return listBanned();
+  });
+}
+
+/** The SMC rating list (everyone who has played a rated tournament game). */
+export async function ratingListAction() {
+  return wrap(async () => ratingList((await anyone()).id));
 }
 
 export async function getTournamentSettingsAction() {

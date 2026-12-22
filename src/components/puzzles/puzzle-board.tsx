@@ -5,6 +5,7 @@ import { Chessground } from "chessground";
 import type { Api } from "chessground/api";
 import type { Config } from "chessground/config";
 import type { Key } from "chessground/types";
+import { read as readFen } from "chessground/fen";
 import type { DrawShape } from "chessground/draw";
 import "chessground/assets/chessground.base.css";
 import "chessground/assets/chessground.brown.css";
@@ -53,9 +54,11 @@ export const PuzzleBoard = forwardRef<
     viewOnly?: boolean;
     /** Allow premoves (queued while the opponent is to move), like Lichess. */
     premoves?: boolean;
+    /** The player turned the board round (true) or back (false), e.g. to swap the names beside it. */
+    onFlipped?: (flipped: boolean) => void;
     className?: string;
   }
->(function PuzzleBoard({ onMove, onSelect, viewOnly = false, premoves = false, className }, ref) {
+>(function PuzzleBoard({ onMove, onSelect, viewOnly = false, premoves = false, onFlipped, className }, ref) {
   const [theme] = useBoardTheme();
   const box = useRef<HTMLDivElement>(null);
   const el = useRef<HTMLDivElement>(null);
@@ -64,6 +67,8 @@ export const PuzzleBoard = forwardRef<
   onMoveRef.current = onMove;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onFlippedRef = useRef(onFlipped);
+  onFlippedRef.current = onFlipped;
   const viewOnlyRef = useRef(viewOnly);
   const premovesRef = useRef(premoves);
   const lastState = useRef<BoardState | null>(null);
@@ -75,6 +80,7 @@ export const PuzzleBoard = forwardRef<
   const facing = (o: "white" | "black") => {
     if (o !== base.current) {
       base.current = o;
+      if (flipped.current) onFlippedRef.current?.(false);
       flipped.current = false;
     }
     return flipped.current ? opposite(o) : o;
@@ -99,6 +105,10 @@ export const PuzzleBoard = forwardRef<
     const premoveSide = premovesRef.current && !s.movableColor ? s.premoveColor : undefined;
     // Nothing may move (puzzle over, review): forget any queued premove.
     if (!s.movableColor && !premoveSide) a.cancelPremove();
+    // A piece picked up while the opponent was thinking stays picked up when
+    // their move arrives (unless it was captured), so no click is lost.
+    const picked = premovesRef.current && s.movableColor ? a.state.selected : undefined;
+    const keepPicked = !!picked && readFen(s.fen).get(picked)?.color === s.movableColor;
     a.set({
       fen: s.fen,
       orientation: facing(s.orientation),
@@ -107,7 +117,7 @@ export const PuzzleBoard = forwardRef<
       check: s.check ? s.turnColor : false,
       movable: { color: s.movableColor ?? premoveSide, dests: s.movableColor ? s.dests : new Map() },
       // Keep a piece the player picked up while waiting (it becomes a premove/move).
-      ...(premoveSide ? {} : { selected: undefined }),
+      ...(premoveSide || keepPicked ? {} : { selected: undefined }),
     });
     if (drawn.length) a.setShapes(drawn);
     a.setAutoShapes(s.shapes ?? []);
@@ -121,6 +131,8 @@ export const PuzzleBoard = forwardRef<
       // Never a blank board: the starting position until there is something to show.
       fen: START_BOARD_FEN,
       coordinates: !viewOnlyRef.current,
+      // Numbers on the left, letters at the bottom (see .smc-puzzle-board coords in globals.css).
+      ...({ ranksPosition: "left" } as Config),
       viewOnly: viewOnlyRef.current,
       animation: { enabled: true, duration: 200 },
       highlight: { lastMove: true, check: true },
@@ -153,6 +165,7 @@ export const PuzzleBoard = forwardRef<
       if (!a || viewOnlyRef.current || !node || node.getClientRects().length === 0) return; // hidden tab
       flipped.current = !flipped.current;
       a.toggleOrientation();
+      onFlippedRef.current?.(flipped.current);
     };
     window.addEventListener(BOARD_FLIP_EVENT, onFlip);
     return () => {

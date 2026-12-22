@@ -2,8 +2,12 @@ import "server-only";
 
 import { subscribe } from "@/lib/tournaments/live";
 
-/** Server-Sent Events: sends {"v": version} whenever the game/tournament changes. */
-export function versionStream(req: Request, kind: "game" | "tournament", id: string, version: number, onPing?: () => void) {
+/**
+ * Server-Sent Events: {"v": version} whenever the game/tournament changes,
+ * and for games also "g", the new state, so the screen needs no extra request.
+ * `first` is the first event (the state as it is now).
+ */
+export function versionStream(req: Request, kind: "game" | "tournament", id: string, version: number, opts: { first?: string; onPing?: () => void } = {}) {
   const enc = new TextEncoder();
   let cleanup = () => {};
   const stream = new ReadableStream({
@@ -17,12 +21,12 @@ export function versionStream(req: Request, kind: "game" | "tournament", id: str
           cleanup();
         }
       };
-      send(`retry: 2000\ndata: ${JSON.stringify({ v: version })}\n\n`);
-      const unsubscribe = subscribe(kind, id, version, (v) => send(`data: ${JSON.stringify({ v })}\n\n`));
+      send(`retry: 1000\ndata: ${opts.first ?? JSON.stringify({ v: version })}\n\n`);
+      const unsubscribe = subscribe(kind, id, version, (data) => send(`data: ${data}\n\n`));
       const ping = setInterval(() => {
-        send(`: ping\n\n`);
-        onPing?.();
-      }, 15_000);
+        send(`event: ping\ndata: 1\n\n`);
+        opts.onPing?.();
+      }, 5000);
       cleanup = () => {
         if (closed) return;
         closed = true;

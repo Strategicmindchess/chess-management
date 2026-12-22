@@ -15,6 +15,7 @@ type Next = {
   startsAt: string;
   players: number;
   joined: boolean;
+  left?: boolean;
   serverNow: number;
 };
 
@@ -117,7 +118,7 @@ export function UpcomingTournamentBar({ base }: { base: "/student" | "/teacher" 
           className="shrink-0 rounded-full bg-[#f3d27a] px-3 py-1.5 text-xs font-bold text-[#2a1d14] hover:bg-[#f7de98] sm:px-4 sm:text-sm"
           data-testid="upcoming-tournament-go"
         >
-          {next.joined ? (live ? "Play" : "You're in") : live ? "Watch" : "Join"}
+          {next.joined ? (live ? "Play" : "You're in") : next.left ? "Rejoin" : live ? "Watch" : "Join"}
         </Link>
         <button
           type="button"

@@ -454,28 +454,91 @@ main input:focus, main select:focus, main textarea:focus {
 }
 .smc-board-wood { --sq-light: #f0cca1; --sq-dark: #c16a37; }
 .smc-board-blue { --sq-light: #eae9d2; --sq-dark: #4b7399; }
-.smc-board-wood .orientation-white .ranks :nth-child(odd),
-.smc-board-wood .orientation-white .files :nth-child(even),
-.smc-board-wood .orientation-black .ranks :nth-child(even),
-.smc-board-wood .orientation-black .files :nth-child(odd),
-.smc-board-blue .orientation-white .ranks :nth-child(odd),
-.smc-board-blue .orientation-white .files :nth-child(even),
-.smc-board-blue .orientation-black .ranks :nth-child(even),
-.smc-board-blue .orientation-black .files :nth-child(odd) {
-  color: var(--sq-dark);
-  font-weight: 700;
+/* ─── Board coordinates ───
+   Big, bold letters and numbers inside the squares: 1–8 in the top-left corner
+   of the left-hand squares, a–h in the bottom-right corner of the bottom row.
+   They grow with the board, stand out from their square, and are drawn over the
+   pieces (with an edge in the square's own colour), so a piece never hides them. */
+.smc-puzzle-board {
+  --coord-on-light: #8a4b1c;
+  --coord-on-dark: #55300f;
+  --coord-edge-light: #f0d9b5;
+  --coord-edge-dark: #bfae8e;
+  container-type: inline-size;
 }
-.smc-board-wood .orientation-white .ranks :nth-child(even),
-.smc-board-wood .orientation-white .files :nth-child(odd),
-.smc-board-wood .orientation-black .ranks :nth-child(odd),
-.smc-board-wood .orientation-black .files :nth-child(even),
-.smc-board-blue .orientation-white .ranks :nth-child(even),
-.smc-board-blue .orientation-white .files :nth-child(odd),
-.smc-board-blue .orientation-black .ranks :nth-child(odd),
-.smc-board-blue .orientation-black .files :nth-child(even) {
-  color: var(--sq-light);
-  font-weight: 700;
+.smc-puzzle-board.smc-board-wood { --coord-on-light: #a34f1f; --coord-on-dark: #fff4e2; --coord-edge-light: #f0cca1; --coord-edge-dark: #a9572a; }
+.smc-puzzle-board.smc-board-blue { --coord-on-light: #355d84; --coord-on-dark: #fbfaec; --coord-edge-light: #eae9d2; --coord-edge-dark: #4b7399; }
+.smc-puzzle-board .cg-wrap coords {
+  /* over the pieces, under one being dragged (11) */
+  z-index: 9;
+  opacity: 1;
+  font-family: var(--font-sans, system-ui), Arial, sans-serif;
+  font-size: clamp(11px, 2.9cqw, 20px);
+  font-weight: 800;
+  line-height: 1;
 }
+.smc-puzzle-board .cg-wrap coords.ranks.left {
+  top: 0;
+  left: 0;
+  width: 12.5%;
+  height: 100%;
+  align-items: stretch;
+}
+.smc-puzzle-board .cg-wrap coords.files {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 12.5%;
+  text-align: right;
+  text-transform: none;
+}
+.smc-puzzle-board .cg-wrap coords coord { flex: 1 1 0; min-width: 0; min-height: 0; }
+.smc-puzzle-board .cg-wrap coords.ranks coord {
+  transform: none;
+  padding: 0.2em 0 0 0.22em;
+  text-align: left;
+}
+.smc-puzzle-board .cg-wrap coords.files coord {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 0.22em 0.2em 0;
+}
+.smc-puzzle-board .orientation-white coords.ranks coord:nth-child(even),
+.smc-puzzle-board .orientation-white coords.files coord:nth-child(even),
+.smc-puzzle-board .orientation-black coords.ranks coord:nth-child(odd),
+.smc-puzzle-board .orientation-black coords.files coord:nth-child(odd) {
+  color: var(--coord-on-light);
+  --edge: var(--coord-edge-light);
+}
+.smc-puzzle-board .orientation-white coords.ranks coord:nth-child(odd),
+.smc-puzzle-board .orientation-white coords.files coord:nth-child(odd),
+.smc-puzzle-board .orientation-black coords.ranks coord:nth-child(even),
+.smc-puzzle-board .orientation-black coords.files coord:nth-child(even) {
+  color: var(--coord-on-dark);
+  --edge: var(--coord-edge-dark);
+}
+.smc-puzzle-board .cg-wrap coords coord {
+  text-shadow: 1px 0 var(--edge), -1px 0 var(--edge), 0 1px var(--edge), 0 -1px var(--edge), 1px 1px var(--edge), -1px -1px var(--edge), 1px -1px var(--edge), -1px 1px var(--edge);
+}
+
+/* Small boards (lists of live games) and the captured pieces next to a player. */
+.smc-mini-board piece,
+.smc-mini-board square.last-move {
+  will-change: auto;
+}
+.cg-wrap.smc-captured {
+  display: inline-flex;
+  gap: 3px;
+}
+.cg-wrap.smc-captured > span { display: inline-flex; }
+.cg-wrap.smc-captured piece {
+  position: static;
+  width: 17px;
+  height: 17px;
+  will-change: auto;
+}
+.cg-wrap.smc-captured piece + piece { margin-left: -8px; }
 
 /* Phones: frosted-glass blur (backdrop-filter) is repainted on every scroll and
    animation frame, which makes low-end Android phones stutter. Almost every

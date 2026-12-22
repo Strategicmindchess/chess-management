@@ -13,12 +13,12 @@ function createPrismaClient() {
 
   const isDev = process.env.NODE_ENV !== 'production';
 
-  // Railway PostgreSQL has limited connections (~20 on hobby).
-  // 100 users will rarely exceed 3–5 concurrent DB operations.
-  // Keeping the pool small saves ~5–10MB per idle connection.
+  // Railway PostgreSQL allows 500 connections (measured Dec 2026). Each query
+  // takes a few hundred ms because the database is far from the web server, so
+  // 5 connections made everyone queue when ~50 players were online at once.
   const adapter = new PrismaPg({
     connectionString,
-    max: isDev ? 3 : 5,                 // dev needs fewer; prod caps at 5
+    max: isDev ? 3 : 15,                // dev needs fewer; prod caps at 15
     idleTimeoutMillis: 30_000,           // free idle connections after 30s
     connectionTimeoutMillis: 10_000,
   });
