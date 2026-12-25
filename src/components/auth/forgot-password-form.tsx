@@ -39,6 +39,7 @@ export function ForgotPasswordForm() {
       <div>
         <Label htmlFor="email">Email address <span className="text-red-500 ml-0.5">*</span></Label>
         <Input id="email" type="email" {...register('email')} placeholder="you@example.com" />
+        <p className="mt-1 text-xs text-slate-500">Use the same email you log in with — the code is sent only to that address.</p>
         <FieldError message={errors.email?.message} />
       </div>
       {serverError && <Alert variant="error">{serverError}</Alert>}

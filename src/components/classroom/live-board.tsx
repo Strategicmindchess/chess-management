@@ -5,11 +5,12 @@ import { createPortal } from "react-dom";
 import { Chess } from "chess.js";
 import type { Key, Piece, Role as PieceRole } from "chessground/types";
 import {
-  CheckCircle2, ChevronLeft, ChevronRight, Clock, Eraser, Eye, HelpCircle, Lightbulb, Lock, Plus, Puzzle, RotateCcw, Send,
+  CheckCircle2, Clock, Eraser, Eye, HelpCircle, Lightbulb, Lock, Plus, Puzzle, RotateCcw, Send,
   Settings2, Trash2, Undo2, Upload, X, XCircle,
 } from "lucide-react";
 import { PuzzleBoard, type PuzzleBoardHandle } from "@/components/puzzles/puzzle-board";
 import { BoardThemePicker } from "@/components/chess/board-theme";
+import { BoardNav } from "@/components/chess/board-nav";
 import { liveStepAction, publishPositionAction, takeHintAction, updatePositionAction, updateScoringAction } from "@/actions/classroom-actions";
 import { Btn, Card, Notice, PointsChip, TimerChip, destsOf, inputCls, tryMove, turnColor, uciParts, useCountdown, type Refresh, type State } from "./ui";
 
@@ -595,7 +596,7 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     const last = fens[fens.length - 1];
     loadPlacement(last.split(" ")[0], last.split(" ")[1] as "w" | "b");
     setAnswers([]);
-    setMsg({ tone: "good", text: "PGN loaded — step with ◀ ▶ to choose the position." });
+    setMsg({ tone: "good", text: "PGN loaded — use the arrows under the board to choose the position." });
   };
   const onPgnFile = async (file: File | undefined) => {
     if (!file) return;
@@ -821,8 +822,9 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:overflow-hidden">
           {/* The setup board fits the window height, like the class board. */}
           <div className="lg:flex lg:items-start lg:justify-center">
-            <div className="smc-board-fit [--board-chrome:150px] [--board-max:640px]">
+            <div className={`smc-board-fit [--board-max:640px] ${pgnFens ? "[--board-chrome:200px]" : "[--board-chrome:150px]"}`}>
               <PuzzleBoard ref={edit} onMove={onMove} onSelect={onSelect} />
+              {pgnFens && mode === "edit" && <BoardNav index={pgnIndex} total={pgnFens.length - 1} onGo={pickPgn} className="mt-2" />}
             </div>
           </div>
           <div className="min-h-0 space-y-3 lg:overflow-y-auto lg:pr-1">
@@ -841,13 +843,6 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
                   <Btn tone="ghost" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> PGN file</Btn>
                   <input ref={fileRef} type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" className="hidden" onChange={(e) => { void onPgnFile(e.target.files?.[0]); e.target.value = ""; }} />
                 </div>
-                {pgnFens && (
-                  <div className="flex items-center justify-between gap-1 rounded-xl bg-[#f8f1e6] px-2 py-1 text-[13px] text-[#4a4038]">
-                    <Btn tone="ghost" className="!min-h-8 !px-2" onClick={() => pickPgn(pgnIndex - 1)} aria-label="Previous move"><ChevronLeft className="h-4 w-4" /></Btn>
-                    Move {pgnIndex} / {pgnFens.length - 1}
-                    <Btn tone="ghost" className="!min-h-8 !px-2" onClick={() => pickPgn(pgnIndex + 1)} aria-label="Next move"><ChevronRight className="h-4 w-4" /></Btn>
-                  </div>
-                )}
                 <p className="break-all font-mono text-[10px] text-[#7a6e62]">{fullFen}</p>
               </div>
             </Card>

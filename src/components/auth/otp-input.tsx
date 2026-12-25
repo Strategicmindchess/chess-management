@@ -59,7 +59,7 @@ export function OtpInput({
           onKeyDown={(event) => handleKeyDown(index, event)}
           onPaste={handlePaste}
           className={cn(
-            'h-12 w-12 rounded-lg border border-slate-300 text-center text-lg font-semibold text-slate-900',
+            'h-12 w-full min-w-0 max-w-12 rounded-lg border border-slate-300 text-center text-lg font-semibold text-slate-900',
             'focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100',
           )}
         />

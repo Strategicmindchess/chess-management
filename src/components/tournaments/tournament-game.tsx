@@ -2,9 +2,10 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Key } from "chessground/types";
-import { Check, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Copy, Flag, Handshake, WifiOff, X } from "lucide-react";
+import { Check, Copy, Flag, Handshake, WifiOff, X } from "lucide-react";
 import { PuzzleBoard, type PuzzleBoardHandle } from "@/components/puzzles/puzzle-board";
 import { BoardThemePicker } from "@/components/chess/board-theme";
+import { BoardNav } from "@/components/chess/board-nav";
 import { CapturedPieces } from "@/components/chess/pieces";
 import { GameLine } from "@/components/tournaments/game-line";
 import type { GameView } from "@/lib/tournaments/service";
@@ -508,16 +509,12 @@ export const TournamentGame = memo(function TournamentGame({
     );
   };
 
-  const step = (icon: React.ReactNode, label: string, to: number, off: boolean) => (
-    <button type="button" aria-label={label} title={label} disabled={off} onClick={() => setPly(to)} className="smc-control flex h-9 flex-1 items-center justify-center rounded-lg disabled:opacity-40">
-      {icon}
-    </button>
-  );
+  const replay = !playing && total > 0;
 
   return (
     <div ref={root} className="grid scroll-mt-24 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]" data-testid="game" data-version={view.version}>
-      {/* Sized so both clocks and the board fit on screen together (header ~90px, two bars ~110px). */}
-      <div className="mx-auto w-full max-w-[min(760px,calc(100dvh_-_230px))] space-y-2">
+      {/* Sized so both clocks and the board fit on screen together (header ~90px, two bars ~110px, replay arrows ~50px). */}
+      <div className={`mx-auto w-full space-y-2 ${replay ? "max-w-[min(760px,max(260px,calc(100dvh_-_280px)))]" : "max-w-[min(760px,calc(100dvh_-_230px))]"}`}>
         <div className="smc-card px-3 py-1.5">{playerBar(top)}</div>
         <div className="smc-card relative p-1.5 sm:p-2">
           <PuzzleBoard ref={board} onMove={onMove} onFlipped={setFlipped} premoves />
@@ -557,6 +554,7 @@ export const TournamentGame = memo(function TournamentGame({
             </div>
           )}
         </div>
+        {replay && <BoardNav index={shownPly} total={total} onGo={setPly} />}
         <div className="smc-card px-3 py-1.5">{playerBar(bottom)}</div>
       </div>
 
@@ -630,14 +628,6 @@ export const TournamentGame = memo(function TournamentGame({
         <div className="smc-card p-4">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#7a6e62]">Moves</p>
           <Moves san={now.san} shown={shownPly} follow={playing} onPick={playing ? null : setPly} />
-          {!playing && total > 0 && (
-            <div className="mt-3 flex gap-1.5" data-testid="replay">
-              {step(<ChevronFirst className="h-5 w-5" />, "Start", 0, shownPly === 0)}
-              {step(<ChevronLeft className="h-5 w-5" />, "Back one move", Math.max(0, shownPly - 1), shownPly === 0)}
-              {step(<ChevronRight className="h-5 w-5" />, "Next move", Math.min(total, shownPly + 1), shownPly === total)}
-              {step(<ChevronLast className="h-5 w-5" />, "End", total, shownPly === total)}
-            </div>
-          )}
           {view.pgn && (
             <button
               type="button"
