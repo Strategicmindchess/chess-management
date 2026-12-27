@@ -11,6 +11,7 @@ import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { getISTDayBounds, TIME_ZONE } from '@/lib/timezone';
 import type { Day } from 'date-fns';
 import { generateInstancesInternal } from '@/lib/instance-generator';
+import { applyNewRateToUpcomingClasses } from '@/lib/upcoming-pay';
 import {
   assignCoachSchema,
   createBatchSchema,
@@ -353,6 +354,16 @@ export async function updateBatch(input: z.infer<typeof updateBatchSchema>): Pro
       await tx.batch.update({
         where: { id: batchId },
         data: batchUpdateData,
+      });
+    }
+
+    // Classes already on the calendar must follow the new rate too
+    if (batchUpdateData.payoutRate !== undefined) {
+      await applyNewRateToUpcomingClasses(tx, {
+        batchId,
+        oldRate: existingBatch.payoutRate,
+        newRate: batchUpdateData.payoutRate,
+        ...(coachChanged ? { newCoachId: targetCoachId } : {}),
       });
     }
 
