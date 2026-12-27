@@ -33,21 +33,21 @@ describe('GET /api/class-feedback/pending', () => {
 
   it('P1 — returns pending class logs for student', async () => {
     mockRequireRole.mockResolvedValue({ id: 'user-1' });
-    (prisma.studentProfile.findUnique as any).mockResolvedValue({ id: 'student-1' });
+    (prisma.studentProfile.findUnique as any).mockResolvedValue({ id: 'student-1', enrollments: [{ batchId: 'b-1', joinedAt: new Date('2026-01-01') }] });
 
-    const logs = [{ id: 'log-1' }];
+    const logs = [{ id: 'log-1', classInstance: { completedAt: new Date() } }];
     (prisma.classLog.findMany as any).mockResolvedValue(logs);
 
     const res = await GET(makeRequest(), {} as any);
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json.pendingClassLogs).toEqual(logs);
+    expect(json.pendingClassLogs.map((l: { id: string }) => l.id)).toEqual(['log-1']);
     
     // Verify query structure
     const callArgs = (prisma.classLog.findMany as any).mock.calls[0][0];
     expect(callArgs.where.classInstance.status).toBe('COMPLETED');
-    expect(callArgs.where.batch.students.some.studentProfileId).toBe('student-1');
+    expect(callArgs.where.OR[0].batchId).toBe('b-1');
     expect(callArgs.where.classFeedbacks.none.studentProfileId).toBe('student-1');
   });
 

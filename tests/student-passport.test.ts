@@ -26,6 +26,9 @@ const { mockPrisma, mockCurrentUser } = vi.hoisted(() => ({
     studentRatingHistory: {
       create: vi.fn(),
     },
+    // Puzzles solved on the SMC website (none in these tests)
+    puzzleScore: { groupBy: vi.fn(async () => []) },
+    puzzleAttempt: { groupBy: vi.fn(async () => []) },
   },
 }));
 

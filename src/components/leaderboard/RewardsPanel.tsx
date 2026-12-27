@@ -67,7 +67,7 @@ export function RewardsPanel() {
           ⭐ Special Monthly Award
         </p>
         <p className="text-xs text-violet-600 dark:text-violet-400 mt-1">
-          <strong>Highest Puzzle Solver</strong> — student with most puzzles solved (Chess.com + Lichess combined)
+          <strong>Highest Puzzle Solver</strong> — student with most puzzles solved (SMC website + Lichess combined)
         </p>
         <p className="text-xs text-violet-500 dark:text-violet-400 mt-1 font-semibold">Prize: ₹100 Cash Reward 💰</p>
       </div>

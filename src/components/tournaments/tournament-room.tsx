@@ -12,6 +12,8 @@ import { PlayerGames } from "@/components/tournaments/player-games";
 import { fmtCountdown, fmtIST } from "@/components/tournaments/tournament-lobby";
 import { banPlayerAction, disqualifyPlayerAction, joinTournamentAction, setGameResultAction, withdrawTournamentAction } from "@/actions/tournament-actions";
 import type { TournamentView } from "@/lib/tournaments/service";
+import { SoundButton } from "@/components/chess/board-theme";
+import { playTournamentSound } from "@/lib/chess-sound";
 import { useUsernameGate } from "@/components/tournaments/username";
 
 type Res = { ok: boolean; error?: string };
@@ -166,6 +168,16 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
     };
   }, [id, load]);
 
+  // A sound when the tournament starts and when it ends, for everyone who has this page open.
+  const status = view?.tournament.status;
+  const lastStatus = useRef(status);
+  useEffect(() => {
+    const before = lastStatus.current;
+    lastStatus.current = status;
+    if (before === "SCHEDULED" && status === "RUNNING") playTournamentSound("start");
+    if (before === "RUNNING" && status === "FINISHED") playTournamentSound("end");
+  }, [status]);
+
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
     start(async () => {
       const r = await fn();
@@ -234,7 +246,9 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
           </p>
           <StatusLine t={t} inClass={!!cls} offset={offset} />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* (While a board is open its own sound button is there.) */}
+          {!showMine && !watching && (t.status === "SCHEDULED" || t.status === "RUNNING") && <SoundButton />}
           {(t.status === "SCHEDULED" || t.status === "RUNNING") &&
             (joined ? (
               <button type="button" disabled={pending} onClick={leave} className="smc-control rounded-full px-4 py-2 text-sm font-semibold">
@@ -507,7 +521,7 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
             </table>
           )}
           <p className="mt-3 px-2 text-xs text-[#7a6e62] sm:px-0">
-            Click a name to see that player&apos;s games. The number after a name is the SMC rating and what this tournament changed. TB = tie-break (Buchholz Cut 1: opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins. Perf = performance rating.{" "}
+            Click a name to see that player&apos;s games. The number after a name is the SMC {t.kind === "BLITZ" ? "Blitz" : "Rapid"} rating and what this tournament changed. TB = tie-break (Buchholz Cut 1: opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins. Perf = performance rating.{" "}
             {cls ? "Class tournament: points count in the class leaderboard." : `Students in a batch earn up to ${t.maxPoints} leaderboard points in proportion to their score.`}
           </p>
         </div>

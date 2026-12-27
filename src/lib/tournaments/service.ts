@@ -203,16 +203,20 @@ export async function resyncSchedule() {
 
 type Viewer = { id: string; name: string; role: string };
 
+/** The columns of swiss_ratings for a kind of tournament: Rapid and Blitz have separate ratings. */
+const ratingColumns = (kind: string) =>
+  kind === "BLITZ" ? { rating: Prisma.raw('"blitzRating"'), games: Prisma.raw('"blitzGames"') } : { rating: Prisma.raw('"rating"'), games: Prisma.raw('"games"') };
+
 /**
- * The player's own SMC tournament rating (no other chess account is
+ * The player's own SMC tournament ratings (no other chess account is
  * involved), and their student profile if they have one.
  */
 async function ratingFor(userId: string) {
   const [r, sp] = await Promise.all([
-    prisma.swissRating.findUnique({ where: { userId }, select: { rating: true, username: true, bannedAt: true } }),
+    prisma.swissRating.findUnique({ where: { userId }, select: { rapidRating: true, blitzRating: true, username: true, bannedAt: true } }),
     prisma.studentProfile.findUnique({ where: { userId }, select: { id: true } }),
   ]);
-  return { rating: r?.rating ?? 1500, username: r?.username ?? null, studentProfileId: sp?.id ?? null, banned: !!r?.bannedAt };
+  return { rapid: r?.rapidRating ?? 1500, blitz: r?.blitzRating ?? 1500, username: r?.username ?? null, studentProfileId: sp?.id ?? null, banned: !!r?.bannedAt };
 }
 
 // ─── Tournament usernames ────────────────────────────────────────────────────
@@ -270,10 +274,15 @@ async function rateGame(h: HotGame) {
   const ub = meta.black.userId;
   if (!uw || !ub || uw === ub || !row.result) return;
   const score = row.result === "1-0" ? 1 : row.result === "0-1" ? 0 : 0.5;
+  const blitz = meta.tournament.kind === "BLITZ";
+  const col = ratingColumns(meta.tournament.kind);
   for (let i = 0; ; i++) {
     try {
-      const rows = await prisma.swissRating.findMany({ where: { userId: { in: [uw, ub] } }, select: { userId: true, rating: true, games: true } });
-      const of = (id: string) => rows.find((r) => r.userId === id) ?? { rating: 1500, games: 0 };
+      const rows = await prisma.swissRating.findMany({ where: { userId: { in: [uw, ub] } }, select: { userId: true, rapidRating: true, rapidGames: true, blitzRating: true, blitzGames: true } });
+      const of = (id: string) => {
+        const r = rows.find((x) => x.userId === id);
+        return r ? { rating: blitz ? r.blitzRating : r.rapidRating, games: blitz ? r.blitzGames : r.rapidGames } : { rating: 1500, games: 0 };
+      };
       const w = of(uw);
       const b = of(ub);
       const floor = (r: number, d: number) => Math.max(100, r + d) - r; // never below 100
@@ -283,11 +292,11 @@ async function rateGame(h: HotGame) {
         WITH done AS (
           UPDATE swiss_games SET "whiteDiff" = ${dw}::int, "blackDiff" = ${db}::int WHERE id = ${row.id} AND "whiteDiff" IS NULL RETURNING id
         ), rw AS (
-          UPDATE swiss_ratings SET rating = GREATEST(100, rating + ${dw}::int), games = games + 1, "updatedAt" = (now() AT TIME ZONE 'UTC')
-          WHERE "userId" = ${uw} AND EXISTS (SELECT 1 FROM done) RETURNING rating
+          UPDATE swiss_ratings SET ${col.rating} = GREATEST(100, ${col.rating} + ${dw}::int), ${col.games} = ${col.games} + 1, "updatedAt" = (now() AT TIME ZONE 'UTC')
+          WHERE "userId" = ${uw} AND EXISTS (SELECT 1 FROM done) RETURNING ${col.rating} AS rating
         ), rb AS (
-          UPDATE swiss_ratings SET rating = GREATEST(100, rating + ${db}::int), games = games + 1, "updatedAt" = (now() AT TIME ZONE 'UTC')
-          WHERE "userId" = ${ub} AND EXISTS (SELECT 1 FROM done) RETURNING rating
+          UPDATE swiss_ratings SET ${col.rating} = GREATEST(100, ${col.rating} + ${db}::int), ${col.games} = ${col.games} + 1, "updatedAt" = (now() AT TIME ZONE 'UTC')
+          WHERE "userId" = ${ub} AND EXISTS (SELECT 1 FROM done) RETURNING ${col.rating} AS rating
         ), pw AS (
           UPDATE swiss_players SET "ratingAfter" = (SELECT rating FROM rw) WHERE id = ${row.whiteId} AND EXISTS (SELECT 1 FROM rw)
         )
@@ -311,7 +320,7 @@ export const BANNED_MESSAGE = "You are banned from SMC tournaments for breaking 
 
 export async function join(tournamentId: string, viewer: Viewer, opts: { classMember?: boolean } = {}) {
   // Read before taking the lock: inside the transaction only `tx` may be used.
-  const [{ rating, username, studentProfileId, banned }, open, before] = await Promise.all([
+  const [{ rapid, blitz, username, studentProfileId, banned }, open, before] = await Promise.all([
     ratingFor(viewer.id),
     prisma.swissTournament.findUnique({ where: { id: tournamentId } }),
     prisma.swissPlayer.findUnique({ where: { tournamentId_userId: { tournamentId, userId: viewer.id } } }),
@@ -353,7 +362,7 @@ export async function join(tournamentId: string, viewer: Viewer, opts: { classMe
         name: username,
         role: viewer.role,
         studentProfileId,
-        rating,
+        rating: t!.kind === "BLITZ" ? blitz : rapid,
         joinedRound: t!.currentRound,
         seed: t!.status === "RUNNING" ? count + 1 : 0,
       },
@@ -436,10 +445,10 @@ export function effectiveRounds(configured: number, players: number) {
   return Math.min(configured, Math.ceil(players / 2) + 1);
 }
 
-async function startTournament(tx: Tx, t: { id: string; rounds: number; limitSec: number }, now: Date) {
+async function startTournament(tx: Tx, t: { id: string; kind: string; rounds: number; limitSec: number }, now: Date) {
   // (Ratings as they are now, not as they were when each player pressed Join.)
   const joined = await tx.$queryRaw<{ id: string; createdAt: Date; rating: number }[]>`
-    SELECT p.id, p."createdAt", COALESCE(r.rating, 1500)::int AS rating
+    SELECT p.id, p."createdAt", COALESCE(r.${ratingColumns(t.kind).rating}, 1500)::int AS rating
     FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId"
     WHERE p."tournamentId" = ${t.id} AND NOT p.withdrawn AND NOT p.disqualified`;
   if (joined.length < 2) {
@@ -453,14 +462,14 @@ async function startTournament(tx: Tx, t: { id: string; rounds: number; limitSec
     WHERE p.id = v.id`;
   const rounds = effectiveRounds(t.rounds, players.length);
   await tx.swissTournament.update({ where: { id: t.id }, data: { status: "RUNNING", rounds, currentRound: 0 } });
-  await pairNextRound(tx, { id: t.id, currentRound: 0, limitSec: t.limitSec });
+  await pairNextRound(tx, { id: t.id, kind: t.kind, currentRound: 0, limitSec: t.limitSec });
 }
 
-async function pairNextRound(tx: Tx, t: { id: string; currentRound: number; limitSec: number }) {
+async function pairNextRound(tx: Tx, t: { id: string; kind: string; currentRound: number; limitSec: number }) {
   const tournamentId = t.id;
   const round = t.currentRound + 1;
   const all = await tx.$queryRaw<{ id: string; seed: number; withdrawn: boolean; disqualified: boolean; rating: number }[]>`
-    SELECT p.id, p.seed, p.withdrawn, p.disqualified, COALESCE(r.rating, p.rating)::int AS rating
+    SELECT p.id, p.seed, p.withdrawn, p.disqualified, COALESCE(r.${ratingColumns(t.kind).rating}, p.rating)::int AS rating
     FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId"
     WHERE p."tournamentId" = ${tournamentId}`;
   const games = await tx.swissGame.findMany({ where: { tournamentId }, select: { round: true, whiteId: true, blackId: true, result: true } });
@@ -672,6 +681,31 @@ export function wakeSoon() {
 }
 
 /**
+ * If the server stopped (or lost the database) just as a game or a tournament
+ * ended, the rating or the leaderboard points are still missing: give them now.
+ * Both are safe to run again.
+ */
+async function catchUp(now: Date) {
+  const from = new Date(now.getTime() - 2 * 86_400_000);
+  const to = new Date(now.getTime() - 60_000);
+  const games = await prisma.swissGame.findMany({
+    where: { status: "FINISHED", blackId: { not: null }, whiteDiff: null, whiteRating: { not: null }, endReason: { notIn: ["noshow", "admin"] }, finishedAt: { gte: from, lte: to } },
+    orderBy: { finishedAt: "asc" },
+    select: { id: true, tournamentId: true },
+  });
+  for (const g of games) {
+    const h = await getGame(g.id);
+    if (h) await rateGame(h);
+  }
+  for (const id of new Set(games.map((g) => g.tournamentId))) await bumpTournament(id);
+  const unpaid = await prisma.swissTournament.findMany({
+    where: { status: "FINISHED", pointsAwarded: false, classSessionId: null, finishedAt: { gte: from, lte: to } },
+    select: { id: true },
+  });
+  for (const t of unpaid) await awardPoints(t.id);
+}
+
+/**
  * Starts due tournaments, ends games whose clock ran out, pairs next rounds
  * and finishes tournaments. Cheap when nothing is happening: it then sleeps
  * until the next start (or a minute).
@@ -691,6 +725,7 @@ export async function tick(force = false) {
     if (nowMs - ts.lastSchedule > 10 * 60_000) {
       ts.lastSchedule = nowMs;
       await ensureScheduled(now);
+      await catchUp(now).catch((e) => console.error("[swiss] catch up", e));
     }
     const [due, running] = await Promise.all([
       prisma.swissTournament.findMany({ where: { status: "SCHEDULED", startsAt: { lte: now } }, select: { id: true } }),
@@ -795,8 +830,9 @@ export async function awardPoints(tournamentId: string) {
     prisma.tournamentScore.createMany({ data }),
     prisma.swissTournament.update({ where: { id: tournamentId }, data: { pointsAwarded: true } }),
   ]);
-  // Refresh the leaderboard for these students (needs the job queue; skip quietly without it).
-  try {
+  // Refresh the leaderboard for these students. Not waited for: without the job
+  // queue it would never return, and the other tournaments must go on.
+  void (async () => {
     const { leaderboardCalcQueue } = await import("@/workers/leaderboard.queues");
     for (const periodType of ["WEEKLY", "MONTHLY"] as const) {
       const periodStart = starts[periodType];
@@ -812,9 +848,7 @@ export async function awardPoints(tournamentId: string) {
         );
       }
     }
-  } catch (e) {
-    console.warn("[swiss] could not queue a leaderboard refresh:", e);
-  }
+  })().catch((e) => console.warn("[swiss] could not queue a leaderboard refresh:", e));
 }
 
 // ─── Views ───────────────────────────────────────────────────────────────────
@@ -891,7 +925,7 @@ type SnapPlayer = {
   seed: number;
   withdrawn: boolean;
   disqualified: boolean;
-  /** The player's rating today, and whether an admin banned them. */
+  /** The player's rating today for this kind of tournament, and whether an admin banned them. */
   liveRating: number | null;
   banned: boolean;
 };
@@ -936,9 +970,12 @@ function buildSnapshot(t: SnapTournament, players: SnapPlayer[], games: SnapGame
   const byId = new Map(players.map((p) => [p.id, p]));
   const byUser = new Map(players.map((p) => [p.userId, p]));
   const nameOf = (id: string) => byId.get(id)?.name ?? REMOVED_NAME;
-  const rows = rankPlayers(players, games);
   // Before the start everyone's rating today; afterwards the rating they started with, or have reached here.
   const ratingOf = (p: SnapPlayer) => (t.status === "SCHEDULED" ? (p.liveRating ?? p.rating) : (p.ratingAfter ?? p.rating));
+  // Before the start nobody has points: the players are listed by rating, highest
+  // first (whoever joined earlier if equal). That is also the order they start in.
+  const order = t.status === "SCHEDULED" ? [...players].sort((a, b) => ratingOf(b) - ratingOf(a)).map((p, i) => ({ ...p, seed: i + 1 })) : players;
+  const rows = rankPlayers(order, games);
   const atPairing = (g: SnapGame, id: string) => (g.whiteId === id ? g.whiteRating : g.blackRating) ?? byId.get(id)?.rating ?? 1500;
   const played = new Map<string, { oppRating: number; score: number }[]>();
   for (const g of games) {
@@ -1039,7 +1076,7 @@ const snaps = (snapState.__smcSwissSnaps ??= { ready: new Map(), loading: new Ma
 async function loadSnapshot(id: string): Promise<Snapshot | null> {
   const rows = await prisma.$queryRaw<{ t: SnapTournament; players: SnapPlayer[]; games: SnapGame[]; chat: SnapChat[] }[]>`
     SELECT to_jsonb(t) AS t,
-      (SELECT coalesce(jsonb_agg(to_jsonb(p) || jsonb_build_object('liveRating', r.rating, 'banned', r."bannedAt" IS NOT NULL) ORDER BY p."createdAt"), '[]'::jsonb)
+      (SELECT coalesce(jsonb_agg(to_jsonb(p) || jsonb_build_object('liveRating', CASE WHEN t.kind = 'BLITZ' THEN r."blitzRating" ELSE r.rating END, 'banned', r."bannedAt" IS NOT NULL) ORDER BY p."createdAt"), '[]'::jsonb)
          FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId" WHERE p."tournamentId" = t.id) AS players,
       (SELECT coalesce(jsonb_agg(to_jsonb(g) - 'moves' - 'fen' ORDER BY g.round, g.board), '[]'::jsonb)
          FROM swiss_games g WHERE g."tournamentId" = t.id) AS games,
@@ -1162,16 +1199,21 @@ export async function gameView(gameId: string, viewerUserId: string) {
 
 // ─── Ratings ─────────────────────────────────────────────────────────────────
 
-/** The SMC rating list: everyone who has played a rated tournament game, best first. */
+/** The SMC rating lists, one for Rapid and one for Blitz: everyone who has played a rated tournament game of that kind, best first. */
 export async function ratingList(viewerUserId: string) {
   const rows = await prisma.swissRating.findMany({
-    where: { games: { gt: 0 }, username: { not: null }, bannedAt: null },
-    orderBy: [{ rating: "desc" }, { games: "desc" }],
-    take: 500,
-    select: { userId: true, username: true, rating: true, games: true },
+    where: { OR: [{ rapidGames: { gt: 0 } }, { blitzGames: { gt: 0 } }], username: { not: null }, bannedAt: null },
+    select: { userId: true, username: true, rapidRating: true, rapidGames: true, blitzRating: true, blitzGames: true },
   });
-  const list = rows.map((r, i) => ({ rank: i + 1, name: r.username!, rating: r.rating, games: r.games, isMe: r.userId === viewerUserId }));
-  return { top: list.slice(0, 50), me: list.find((r) => r.isMe) ?? null, total: list.length };
+  const listOf = (kind: "RAPID" | "BLITZ") => {
+    const list = rows
+      .map((r) => ({ userId: r.userId, name: r.username!, rating: kind === "BLITZ" ? r.blitzRating : r.rapidRating, games: kind === "BLITZ" ? r.blitzGames : r.rapidGames }))
+      .filter((r) => r.games > 0)
+      .sort((a, b) => b.rating - a.rating || b.games - a.games || a.name.localeCompare(b.name))
+      .map(({ userId, ...r }, i) => ({ rank: i + 1, ...r, isMe: userId === viewerUserId }));
+    return { top: list.slice(0, 50), me: list.find((r) => r.isMe) ?? null, total: list.length };
+  };
+  return { rapid: listOf("RAPID"), blitz: listOf("BLITZ") };
 }
 
 // ─── Fair play: bans ─────────────────────────────────────────────────────────
@@ -1212,9 +1254,9 @@ export async function listBanned() {
   const rows = await prisma.swissRating.findMany({
     where: { bannedAt: { not: null } },
     orderBy: { bannedAt: "desc" },
-    select: { userId: true, username: true, rating: true, bannedAt: true, banReason: true, user: { select: { name: true } } },
+    select: { userId: true, username: true, bannedAt: true, banReason: true, user: { select: { name: true } } },
   });
-  return rows.map((r) => ({ userId: r.userId, username: r.username ?? r.user.name, name: r.user.name, rating: r.rating, reason: r.banReason ?? "", at: r.bannedAt!.toISOString() }));
+  return rows.map((r) => ({ userId: r.userId, username: r.username ?? r.user.name, name: r.user.name, reason: r.banReason ?? "", at: r.bannedAt!.toISOString() }));
 }
 
 // ─── Admin ───────────────────────────────────────────────────────────────────

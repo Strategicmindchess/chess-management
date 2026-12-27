@@ -52,7 +52,7 @@ export function PlayerGames({
             <p className="smc-serif truncate text-2xl font-bold">{name}</p>
             {p && (
               <p className="text-sm text-[#7a6e62]">
-                SMC rating <b className="text-[#1a1714]">{p.rating}</b> <RatingChange diff={p.ratingDiff} />
+                {view.tournament.kind === "BLITZ" ? "Blitz" : "Rapid"} rating <b className="text-[#1a1714]">{p.rating}</b> <RatingChange diff={p.ratingDiff} />
                 {p.rank > 0 && ` · #${p.rank}`} · {scoreText(p.score)} {p.score === 1 ? "point" : "points"}
                 {p.performance !== null && ` · performance ${p.performance}`}
               </p>

@@ -575,7 +575,7 @@ export const TournamentGame = memo(function TournamentGame({
               <p className="text-sm text-[#7a6e62]">{res.why}</p>
               {side && view[side].diff !== null && (
                 <p className="mt-1 text-sm text-[#4a4038]">
-                  Your SMC rating: {view[side].rating} → <b>{view[side].rating + view[side].diff!}</b> <RatingChange diff={view[side].diff} />
+                  Your SMC {view.tournament.kind === "BLITZ" ? "Blitz" : "Rapid"} rating: {view[side].rating} → <b>{view[side].rating + view[side].diff!}</b> <RatingChange diff={view[side].diff} />
                 </p>
               )}
             </div>

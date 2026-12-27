@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
 import { getMediaUrl } from "@/lib/s3";
+import { smcPuzzleCounts } from "@/lib/puzzles/leaderboard-counts";
 
 export interface PassportBadge {
   id: string;
@@ -476,6 +477,10 @@ export async function getStudentPassportData(
     totalAttempts += snap.puzzleAttempts || 0;
     totalSolved += snap.puzzleSolved || 0;
   });
+  // Plus everything solved on the SMC website.
+  const smcPuzzles = (await smcPuzzleCounts([student.id])).get(student.id);
+  totalAttempts += smcPuzzles?.attempts ?? 0;
+  totalSolved += smcPuzzles?.solved ?? 0;
   const puzzleAccuracy = totalAttempts > 0 ? Math.round((totalSolved / totalAttempts) * 100) : 0;
 
   // Compute Achievements & Badges

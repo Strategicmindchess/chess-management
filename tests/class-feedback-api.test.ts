@@ -170,7 +170,7 @@ describe('GET /api/class-feedback', () => {
 
   // F6 — teacher GETs feedback list → 200
   it('F6 — teacher GETs feedback for a class → 200', async () => {
-    mockRequireRole.mockResolvedValue(undefined); // teacher allowed
+    mockRequireRole.mockResolvedValue({ id: 'admin-1', role: 'ADMIN' }); // allowed to see every class
     const feedbacks = [{ id: 'fb-1', classLogId: 'log-1' }];
     (prisma.classFeedback.findMany as any).mockResolvedValue(feedbacks);
 

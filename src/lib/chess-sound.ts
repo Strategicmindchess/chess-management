@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * Move sounds, made in the browser (no audio files): a short wooden "tap"
- * for a move and a slightly fuller knock for a capture. Players can turn
- * them off with the speaker button next to the board colours.
+ * Sounds, made in the browser (no audio files): a short wooden "tap" for a
+ * move, a slightly fuller knock for a capture, a rising horn call when a
+ * tournament starts and a closing fanfare when it ends. Players can turn
+ * them off with the speaker button.
  */
 
 const KEY = "smc-board-sound";
@@ -36,15 +37,14 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-// Browsers only allow sound after the person has touched the page once.
+// Browsers only allow sound after the person has touched the page once (a
+// phone counts it when the finger is lifted): keep trying until it works.
 if (typeof window !== "undefined") {
+  const events = ["pointerdown", "pointerup", "click", "keydown"] as const;
   const unlock = () => {
-    audio();
-    window.removeEventListener("pointerdown", unlock);
-    window.removeEventListener("keydown", unlock);
+    if (audio()?.state === "running") events.forEach((e) => window.removeEventListener(e, unlock));
   };
-  window.addEventListener("pointerdown", unlock);
-  window.addEventListener("keydown", unlock);
+  events.forEach((e) => window.addEventListener(e, unlock));
 }
 
 /** One knock: a burst of filtered noise (the wood) plus a low thump (the piece landing). */
@@ -78,6 +78,64 @@ export function playMoveSound(capture = false) {
   osc.connect(oGain).connect(ac.destination);
   osc.start(t);
   osc.stop(t + 0.15);
+}
+
+/** One note: a soft brass-like tone (two voices), or a bell. */
+function note(ac: AudioContext, out: AudioNode, freq: number, at: number, len: number, loud: number, bell = false) {
+  for (const [mult, share, type] of bell ? ([[1, 1, "sine"], [2.76, 0.35, "sine"]] as const) : ([[1, 0.6, "triangle"], [2, 0.12, "sawtooth"]] as const)) {
+    const osc = ac.createOscillator();
+    osc.type = type;
+    osc.frequency.value = freq * mult;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(loud * share, at + (bell ? 0.008 : 0.025));
+    if (!bell) g.gain.setValueAtTime(loud * share, at + len * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    osc.connect(g).connect(out);
+    osc.start(at);
+    osc.stop(at + len + 0.05);
+  }
+}
+
+/** The tournament has started ("start") or is over ("end"). */
+export function playTournamentSound(which: "start" | "end") {
+  if (!soundOn()) return;
+  const ac = audio();
+  if (!ac) return;
+  if (ac.state === "running") return tournamentTune(ac, which);
+  // The browser had put sound to sleep (a phone in the background, say): wake it, but don't play late.
+  const asked = Date.now();
+  void ac
+    .resume()
+    .then(() => {
+      if (Date.now() - asked < 2000 && ac.state === "running") tournamentTune(ac, which);
+    })
+    .catch(() => undefined);
+}
+
+function tournamentTune(ac: AudioContext, which: "start" | "end") {
+  // (Tests look at this; it carries nothing else.)
+  window.dispatchEvent(new CustomEvent("smc-tournament-sound", { detail: which }));
+  const out = ac.createBiquadFilter();
+  out.type = "lowpass";
+  out.frequency.value = 5200;
+  out.connect(ac.destination);
+  const t = ac.currentTime + 0.03;
+  if (which === "start") {
+    // G4 – C5 – E5, then a held G5 with a bell on top: "to your boards!"
+    note(ac, out, 392, t, 0.17, 0.3);
+    note(ac, out, 523.25, t + 0.16, 0.17, 0.3);
+    note(ac, out, 659.25, t + 0.32, 0.17, 0.3);
+    note(ac, out, 783.99, t + 0.48, 0.75, 0.36);
+    note(ac, out, 1567.98, t + 0.48, 1.1, 0.12, true);
+  } else {
+    // Three calls, then a full C major chord that rings out.
+    note(ac, out, 523.25, t, 0.14, 0.28);
+    note(ac, out, 523.25, t + 0.15, 0.14, 0.28);
+    note(ac, out, 659.25, t + 0.3, 0.28, 0.3);
+    for (const f of [523.25, 659.25, 783.99, 1046.5]) note(ac, out, f, t + 0.6, 1.4, 0.2);
+    note(ac, out, 2093, t + 0.62, 1.9, 0.1, true);
+  }
 }
 
 /** Number of pieces in a FEN's board part (fewer than before = a capture). */

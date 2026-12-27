@@ -4,6 +4,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { TIME_ZONE, getISTDayBounds, isClassLive, isClassPast } from "@/lib/timezone";
+import { refreshLeaderboardSoon } from "@/lib/puzzles/leaderboard-counts";
 import { getPuzzleSettings, recordClassroomPuzzle } from "@/lib/puzzles/service";
 import { themeLabel } from "@/lib/puzzles/config";
 import { bump } from "./live";
@@ -1039,7 +1040,10 @@ export async function challengeMove(ctx: Ctx, challengeId: string, index: number
     });
     return { result: solved ? ("solved" as const) : ("wrong" as const), solution: solved ? null : puzzle.moves.split(" ")[1 + 2 * entry.movesPlayed] };
   });
-  if (out.result === "solved" || out.result === "wrong") await bump(ctx.session.id);
+  if (out.result === "solved" || out.result === "wrong") {
+    if (!isCoach) void refreshLeaderboardSoon();
+    await bump(ctx.session.id);
+  }
   return out;
 }
 

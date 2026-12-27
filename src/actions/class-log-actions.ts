@@ -301,8 +301,9 @@ export async function submitClassLog(input: SubmitClassLogInput) {
     revalidatePath("/student");
     revalidatePath("/student/my-classes");
 
-    // Recalculate attendance summary and leaderboard in background
-    try {
+    // Recalculate attendance summary and leaderboard in background. (Not waited
+    // for: the class is saved, and with the job queue down this would never return.)
+    void (async () => {
       const { attendanceSummaryQueue, leaderboardCalcQueue } = await import("@/workers/leaderboard.queues");
       const { getCurrentPeriod } = await import("@/lib/leaderboard-period");
       const { periodStart, periodEnd } = getCurrentPeriod("MONTHLY");
@@ -316,9 +317,7 @@ export async function submitClassLog(input: SubmitClassLogInput) {
         periodStart: periodStart.toISOString(),
         periodEnd: periodEnd.toISOString(),
       }, { delay: 3000 });
-    } catch (qErr) {
-      console.warn("Could not queue leaderboard refresh after class log:", qErr);
-    }
+    })().catch((qErr) => console.warn("Could not queue leaderboard refresh after class log:", qErr));
 
     return { success: true };
   } catch (err: any) {

@@ -24,7 +24,7 @@ export type GamePlayer = { id: string; userId: string | null; name: string; role
 type GameMeta = {
   white: GamePlayer;
   black: GamePlayer;
-  tournament: { id: string; name: string; timeControl: string; incrementSec: number; limitSec: number; rounds: number; startsAt: Date };
+  tournament: { id: string; name: string; kind: string; timeControl: string; incrementSec: number; limitSec: number; rounds: number; startsAt: Date };
 };
 
 export type HotGame = {
@@ -83,7 +83,7 @@ async function fetchGame(id: string): Promise<HotGame | null> {
     meta: {
       white: person(x.w, row.whiteId),
       black: person(x.b, raw.blackId),
-      tournament: { id: t.id, name: t.name, timeControl: t.timeControl, incrementSec: t.incrementSec, limitSec: t.limitSec, rounds: t.rounds, startsAt: utcDate(t.startsAt)! },
+      tournament: { id: t.id, name: t.name, kind: t.kind, timeControl: t.timeControl, incrementSec: t.incrementSec, limitSec: t.limitSec, rounds: t.rounds, startsAt: utcDate(t.startsAt)! },
     },
     epoch: 0,
     chain: Promise.resolve(),
@@ -148,7 +148,7 @@ export function publicState(h: HotGame, now = Date.now()) {
     serverNow: now,
     id: r.id,
     version: r.version,
-    tournament: { id: t.id, name: t.name, timeControl: t.timeControl, round: r.round, rounds: t.rounds },
+    tournament: { id: t.id, name: t.name, kind: t.kind, timeControl: t.timeControl, round: r.round, rounds: t.rounds },
     white: person(h.meta.white, r.whiteRating, r.whiteDiff),
     black: person(h.meta.black, r.blackRating, r.blackDiff),
     moves: clock.moves,

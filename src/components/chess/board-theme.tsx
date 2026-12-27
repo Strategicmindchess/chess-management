@@ -75,7 +75,7 @@ export function FlipBoardButton({ className = "" }: { className?: string }) {
   );
 }
 
-/** Turns the move sounds on or off (remembered on this device). */
+/** Turns the sounds (moves, tournament start and end) on or off (remembered on this device). */
 export function SoundButton() {
   const on = useSyncExternalStore(
     (cb) => {
@@ -90,8 +90,8 @@ export function SoundButton() {
     <button
       type="button"
       onClick={() => setSoundOn(!on)}
-      title={on ? "Move sounds on" : "Move sounds off"}
-      aria-label={on ? "Turn move sounds off" : "Turn move sounds on"}
+      title={on ? "Sounds on" : "Sounds off"}
+      aria-label={on ? "Turn sounds off" : "Turn sounds on"}
       aria-pressed={on}
       data-testid="board-sound"
       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#e3d8c9] bg-white text-[#1a1714] transition hover:border-[#c8892a]/60 hover:bg-[#f8f1e6]"

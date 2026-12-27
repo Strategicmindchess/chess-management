@@ -11,8 +11,11 @@ model SwissRating {
   userId         String    @id
   /// The player's SMC tournament username: chosen once, then fixed.
   username       String?   @unique
-  rating         Int       @default(1500)
-  games          Int       @default(0)
+  /// Rapid and Blitz have their own rating and number of rated games
+  rapidRating    Int       @default(1500) @map("rating")
+  rapidGames     Int       @default(0) @map("games")
+  blitzRating    Int       @default(1500)
+  blitzGames     Int       @default(0)
   /// Set when an admin banned this player from SMC tournaments (cheating).
   bannedAt       DateTime?
   banReason      String?

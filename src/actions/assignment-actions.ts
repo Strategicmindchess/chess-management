@@ -330,8 +330,9 @@ export async function updateAssignmentStatus(
     revalidatePath("/student/my-classes");
     revalidatePath("/student/assignments");
 
-    // Recalculate assignment summary and leaderboard asynchronously in background
-    try {
+    // Recalculate assignment summary and leaderboard in background. (Not waited
+    // for: the points are saved, and with the job queue down this would never return.)
+    void (async () => {
       const { assignmentSummaryQueue, leaderboardCalcQueue } = await import("@/workers/leaderboard.queues");
       const { periodStart, periodEnd } = getCurrentPeriod("MONTHLY");
       await assignmentSummaryQueue.add("calc-assignment", {
@@ -345,9 +346,7 @@ export async function updateAssignmentStatus(
         periodEnd: periodEnd.toISOString(),
         studentProfileId: profile.id,
       }, { delay: 2000 });
-    } catch (qErr) {
-      console.warn("Could not queue leaderboard refresh after assignment update:", qErr);
-    }
+    })().catch((qErr) => console.warn("Could not queue leaderboard refresh after assignment update:", qErr));
 
     return { success: true, data: updated };
   } catch (error: any) {

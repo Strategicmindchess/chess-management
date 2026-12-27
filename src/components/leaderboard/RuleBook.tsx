@@ -32,7 +32,7 @@ export function RuleBook() {
               {[
                 { cat: 'Rapid + Classical Games', max: '174', rule: '2 pts/game • Max 87 games counted' },
                 { cat: 'Blitz Games', max: '51', rule: '1 pt/game • Max 51 games counted' },
-                { cat: 'Puzzle Solving', max: '225', rule: '0.5 pts/puzzle • Max 450 puzzles' },
+                { cat: 'Puzzle Solving', max: '225', rule: '0.5 pts/puzzle • Max 450 puzzles • SMC website + Lichess' },
                 { cat: 'Win Rate Bonus', max: '+75 / −50', rule: 'Win% > 50% → +75 | Win% < 50% → −50' },
                 { cat: 'Puzzle Accuracy Bonus', max: '+50 / −25', rule: 'Success% > 70% → +50 | < 70% → −25' },
                 { cat: 'Rating Improvement', max: '100', rule: '+25 pts per +50 rating gained (resets monthly)' },
@@ -117,7 +117,7 @@ export function RuleBook() {
         <h3 className="font-bold text-violet-800 dark:text-violet-300 mb-1">⭐ Special Monthly Award</h3>
         <p className="text-violet-700 dark:text-violet-400">
           <strong>Highest Puzzle Solver of the Month</strong> — awarded to the student with the highest 
-          total puzzles solved (Chess.com + Lichess combined). This award is independent of the leaderboard ranking.
+          total puzzles solved (SMC website + Lichess combined). This award is independent of the leaderboard ranking.
         </p>
         <p className="text-violet-600 dark:text-violet-400 font-semibold mt-1">Prize: ₹100 Cash Reward 💰</p>
       </div>

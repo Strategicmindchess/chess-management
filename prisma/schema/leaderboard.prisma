@@ -77,6 +77,9 @@ model ChessActivitySnapshot {
   classicalWins    Int               @default(0)
   puzzleAttempts   Int               @default(0)
   puzzleSolved     Int               @default(0)
+  /// Puzzles done on the SMC website (the two above are the Lichess ones)
+  smcPuzzleAttempts Int              @default(0)
+  smcPuzzleSolved  Int               @default(0)
   rapidRatingStart Int?
   rapidRatingEnd   Int?
   streakDays       Int               @default(0)

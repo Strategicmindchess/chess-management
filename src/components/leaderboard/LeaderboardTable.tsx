@@ -52,7 +52,7 @@ function BreakdownPanel({ row }: { row: LeaderboardRow }) {
   const items = [
     { label: 'Rapid + Classical', value: b.rapidClassicalPoints, max: 174, color: 'bg-blue-500', subtext: `${raw.rapidClassicalGames} games` },
     { label: 'Blitz Games', value: b.blitzPoints, max: 51, color: 'bg-indigo-500', subtext: `${raw.blitzGames} games` },
-    { label: 'Puzzle Solving', value: b.puzzlePoints, max: 225, color: 'bg-violet-500', subtext: `${raw.puzzleSolved} solved` },
+    { label: 'Puzzle Solving', value: b.puzzlePoints, max: 225, color: 'bg-violet-500', subtext: `${raw.puzzleSolved} solved${raw.puzzleSolvedSmc ? ` · ${raw.puzzleSolvedSmc} SMC + ${raw.puzzleSolved - raw.puzzleSolvedSmc} Lichess` : ''}` },
     { label: 'Win Rate Bonus', value: b.winRateBonus, max: 75, color: b.winRateBonus >= 0 ? 'bg-green-500' : 'bg-red-400', subtext: `${(raw.winRate * 100).toFixed(1)}% win` },
     { label: 'Puzzle Accuracy', value: b.puzzleAccuracyBonus, max: 50, color: b.puzzleAccuracyBonus >= 0 ? 'bg-teal-500' : 'bg-red-400', subtext: `${(raw.puzzleAccuracy * 100).toFixed(1)}% acc` },
     { label: 'Rating Improvement', value: b.ratingBonus, max: 100, color: 'bg-cyan-500', subtext: raw.ratingStart > 0 ? `${raw.ratingStart} → ${raw.ratingEnd}` : 'No games yet' },

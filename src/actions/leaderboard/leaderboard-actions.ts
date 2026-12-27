@@ -15,6 +15,7 @@ import { redisGet, redisSet } from '@/lib/redis';
 import { REDIS_KEYS, LEADERBOARD_CONFIG } from '@/lib/leaderboard-config';
 import { getCurrentPeriod } from '@/lib/leaderboard-period';
 import { getMediaUrl } from '@/lib/media-url';
+import { puzzleTotals } from '@/lib/puzzle-counts';
 
 export interface LeaderboardRow {
   rank: number;
@@ -48,6 +49,8 @@ export interface LeaderboardRow {
     rapidClassicalGames: number;
     blitzGames: number;
     puzzleSolved: number;
+    /** Of those, solved on the SMC website (missing in lists saved before this existed) */
+    puzzleSolvedSmc?: number;
     winRate: number;
     puzzleAccuracy: number;
     ratingStart: number;
@@ -183,13 +186,12 @@ export async function generateLeaderboardCache(
     rawStats: {
       rapidClassicalGames: (e.snapshot?.rapidGames ?? 0) + (e.snapshot?.classicalGames ?? 0),
       blitzGames: e.snapshot?.blitzGames ?? 0,
-      puzzleSolved: e.snapshot?.puzzleSolved ?? 0,
+      puzzleSolved: puzzleTotals(e.snapshot).solved,
+      puzzleSolvedSmc: puzzleTotals(e.snapshot).smc,
       winRate: (e.snapshot?.rapidGames ?? 0) + (e.snapshot?.blitzGames ?? 0) > 0 
         ? ((e.snapshot?.rapidWins ?? 0) + (e.snapshot?.blitzWins ?? 0)) / ((e.snapshot?.rapidGames ?? 0) + (e.snapshot?.blitzGames ?? 0)) 
         : 0,
-      puzzleAccuracy: e.snapshot?.puzzleAttempts && e.snapshot.puzzleAttempts > 0 
-        ? e.snapshot.puzzleSolved / e.snapshot.puzzleAttempts 
-        : 0,
+      puzzleAccuracy: puzzleTotals(e.snapshot).accuracy,
       ratingStart: e.snapshot?.rapidRatingStart ?? 0,
       ratingEnd: e.snapshot?.rapidRatingEnd ?? 0,
       streakDays: e.snapshot?.streakDays ?? 0,
@@ -288,13 +290,12 @@ export async function getStudentLeaderboardEntry(
     rawStats: {
       rapidClassicalGames: (entry.student.activitySnapshots[0]?.rapidGames ?? 0) + (entry.student.activitySnapshots[0]?.classicalGames ?? 0),
       blitzGames: entry.student.activitySnapshots[0]?.blitzGames ?? 0,
-      puzzleSolved: entry.student.activitySnapshots[0]?.puzzleSolved ?? 0,
+      puzzleSolved: puzzleTotals(entry.student.activitySnapshots[0]).solved,
+      puzzleSolvedSmc: puzzleTotals(entry.student.activitySnapshots[0]).smc,
       winRate: (entry.student.activitySnapshots[0]?.rapidGames ?? 0) + (entry.student.activitySnapshots[0]?.blitzGames ?? 0) > 0 
         ? ((entry.student.activitySnapshots[0]?.rapidWins ?? 0) + (entry.student.activitySnapshots[0]?.blitzWins ?? 0)) / ((entry.student.activitySnapshots[0]?.rapidGames ?? 0) + (entry.student.activitySnapshots[0]?.blitzGames ?? 0)) 
         : 0,
-      puzzleAccuracy: entry.student.activitySnapshots[0]?.puzzleAttempts && entry.student.activitySnapshots[0].puzzleAttempts > 0 
-        ? entry.student.activitySnapshots[0].puzzleSolved / entry.student.activitySnapshots[0].puzzleAttempts 
-        : 0,
+      puzzleAccuracy: puzzleTotals(entry.student.activitySnapshots[0]).accuracy,
       ratingStart: entry.student.activitySnapshots[0]?.rapidRatingStart ?? 0,
       ratingEnd: entry.student.activitySnapshots[0]?.rapidRatingEnd ?? 0,
       streakDays: entry.student.activitySnapshots[0]?.streakDays ?? 0,

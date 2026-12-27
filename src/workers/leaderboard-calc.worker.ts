@@ -21,6 +21,8 @@ import { redis, redisDel } from '@/lib/redis';
 import type { LeaderboardCalcJobData } from './leaderboard.queues';
 import { logger } from '@/lib/logger';
 import { getCurrentPeriod } from '@/lib/leaderboard-period';
+import { puzzleTotals } from '@/lib/puzzle-counts';
+import { smcPuzzleCounts } from '@/lib/puzzles/leaderboard-counts';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Score calculation (pure functions)
@@ -140,7 +142,7 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
   // ── Fetch manual scores for ALL active students ───────────────────────────
   const studentIds = allActiveStudents.map((s) => s.id);
 
-  const [feedbacks, attendances, assignments, tournaments] = await Promise.all([
+  const [feedbacks, attendances, assignments, tournaments, smcPuzzles] = await Promise.all([
     prisma.coachFeedback.findMany({
       where: { periodType, periodStart, studentProfileId: { in: studentIds } },
     }),
@@ -153,6 +155,7 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
     prisma.tournamentScore.findMany({
       where: { periodType, periodStart, studentProfileId: { in: studentIds } },
     }),
+    smcPuzzleCounts(studentIds, periodStart, periodEnd),
   ]);
 
   // Index manual scores by studentProfileId
@@ -205,6 +208,9 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
   });
   const chessStatsMap = new Map(allChessStats.map((s) => [s.studentProfileId, s]));
 
+  // Most puzzles solved in this period (Lichess + SMC website), for the award
+  let topPuzzleSolver: { studentProfileId: string; solved: number } | null = null;
+
   let processedCount = 0;
   for (const student of allActiveStudents) {
     const sid = student.id;
@@ -240,12 +246,22 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
       });
     }
 
+    // Keep the student's SMC website puzzles next to the Lichess ones.
+    const smc = smcPuzzles.get(sid) ?? { solved: 0, attempts: 0 };
+    if (snap.smcPuzzleSolved !== smc.solved || snap.smcPuzzleAttempts !== smc.attempts) {
+      const counts = { smcPuzzleSolved: smc.solved, smcPuzzleAttempts: smc.attempts };
+      await prisma.chessActivitySnapshot.update({ where: { id: snap.id }, data: counts });
+      snap = { ...snap, ...counts };
+    }
+    const puzzles = puzzleTotals(snap);
+    if (puzzles.solved > (topPuzzleSolver?.solved ?? 0)) topPuzzleSolver = { studentProfileId: sid, solved: puzzles.solved };
+
     // Chess scores: 0 if no snapshot
     const rapidClassicalPoints = snap ? calcRapidClassicalPoints(snap.rapidGames, snap.classicalGames) : 0;
     const blitzPoints = snap ? calcBlitzPoints(snap.blitzGames) : 0;
-    const puzzlePoints = snap ? calcPuzzlePoints(snap.puzzleSolved) : 0;
+    const puzzlePoints = calcPuzzlePoints(puzzles.solved);
     const winRateBonus = snap ? calcWinRateBonus(snap.rapidGames, snap.rapidWins, snap.blitzGames, snap.blitzWins) : 0;
-    const puzzleAccuracyBonus = snap ? calcPuzzleAccuracyBonus(snap.puzzleAttempts, snap.puzzleSolved) : 0;
+    const puzzleAccuracyBonus = calcPuzzleAccuracyBonus(puzzles.attempts, puzzles.solved);
     const ratingBonus = snap ? calcRatingBonus(snap.rapidRatingStart, snap.rapidRatingEnd) : 0;
 
     // Streak: max of CC and Lichess streaks from StudentChessStats
@@ -373,24 +389,19 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
   await job.updateProgress(80);
 
   // ── Detect Puzzle Solver Award ─────────────────────────────────────────────
-  const topPuzzleSolver = snapshots.reduce(
-    (best, s) => (s.puzzleSolved > (best?.puzzleSolved ?? 0) ? s : best),
-    null as typeof snapshots[0] | null
-  );
-
-  if (topPuzzleSolver && topPuzzleSolver.puzzleSolved > 0) {
+  if (topPuzzleSolver) {
     await prisma.puzzleSolverAward.upsert({
       where: { periodType_periodStart: { periodType, periodStart } },
       create: {
         studentProfileId: topPuzzleSolver.studentProfileId,
         periodType,
         periodStart,
-        totalPuzzlesSolved: topPuzzleSolver.puzzleSolved,
+        totalPuzzlesSolved: topPuzzleSolver.solved,
         awardAmount: 100,
       },
       update: {
         studentProfileId: topPuzzleSolver.studentProfileId,
-        totalPuzzlesSolved: topPuzzleSolver.puzzleSolved,
+        totalPuzzlesSolved: topPuzzleSolver.solved,
       },
     });
   }

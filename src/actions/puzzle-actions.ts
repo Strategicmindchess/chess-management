@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/dal";
 import { Role } from "@/lib/enums";
 import { Prisma, type PuzzleComplexity } from "@/generated/prisma/client";
 import { COMPLEXITY_KEYS } from "@/lib/puzzles/config";
+import { refreshLeaderboardSoon } from "@/lib/puzzles/leaderboard-counts";
 import {
   getLeaderboard,
   getStudentStats,
@@ -46,7 +47,10 @@ export async function startPuzzleAction(level: string) {
 export async function submitPuzzleMoveAction(attemptId: string, ply: number, uci: string) {
   return wrap(async () => {
     if (!Number.isInteger(ply) || ply < 0 || ply > 40) throw new Error("Invalid move number.");
-    return submitPuzzleMove((await currentSolver()).userId, String(attemptId), ply, String(uci));
+    const solver = await currentSolver();
+    const r = await submitPuzzleMove(solver.userId, String(attemptId), ply, String(uci));
+    if (solver.studentProfileId && (r.result === "solved" || r.result === "wrong")) void refreshLeaderboardSoon();
+    return r;
   });
 }
 

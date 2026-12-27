@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Swords, X } from "lucide-react";
+import { playTournamentSound } from "@/lib/chess-sound";
 
 type Next = {
   id: string;
@@ -82,6 +83,17 @@ export function UpcomingTournamentBar({ base }: { base: "/student" | "/teacher" 
       clearInterval(tick);
     };
   }, [away]);
+
+  // Joined, but on another page when it starts: the start sound calls the player over.
+  const waiting = !away && !!next && next.joined && next.status === "SCHEDULED";
+  const startsAt = next ? Date.parse(next.startsAt) : 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const ms = startsAt - (Date.now() + offset.current);
+    if (ms <= 0 || ms > 86_400_000) return;
+    const t = setTimeout(() => playTournamentSound("start"), ms);
+    return () => clearTimeout(t);
+  }, [waiting, startsAt]);
 
   if (away || !next) return null;
   // Hidden for this visit only; it shows again when it goes live or the portal is opened again.
