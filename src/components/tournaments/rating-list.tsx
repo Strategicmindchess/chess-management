@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { BarChart3, ShieldBan } from "lucide-react";
 import { listBannedAction, ratingListAction, unbanUserAction } from "@/actions/tournament-actions";
 
@@ -31,6 +31,12 @@ export function RatingList() {
       clearInterval(t);
     };
   }, []);
+  // Opened from an "SMC Ratings" link: go to the list once it is there.
+  const section = useRef<HTMLElement>(null);
+  const loaded = !!data;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#ratings") section.current?.scrollIntoView();
+  }, [loaded]);
   if (!data || data.rapid.total + data.blitz.total === 0) return null;
   const kind = picked ?? (data.rapid.total ? "rapid" : "blitz");
   const list = data[kind];
@@ -47,7 +53,7 @@ export function RatingList() {
     </li>
   );
   return (
-    <section className="space-y-3" data-testid="rating-list">
+    <section ref={section} id="ratings" className="scroll-mt-28 space-y-3" data-testid="rating-list">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="smc-serif flex items-center gap-2 text-xl font-bold">
           <BarChart3 className="h-5 w-5 text-[#a0692a]" /> SMC ratings

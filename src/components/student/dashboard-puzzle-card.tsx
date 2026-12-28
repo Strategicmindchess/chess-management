@@ -33,12 +33,15 @@ export function DashboardPuzzleCard({
   initialPuzzle,
   enabled,
   base = "/student",
+  subtitle,
 }: {
   levels: LevelOption[];
   initialPuzzle: PuzzleView | null;
   enabled: boolean;
   /** Portal the card links into: students or coaches. */
   base?: "/student" | "/teacher";
+  /** A line under the title (member dashboard). */
+  subtitle?: string;
 }) {
   const router = useRouter();
   const board = useRef<PuzzleBoardHandle>(null);
@@ -77,11 +80,18 @@ export function DashboardPuzzleCard({
   return (
     <div className="smc-card group relative flex items-center gap-3 overflow-hidden !rounded-[22px] p-4 sm:gap-5 sm:p-5">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-3">
+        <div className={`flex gap-3 ${subtitle ? "items-start" : "items-center"}`}>
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#fbe8c4] text-[#3a2210] sm:h-14 sm:w-14">
             <Puzzle className="h-6 w-6 sm:h-7 sm:w-7" fill="currentColor" />
           </span>
-          <h2 className="smc-serif whitespace-nowrap text-[21px] font-bold leading-tight text-[#1a1714] sm:text-[24px] 2xl:text-[26px]">Solve Puzzles</h2>
+          {subtitle ? (
+            <div className="min-w-0">
+              <h2 className="smc-serif text-[20px] font-bold leading-tight text-[#1a1714] sm:text-[24px]">Solve Puzzles</h2>
+              <p className="mt-1 text-[12.5px] leading-snug text-[#4a4038] sm:text-[14px]">{subtitle}</p>
+            </div>
+          ) : (
+            <h2 className="smc-serif whitespace-nowrap text-[21px] font-bold leading-tight text-[#1a1714] sm:text-[24px] 2xl:text-[26px]">Solve Puzzles</h2>
+          )}
         </div>
 
         {enabled ? (
@@ -107,13 +117,13 @@ export function DashboardPuzzleCard({
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a4038]" />
             </label>
-            <button
-              type="button"
-              onClick={open}
+            {/* A link, so it also works while the page is still loading. */}
+            <Link
+              href={`${base}/puzzles`}
               className="inline-flex h-10 items-center gap-2 rounded-full bg-[#3a2210] px-6 text-[15px] font-bold text-white shadow-[0_6px_14px_-6px_rgba(40,20,5,0.7)] transition hover:bg-[#4a2c15]"
             >
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" fill="currentColor" />} Start
-            </button>
+            </Link>
             {note && <p className="text-[13px] font-medium text-[#a1281b]">{note}</p>}
           </div>
         ) : (
@@ -135,7 +145,7 @@ export function DashboardPuzzleCard({
       <Link
         href={`${base}/puzzles`}
         aria-label="Go to Puzzles"
-        className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5 sm:flex"
+        className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5 ${subtitle ? "" : "sm:flex"}`}
       >
         <ArrowRight className="h-5 w-5" />
       </Link>

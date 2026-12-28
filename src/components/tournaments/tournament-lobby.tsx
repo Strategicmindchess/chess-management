@@ -109,7 +109,7 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
         </Link>
         <p className="text-sm text-[#7a6e62]">
           {t.timeControl} · {t.rounds} rounds · {fmtIST(t.startsAt)} IST · <Users className="inline h-3.5 w-3.5" /> {t.players}
-          {section === "upcoming" && <span className="ml-1 font-semibold text-[#3a2210]">({fmtCountdown(new Date(t.startsAt).getTime() - now)})</span>}
+          {section === "upcoming" && <span suppressHydrationWarning className="ml-1 font-semibold text-[#3a2210]">({fmtCountdown(new Date(t.startsAt).getTime() - now)})</span>}
         </p>
         {t.note && <p className="mt-1 text-xs text-[#7a6e62]">{t.note}</p>}
       </div>

@@ -7,6 +7,8 @@ import { getLeaderboard, getStudentLeaderboardEntry } from "@/actions/leaderboar
 import { StudentDashboardView } from "@/components/student/dashboard-view";
 import { MemberDashboard, type NextTournaments } from "@/components/student/member-dashboard";
 import { dashboardPuzzle } from "@/lib/puzzles/dashboard";
+import { solverFor } from "@/lib/puzzles/service";
+import { myRating } from "@/lib/tournaments/my-rating";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +18,11 @@ async function nextTournamentsByKind(): Promise<NextTournaments> {
     prisma.swissTournament.findFirst({
       where: { kind, status: { in: ["SCHEDULED", "RUNNING"] }, classSessionId: null },
       orderBy: { startsAt: "asc" },
-      select: { id: true, startsAt: true },
+      select: { id: true, startsAt: true, timeControl: true, status: true },
     });
   const [r, b] = await Promise.all([next("RAPID"), next("BLITZ")]);
-  return { rapid: r && { id: r.id, startsAt: r.startsAt.toISOString() }, blitz: b && { id: b.id, startsAt: b.startsAt.toISOString() } };
+  const view = (t: typeof r) => t && { id: t.id, startsAt: t.startsAt.toISOString(), timeControl: t.timeControl, live: t.status === "RUNNING" };
+  return { rapid: view(r), blitz: view(b) };
 }
 
 /** Leaderboard/rating are nice-to-have on the dashboard: never let them break the page. */
@@ -36,7 +39,15 @@ export default async function StudentDashboardPage() {
 
   // Member view: user is signed up but not yet enrolled in any batch.
   if (!user.hasBatch) {
-    return <MemberDashboard firstName={user.name.split(" ")[0]} tournaments={await safe(nextTournamentsByKind(), { rapid: null, blitz: null })} />;
+    const [tournaments, rating, puzzleCard] = await Promise.all([
+      safe(nextTournamentsByKind(), { rapid: null, blitz: null }),
+      safe(myRating(user.id), null),
+      safe(
+        solverFor(user.id).then((s) => dashboardPuzzle(user.id, s.studentProfileId)),
+        null,
+      ),
+    ]);
+    return <MemberDashboard firstName={user.name.split(" ")[0]} tournaments={tournaments} rating={rating} puzzleCard={puzzleCard} />;
   }
 
   const studentProfile = await prisma.studentProfile.findUnique({

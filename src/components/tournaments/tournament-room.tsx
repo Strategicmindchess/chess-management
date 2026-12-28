@@ -50,7 +50,8 @@ function StatusLine({ t, inClass, offset }: { t: TournamentView["tournament"]; i
     };
   }, [offset]);
   return (
-    <p className="mt-1 text-sm font-semibold text-[#3a2210]" data-testid="status-line">
+    // The countdown may differ by a second between the server and the phone.
+    <p suppressHydrationWarning className="mt-1 text-sm font-semibold text-[#3a2210]" data-testid="status-line">
       {t.status === "SCHEDULED" && (inClass ? "Open to join — the coach starts it when everyone is in" : `Starts ${fmtCountdown(new Date(t.startsAt).getTime() - now)}`)}
       {t.status === "RUNNING" &&
         (t.nextRoundAt
