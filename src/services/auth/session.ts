@@ -42,8 +42,8 @@ export async function resolveSession(
   }
 }
 
-/** Issues a fresh access + refresh token pair and stores both as cookies. Call only from a Server Action/Route Handler. */
-export async function startSession(userId: string, role: Role): Promise<void> {
+/** Issues a fresh access + refresh token pair and stores both as cookies (kept for 30 days, or with `remember` off until the browser is closed). Call only from a Server Action/Route Handler. */
+export async function startSession(userId: string, role: Role, remember = true): Promise<void> {
   try {
     const [accessToken, refreshToken] = await Promise.all([
       createAccessToken(userId, role),
@@ -55,7 +55,7 @@ export async function startSession(userId: string, role: Role): Promise<void> {
     cookieStore.set(
       REFRESH_TOKEN_COOKIE,
       refreshToken,
-      refreshTokenCookieOptions(),
+      refreshTokenCookieOptions(remember),
     );
   } catch (error) {
     console.error("Error in startSession:", error);

@@ -164,9 +164,17 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       title: "Overview",
       items: [
         { href: "/teacher", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/teacher/demos", label: "My Demos", icon: CalendarDays },
-        { href: "/teacher/special-sessions", label: "Cover-up & Masterclass", icon: GraduationCap },
-        { href: "/teacher/batches", label: "Today's Batches", icon: Users },
+        {
+          href: "/teacher/batches",
+          label: "Coach Classroom",
+          icon: Users,
+          subItems: [
+            { href: "/teacher/demos", label: "My Demos" },
+            { href: "/teacher/special-sessions", label: "Cover-up" },
+            { href: "/teacher/batches", label: "Today's Batches" },
+            { href: "/teacher/chocolate", label: "Chocolate Points" },
+          ],
+        },
       ],
     },
     {
@@ -190,7 +198,6 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
             { href: "/teacher/coach-leaderboard", label: "Coach Leaderboard" },
           ],
         },
-        { href: "/teacher/chocolate", label: "Chocolate Challenge", icon: Gift },
         { href: "/teacher/puzzles", label: "Puzzles", icon: Puzzle },
         { href: "/teacher/tournaments", label: "Tournaments", icon: Swords },
         { href: "/teacher/payouts", label: "My Payouts", icon: IndianRupee },
@@ -206,41 +213,21 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
 
   [Role.STUDENT]: [
     {
-      title: "Learning Portal",
+      title: "Student Portal",
       items: [
         { href: "/student", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/student/my-classes", label: "My Classroom", icon: CalendarDays, batchOnly: true },
-        { href: "/student/assignments", label: "Assignments", icon: GraduationCap, batchOnly: true },
-        { href: "/student/courses", label: "Courses", icon: PlaySquare },
-      ],
-    },
-    {
-      title: "Book a Class",
-      items: [
         { href: "/student/demo-class", label: "Book Demo Class", icon: CalendarDays, memberOnly: true },
         { href: "/student/masterclass", label: "Book Masterclass", icon: GraduationCap, memberOnly: true },
-      ],
-    },
-    {
-      title: "Progress & Community",
-      items: [
-        { href: "/student/leaderboard", label: "Leaderboard", icon: Trophy, batchOnly: true },
-        { href: "/student/profile", label: "Student Passport", icon: Shield, batchOnly: true },
-        { href: "/student/certificates", label: "Certificates", icon: Award, batchOnly: true },
-        { href: "/student/earn", label: "Earn with SMC", icon: Gift },
-      ],
-    },
-    {
-      title: "Puzzles",
-      items: [
+        { href: "/student/my-classes", label: "My Classroom", icon: CalendarDays, batchOnly: true },
+        { href: "/student/assignments", label: "Assignments", icon: GraduationCap, batchOnly: true },
         { href: "/student/puzzles", label: "Puzzles", icon: Puzzle },
         { href: "/student/tournaments", label: "Tournaments", icon: Swords },
-      ],
-    },
-    {
-      title: "Support",
-      items: [
-        { href: "/student/tickets", label: "Support Tickets", icon: ClipboardCheck },
+        { href: "/student/leaderboard", label: "Leaderboard", icon: Trophy, batchOnly: true },
+        { href: "/student/earn", label: "Earn with SMC", icon: Gift },
+        { href: "/student/courses", label: "Courses", icon: PlaySquare },
+        { href: "/student/certificates", label: "Certificate", icon: Award, batchOnly: true },
+        { href: "/student/profile", label: "Student Passport", icon: Shield, batchOnly: true },
+        { href: "/student/tickets", label: "Support Ticket", icon: ClipboardCheck },
       ],
     },
   ],

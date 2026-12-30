@@ -22,6 +22,7 @@ export function PlayerGames({
   onOpen,
   onClose,
   onDisqualify,
+  onRemove,
   onBan,
 }: {
   playerId: string;
@@ -32,6 +33,8 @@ export function PlayerGames({
   onOpen: (gameId: string) => void;
   onClose: () => void;
   onDisqualify: (playerId: string, disqualified: boolean) => void;
+  /** Given to coaches: takes a student out of this tournament. */
+  onRemove?: (playerId: string) => void;
   onBan: (playerId: string) => void;
 }) {
   useEffect(() => {
@@ -109,6 +112,13 @@ export function PlayerGames({
           </ul>
         )}
 
+        {onRemove && p && p.role === "STUDENT" && !p.disqualified && (
+          <div className="mt-4 border-t border-[#efe5d7] pt-4">
+            <button type="button" disabled={pending} onClick={() => onRemove(p.id)} className="smc-control rounded-full px-4 py-2 text-sm font-semibold text-[#b3261e]">
+              Remove from this tournament
+            </button>
+          </div>
+        )}
         {manage && p && (
           <div className="mt-4 flex flex-wrap gap-2 border-t border-[#efe5d7] pt-4">
             <button

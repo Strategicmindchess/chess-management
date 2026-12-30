@@ -26,6 +26,7 @@ export let GET = withLogging(async function(req: NextRequest) {
         include: {
           chessAccount: true,
           leaderboardEntries: {
+            where: { periodType: 'MONTHLY' },
             orderBy: { periodStart: 'desc' },
             take: 1,
           },

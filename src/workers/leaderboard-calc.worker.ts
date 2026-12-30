@@ -23,6 +23,7 @@ import { logger } from '@/lib/logger';
 import { getCurrentPeriod } from '@/lib/leaderboard-period';
 import { puzzleTotals } from '@/lib/puzzle-counts';
 import { smcPuzzleCounts } from '@/lib/puzzles/leaderboard-counts';
+import { smcStreaks, streakPoints, usesSmcStreak } from '@/lib/streak';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Score calculation (pure functions)
@@ -66,14 +67,6 @@ function calcRatingBonus(rapidRatingStart: number | null, rapidRatingEnd: number
   if (gain <= 0) return 0;
   const bonus = Math.floor(gain / 50) * POINTS.RATING_BONUS_PER_50;
   return Math.min(bonus, POINTS.RATING_BONUS_MAX);
-}
-
-function calcConsistencyBonus(streakDays: number): number {
-  if (streakDays >= 30) return POINTS.STREAK_30;
-  if (streakDays >= 21) return POINTS.STREAK_21;
-  if (streakDays >= 14) return POINTS.STREAK_14;
-  if (streakDays >= 7) return POINTS.STREAK_7;
-  return 0;
 }
 
 function calcBulletPenalty(bulletGames: number, ultraBulletGames: number): number {
@@ -142,7 +135,7 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
   // ── Fetch manual scores for ALL active students ───────────────────────────
   const studentIds = allActiveStudents.map((s) => s.id);
 
-  const [feedbacks, attendances, assignments, tournaments, smcPuzzles] = await Promise.all([
+  const [feedbacks, attendances, assignments, tournaments, smcPuzzles, puzzleStreaks] = await Promise.all([
     prisma.coachFeedback.findMany({
       where: { periodType, periodStart, studentProfileId: { in: studentIds } },
     }),
@@ -156,6 +149,7 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
       where: { periodType, periodStart, studentProfileId: { in: studentIds } },
     }),
     smcPuzzleCounts(studentIds, periodStart, periodEnd),
+    smcStreaks(studentIds, periodEnd),
   ]);
 
   // Index manual scores by studentProfileId
@@ -246,10 +240,11 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
       });
     }
 
-    // Keep the student's SMC website puzzles next to the Lichess ones.
+    // Keep the student's SMC website puzzles (and daily puzzle streak) next to the Lichess ones.
     const smc = smcPuzzles.get(sid) ?? { solved: 0, attempts: 0 };
-    if (snap.smcPuzzleSolved !== smc.solved || snap.smcPuzzleAttempts !== smc.attempts) {
-      const counts = { smcPuzzleSolved: smc.solved, smcPuzzleAttempts: smc.attempts };
+    const puzzleStreak = puzzleStreaks.get(sid) ?? 0;
+    if (snap.smcPuzzleSolved !== smc.solved || snap.smcPuzzleAttempts !== smc.attempts || snap.smcStreakDays !== puzzleStreak) {
+      const counts = { smcPuzzleSolved: smc.solved, smcPuzzleAttempts: smc.attempts, smcStreakDays: puzzleStreak };
       await prisma.chessActivitySnapshot.update({ where: { id: snap.id }, data: counts });
       snap = { ...snap, ...counts };
     }
@@ -264,10 +259,11 @@ export async function processLeaderboardCalc(job: Job<LeaderboardCalcJobData>) {
     const puzzleAccuracyBonus = calcPuzzleAccuracyBonus(puzzles.attempts, puzzles.solved);
     const ratingBonus = snap ? calcRatingBonus(snap.rapidRatingStart, snap.rapidRatingEnd) : 0;
 
-    // Streak: max of CC and Lichess streaks from StudentChessStats
+    // Streak: days in a row with 5 puzzles solved on the SMC website (before
+    // January 2027: the longer of the Chess.com and Lichess streaks)
     const chessStats = chessStatsMap.get(sid);
     const liveStreak = Math.max(chessStats?.ccStreak ?? 0, chessStats?.liStreak ?? 0);
-    const consistencyBonus = snap ? calcConsistencyBonus(liveStreak) : 0;
+    const consistencyBonus = streakPoints(usesSmcStreak(periodStart) ? puzzleStreak : liveStreak);
 
     const bulletPenalty = snap ? calcBulletPenalty(snap.bulletGames, snap.ultraBulletGames) : 0;
 

@@ -16,6 +16,7 @@ import { REDIS_KEYS, LEADERBOARD_CONFIG } from '@/lib/leaderboard-config';
 import { getCurrentPeriod } from '@/lib/leaderboard-period';
 import { getMediaUrl } from '@/lib/media-url';
 import { puzzleTotals } from '@/lib/puzzle-counts';
+import { usesSmcStreak } from '@/lib/streak';
 
 export interface LeaderboardRow {
   rank: number;
@@ -194,7 +195,7 @@ export async function generateLeaderboardCache(
       puzzleAccuracy: puzzleTotals(e.snapshot).accuracy,
       ratingStart: e.snapshot?.rapidRatingStart ?? 0,
       ratingEnd: e.snapshot?.rapidRatingEnd ?? 0,
-      streakDays: e.snapshot?.streakDays ?? 0,
+      streakDays: (usesSmcStreak(resolvedPeriodStart) ? e.snapshot?.smcStreakDays : e.snapshot?.streakDays) ?? 0,
     }
   }));
 
@@ -298,7 +299,7 @@ export async function getStudentLeaderboardEntry(
       puzzleAccuracy: puzzleTotals(entry.student.activitySnapshots[0]).accuracy,
       ratingStart: entry.student.activitySnapshots[0]?.rapidRatingStart ?? 0,
       ratingEnd: entry.student.activitySnapshots[0]?.rapidRatingEnd ?? 0,
-      streakDays: entry.student.activitySnapshots[0]?.streakDays ?? 0,
+      streakDays: (usesSmcStreak(start) ? entry.student.activitySnapshots[0]?.smcStreakDays : entry.student.activitySnapshots[0]?.streakDays) ?? 0,
     }
   };
 

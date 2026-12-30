@@ -12,13 +12,13 @@ export function accessTokenCookieOptions() {
   };
 }
 
-export function refreshTokenCookieOptions() {
+export function refreshTokenCookieOptions(remember = true) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax' as const,
     path: '/',
-    maxAge: Math.floor(REFRESH_TOKEN_TTL_MS / 1000),
+    ...(remember ? { maxAge: Math.floor(REFRESH_TOKEN_TTL_MS / 1000) } : {}),
   };
 }
 

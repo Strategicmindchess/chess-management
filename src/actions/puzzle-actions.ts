@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
 import { Role } from "@/lib/enums";
 import { Prisma, type PuzzleComplexity } from "@/generated/prisma/client";
+import { myStreak } from "@/lib/streak";
 import { COMPLEXITY_KEYS } from "@/lib/puzzles/config";
 import { refreshLeaderboardSoon } from "@/lib/puzzles/leaderboard-counts";
 import {
@@ -56,6 +57,14 @@ export async function submitPuzzleMoveAction(attemptId: string, ply: number, uci
 
 export async function getMyPuzzleStatsAction() {
   return wrap(async () => getStudentStats((await currentSolver()).userId));
+}
+
+/** The student's daily puzzle streak (null for coaches). */
+export async function getMyStreakAction() {
+  return wrap(async () => {
+    const { studentProfileId } = await currentSolver();
+    return studentProfileId ? myStreak(studentProfileId) : null;
+  });
 }
 
 export async function getPuzzleLeaderboardAction(period: Period) {

@@ -19,6 +19,9 @@ import {
   type HotGame,
   type Step,
 } from "@/lib/tournaments/hot";
+import { formatInTimeZone } from "date-fns-tz";
+import { MAX_POINTS, notifyChocolateWon, recalcEligibility } from "@/lib/chocolate";
+import { createNotification } from "@/lib/notifications";
 import { bumpTournament, knownVersion } from "@/lib/tournaments/live";
 import { leaderboardPoints, pairingInput, pairRound, standings, type GameRow, type Standing } from "@/lib/tournaments/swiss";
 import {
@@ -788,10 +791,10 @@ export async function awardPoints(tournamentId: string) {
   const t = await prisma.swissTournament.findUnique({ where: { id: tournamentId } });
   // Class mini tournaments are practice: no leaderboard points.
   if (!t || t.status !== "FINISHED" || t.classSessionId) return;
-  const { rows } = await computeStandings(tournamentId);
+  const { rows, games } = await computeStandings(tournamentId);
   const players = await prisma.swissPlayer.findMany({
     where: { tournamentId, studentProfileId: { not: null }, disqualified: false },
-    select: { id: true, studentProfileId: true },
+    select: { id: true, studentProfileId: true, userId: true, name: true },
   });
   const enrolled = new Set(
     (
@@ -821,6 +824,13 @@ export async function awardPoints(tournamentId: string) {
       });
     }
   }
+  // Chocolate Points: 1 for finishing 1st, or for being the Best SMC player.
+  const month = formatInTimeZone(t.startsAt, "Asia/Kolkata", "yyyy-MM");
+  const [active, chocolateBefore] = await Promise.all([
+    activeStudents(players.map((p) => p.studentProfileId!)),
+    prisma.chocolateTournamentPoint.findMany({ where: { swissTournamentId: tournamentId }, select: { studentProfileId: true } }),
+  ]);
+  const winners = t.startsAt >= CHOCOLATE_FROM ? chocolateWinners(rows, games, players, active) : [];
   const touched = new Set([
     ...data.map((d) => d.studentProfileId),
     ...(await prisma.tournamentScore.findMany({ where: { swissTournamentId: tournamentId }, select: { studentProfileId: true } })).map((r) => r.studentProfileId),
@@ -828,8 +838,33 @@ export async function awardPoints(tournamentId: string) {
   await prisma.$transaction([
     prisma.tournamentScore.deleteMany({ where: { swissTournamentId: tournamentId } }),
     prisma.tournamentScore.createMany({ data }),
+    prisma.chocolateTournamentPoint.deleteMany({ where: { swissTournamentId: tournamentId } }),
+    prisma.chocolateTournamentPoint.createMany({ data: winners.map(({ studentProfileId, firstPlace, bestSmc }) => ({ swissTournamentId: tournamentId, studentProfileId, month, firstPlace, bestSmc })) }),
     prisma.swissTournament.update({ where: { id: tournamentId }, data: { pointsAwarded: true } }),
   ]);
+  const recount = new Set([...winners.map((w) => w.studentProfileId), ...chocolateBefore.map((c) => c.studentProfileId)]);
+  if (recount.size) {
+    for (const id of recount) {
+      try {
+        const total = await recalcEligibility(id, month);
+        const w = winners.find((x) => x.studentProfileId === id);
+        if (!w) continue;
+        await createNotification({
+          recipientId: w.userId,
+          type: "MANAGEMENT_POINTS_AWARDED",
+          title: "🍫 +1 Chocolate Point!",
+          message: `${w.firstPlace ? "You finished 1st" : "You are the Best SMC player"} in ${t.name}. Total this month: ${total.totalPoints}/${MAX_POINTS}`,
+          eventKey: `CHOCOLATE_TOURNAMENT:${tournamentId}:${id}`,
+          href: "/student",
+        });
+        if (total.isEligible) await notifyChocolateWon({ studentProfileId: id, userId: w.userId, name: w.name }, month, total.totalPoints);
+      } catch (e) {
+        console.error("[swiss] chocolate point", e);
+      }
+    }
+    // Show the Best SMC player to everyone who has the results open.
+    await bumpTournament(tournamentId);
+  }
   // Refresh the leaderboard for these students. Not waited for: without the job
   // queue it would never return, and the other tournaments must go on.
   void (async () => {
@@ -849,6 +884,58 @@ export async function awardPoints(tournamentId: string) {
       }
     }
   })().catch((e) => console.warn("[swiss] could not queue a leaderboard refresh:", e));
+}
+
+// ─── Best SMC and Chocolate Points ───────────────────────────────────────────
+
+/** Tournaments that start from this day on give Chocolate Points. */
+const CHOCOLATE_FROM = new Date("2026-12-30T00:00:00+05:30");
+/** Levels that are too strong for the Best SMC category. */
+export const ADVANCED_LEVELS = ["ADVANCE_1", "ADVANCE_2", "ELITE"] as const;
+const isAdvanced = (level: string | null) => !!level && (ADVANCED_LEVELS as readonly string[]).includes(level);
+
+/** Students in an active batch, and whether they are Advanced (by their own level or a batch's). */
+async function activeStudents(studentProfileIds: string[]) {
+  const rows = await prisma.batchStudent.findMany({
+    where: { studentProfileId: { in: studentProfileIds }, batch: { isActive: true } },
+    select: { studentProfileId: true, batch: { select: { level: true } }, student: { select: { level: true } } },
+  });
+  const out = new Map<string, { advanced: boolean }>();
+  for (const r of rows) {
+    const s = out.get(r.studentProfileId) ?? { advanced: isAdvanced(r.student.level) };
+    if (isAdvanced(r.batch.level)) s.advanced = true;
+    out.set(r.studentProfileId, s);
+  }
+  return out;
+}
+
+/**
+ * Who wins a Chocolate Point: the student who finished 1st, and the Best SMC
+ * player (the highest placed student in an active batch who isn't Advanced).
+ * Only students in a batch, who played at least one game; the same student
+ * gets one point, not two.
+ */
+export function chocolateWinners<P extends { id: string; studentProfileId: string | null }>(
+  rows: { id: string; rank: number }[],
+  games: { whiteId: string; blackId: string | null; status: string; endReason: string | null }[],
+  players: P[],
+  active: Map<string, { advanced: boolean }>,
+) {
+  const played = new Set(games.filter((g) => g.blackId && g.status === "FINISHED" && g.endReason !== "noshow").flatMap((g) => [g.whiteId, g.blackId!]));
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const out: (P & { studentProfileId: string; firstPlace: boolean; bestSmc: boolean })[] = [];
+  let best = false;
+  for (const r of [...rows].filter((x) => x.rank > 0).sort((a, b) => a.rank - b.rank)) {
+    const p = byId.get(r.id);
+    const s = p?.studentProfileId ? active.get(p.studentProfileId) : undefined;
+    if (!p || !s || !played.has(r.id)) continue;
+    const firstPlace = r.rank === 1;
+    const bestSmc = !best && !s.advanced;
+    if (bestSmc) best = true;
+    if (firstPlace || bestSmc) out.push({ ...p, studentProfileId: p.studentProfileId!, firstPlace, bestSmc });
+    if (best) break;
+  }
+  return out;
 }
 
 // ─── Views ───────────────────────────────────────────────────────────────────
@@ -928,6 +1015,10 @@ type SnapPlayer = {
   /** The player's rating today for this kind of tournament, and whether an admin banned them. */
   liveRating: number | null;
   banned: boolean;
+  /** In the Best SMC category: a student in an active batch who isn't Advanced. */
+  smc: boolean;
+  /** The Chocolate Point won here (only once the tournament is over). */
+  choc: { firstPlace: boolean; bestSmc: boolean } | null;
 };
 type SnapGame = {
   id: string;
@@ -1041,6 +1132,9 @@ function buildSnapshot(t: SnapTournament, players: SnapPlayer[], games: SnapGame
         withdrawn: p.withdrawn,
         disqualified: p.disqualified,
         banned: p.banned,
+        smc: p.smc && !p.disqualified,
+        bestSmc: !!p.choc?.bestSmc,
+        chocolate: !!p.choc,
         points: p.studentProfileId && t.status === "FINISHED" && !t.classSessionId && !p.disqualified ? leaderboardPoints(r.score, t.rounds, t.maxPoints) : null,
         rounds: r.rounds.map((x) => ({ round: x.round, result: x.result, colour: x.colour, opponent: x.opponentId ? nameOf(x.opponentId) : null })),
         /** Performance rating over the games actually played (null before the first game). */
@@ -1074,10 +1168,18 @@ const snaps = (snapState.__smcSwissSnaps ??= { ready: new Map(), loading: new Ma
 
 /** Everything about a tournament in a single database query (so it is all from the same moment). */
 async function loadSnapshot(id: string): Promise<Snapshot | null> {
+  const levels = [...ADVANCED_LEVELS];
   const rows = await prisma.$queryRaw<{ t: SnapTournament; players: SnapPlayer[]; games: SnapGame[]; chat: SnapChat[] }[]>`
     SELECT to_jsonb(t) AS t,
-      (SELECT coalesce(jsonb_agg(to_jsonb(p) || jsonb_build_object('liveRating', CASE WHEN t.kind = 'BLITZ' THEN r."blitzRating" ELSE r.rating END, 'banned', r."bannedAt" IS NOT NULL) ORDER BY p."createdAt"), '[]'::jsonb)
-         FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId" WHERE p."tournamentId" = t.id) AS players,
+      (SELECT coalesce(jsonb_agg(to_jsonb(p) || jsonb_build_object('liveRating', CASE WHEN t.kind = 'BLITZ' THEN r."blitzRating" ELSE r.rating END, 'banned', r."bannedAt" IS NOT NULL,
+          'smc', p.role = 'STUDENT' AND e.sid IS NOT NULL AND NOT coalesce(e.advanced, false),
+          'choc', CASE WHEN c.id IS NULL THEN NULL ELSE jsonb_build_object('firstPlace', c."firstPlace", 'bestSmc', c."bestSmc") END) ORDER BY p."createdAt"), '[]'::jsonb)
+         FROM swiss_players p LEFT JOIN swiss_ratings r ON r."userId" = p."userId"
+         LEFT JOIN chocolate_tournament_points c ON c."swissTournamentId" = p."tournamentId" AND c."studentProfileId" = p."studentProfileId"
+         LEFT JOIN (SELECT bs."studentProfileId" AS sid, bool_or(coalesce(b.level::text = ANY(${levels}), false) OR coalesce(sp.level::text = ANY(${levels}), false)) AS advanced
+                      FROM batch_students bs JOIN batches b ON b.id = bs."batchId" AND b."isActive" JOIN student_profiles sp ON sp.id = bs."studentProfileId"
+                      GROUP BY 1) e ON e.sid = p."studentProfileId"
+         WHERE p."tournamentId" = t.id) AS players,
       (SELECT coalesce(jsonb_agg(to_jsonb(g) - 'moves' - 'fen' ORDER BY g.round, g.board), '[]'::jsonb)
          FROM swiss_games g WHERE g."tournamentId" = t.id) AS games,
       (SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c."createdAt" DESC), '[]'::jsonb)
@@ -1130,6 +1232,8 @@ export async function tournamentView(tournamentId: string, viewerUserId: string,
   const [s, who] = await Promise.all([snapshot(tournamentId), whoIs(viewerUserId)]);
   if (!s) throw new TournamentError("Tournament not found.");
   const isAdmin = viewerRole === "ADMIN";
+  /** Coaches keep order: they may remove a player while the tournament is on, and delete chat messages. */
+  const isCoach = viewerRole === "TEACHER";
   const me = s.byUser.get(viewerUserId) ?? null;
   const myGame = me ? s.current.find((g) => g.whiteId === me.id || g.blackId === me.id) : undefined;
   return {
@@ -1152,6 +1256,7 @@ export async function tournamentView(tournamentId: string, viewerUserId: string,
           bye: myGame && !myGame.blackId ? (myGame.result === "half" ? ("half" as const) : ("full" as const)) : null,
         }
       : null,
+    canModerate: isAdmin || isCoach,
     /** Players (and admins) may write in the chat; everyone can read it. */
     canChat: isAdmin || (!!me && !me.disqualified && !(who.banned && !s.tournament.classSessionId)),
     chat: s.chat.map(({ userId, ...m }) => ({ ...m, mine: userId === viewerUserId })),
@@ -1439,6 +1544,18 @@ export async function setResult(gameId: string, result: "1-0" | "0-1" | "1/2-1/2
 }
 
 /** Fair play: remove a player from pairing, ranking and points (or undo it). */
+/**
+ * A coach takes a player out of a tournament that hasn't finished. Coaches can't remove
+ * other coaches or admins; bringing a player back is up to an admin.
+ */
+export async function removeByCoach(playerId: string) {
+  const p = await prisma.swissPlayer.findUnique({ where: { id: playerId }, select: { role: true, disqualified: true, tournament: { select: { status: true } } } });
+  if (!p) throw new TournamentError("Player not found.");
+  if (p.role !== "STUDENT") throw new TournamentError("Coaches can remove students only. Please ask an admin.");
+  if (p.tournament.status !== "SCHEDULED" && p.tournament.status !== "RUNNING") throw new TournamentError("This tournament is over. Please ask an admin.");
+  if (!p.disqualified) await setDisqualified(playerId, true);
+}
+
 export async function setDisqualified(playerId: string, disqualified: boolean) {
   const p = await prisma.swissPlayer.update({ where: { id: playerId }, data: { disqualified } });
   if (disqualified) {

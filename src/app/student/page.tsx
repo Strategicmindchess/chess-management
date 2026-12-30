@@ -3,7 +3,7 @@ import { Role } from "@/lib/enums";
 import { getStudentAssignmentProgress } from "@/actions/assignment-actions";
 import { prisma } from "@/lib/prisma";
 import { getCachedStudentChocolateStatus } from "@/actions/chocolate-actions";
-import { getLeaderboard, getStudentLeaderboardEntry } from "@/actions/leaderboard/leaderboard-actions";
+import { getLeaderboard } from "@/actions/leaderboard/leaderboard-actions";
 import { StudentDashboardView } from "@/components/student/dashboard-view";
 import { MemberDashboard, type NextTournaments } from "@/components/student/member-dashboard";
 import { dashboardPuzzle } from "@/lib/puzzles/dashboard";
@@ -59,11 +59,11 @@ export default async function StudentDashboardPage() {
     return <div className="p-6 text-[#1a1714] dark:text-white">Profile not found.</div>;
   }
 
-  const [progress, chocolateStatus, leaderboard, myEntry, puzzleCard] = await Promise.all([
+  const [progress, chocolateStatus, leaderboard, rating, puzzleCard] = await Promise.all([
     getStudentAssignmentProgress(studentProfile.id),
     getCachedStudentChocolateStatus(studentProfile.id),
     safe(getLeaderboard("MONTHLY"), null),
-    safe(getStudentLeaderboardEntry(studentProfile.id, "MONTHLY"), null),
+    safe(myRating(user.id, "RAPID"), null),
     safe(dashboardPuzzle(user.id, studentProfile.id), null),
   ]);
 
@@ -72,7 +72,7 @@ export default async function StudentDashboardPage() {
       progress={progress}
       chocolateStatus={chocolateStatus ?? null}
       leaderboardEntries={leaderboard?.entries ?? []}
-      myEntry={myEntry?.entry ?? null}
+      rating={rating}
       puzzleCard={puzzleCard}
     />
   );

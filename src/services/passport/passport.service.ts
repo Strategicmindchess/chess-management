@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { Role } from "@/lib/enums";
 import { getMediaUrl } from "@/lib/s3";
 import { smcPuzzleCounts } from "@/lib/puzzles/leaderboard-counts";
+import { smcStreaks, usesSmcStreak } from "@/lib/streak";
+import { shownPoints } from "@/lib/leaderboard-score";
 
 export interface PassportBadge {
   id: string;
@@ -465,11 +467,16 @@ export async function getStudentPassportData(
 
   // Calculate Streak & Puzzle Stats
   const latestSnapshot = student.activitySnapshots[0] || null;
-  const streakDays = Math.max(
+  const outsideStreak = Math.max(
     stats?.ccStreak || 0,
     stats?.liStreak || 0,
     latestSnapshot?.streakDays || 0
   );
+  // The streak shown is the one the leaderboard counts: daily puzzles on the
+  // SMC website (from January 2027). A badge can be earned with either.
+  const puzzleStreak = (await smcStreaks([student.id])).get(student.id) ?? 0;
+  const streakDays = usesSmcStreak(new Date()) ? puzzleStreak : outsideStreak;
+  const bestStreak = Math.max(puzzleStreak, outsideStreak);
 
   let totalAttempts = 0;
   let totalSolved = 0;
@@ -487,7 +494,7 @@ export async function getStudentPassportData(
   const badges: PassportBadge[] = [];
 
   // 1. Streak Badges
-  if (streakDays >= 7) {
+  if (bestStreak >= 7) {
     badges.push({
       id: "b-streak-7",
       badgeKey: "STREAK_7",
@@ -499,7 +506,7 @@ export async function getStudentPassportData(
       isUnlocked: true,
     });
   }
-  if (streakDays >= 14) {
+  if (bestStreak >= 14) {
     badges.push({
       id: "b-streak-14",
       badgeKey: "STREAK_14",
@@ -511,7 +518,7 @@ export async function getStudentPassportData(
       isUnlocked: true,
     });
   }
-  if (streakDays >= 30) {
+  if (bestStreak >= 30) {
     badges.push({
       id: "b-streak-30",
       badgeKey: "STREAK_30",
@@ -706,7 +713,7 @@ export async function getStudentPassportData(
       return {
         month: monthStr,
         rank: entry.rank,
-        points: entry.totalScore,
+        points: Number(shownPoints(entry.totalScore)),
         rewards: rewardsWon,
       };
     }

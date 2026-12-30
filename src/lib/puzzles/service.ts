@@ -460,15 +460,21 @@ export async function submitPuzzleMove(
       return { result: "correct", reply: moves[idx + 1], movesPlayed: ply + 1 };
     }
 
-    // Solved. Points only for the first correct solve of this puzzle.
+    // Solved. Points only for the first correct solve of this puzzle, and none
+    // for a puzzle that was missed before (it may be practised again).
     const level = settings.levels.find((l) => l.key === attempt.level);
     const base = level?.basePoints ?? 0;
     const mult = settings.multipliers[attempt.complexity] ?? 1;
     const points = computePoints(base, mult);
-    const already = await tx.puzzleScore.findUnique({
-      where: { userId_puzzleId: { userId, puzzleId: attempt.puzzleId } },
-      select: { id: true },
-    });
+    const already =
+      (await tx.puzzleScore.findUnique({
+        where: { userId_puzzleId: { userId, puzzleId: attempt.puzzleId } },
+        select: { id: true },
+      })) ??
+      (await tx.puzzleAttempt.findFirst({
+        where: { userId, puzzleId: attempt.puzzleId, status: "FAILED" },
+        select: { id: true },
+      }));
     const now = new Date();
     if (!already) {
       await tx.puzzleScore.create({

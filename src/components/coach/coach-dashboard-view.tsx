@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { ArrowRight, BarChart3, CalendarDays, CheckCircle2, Clock, Headphones, Info, Layers, Puzzle as PuzzleIcon, ShieldCheck, Swords, Users } from "lucide-react";
 import { DashboardNotifyDialog } from "@/components/coach/dashboard-notify-dialog";
 import { CoachLeaderboardPodium, type PodiumCoach } from "@/components/coach/coach-leaderboard-podium";
+import { StudentFeedbackCard } from "@/components/coach/student-feedback-card";
+import { EmailLink, SUPPORT_EMAIL } from "@/components/support/contact-emails";
 import { DashboardPuzzleCard } from "@/components/student/dashboard-puzzle-card";
 import type { DashboardPuzzle } from "@/lib/puzzles/dashboard";
 
@@ -151,12 +153,12 @@ export function CoachDashboardView({
           </span>
           <ArrowRight className="h-6 w-6 text-[#1a1714] transition group-hover:translate-x-1" />
         </Link>
-        <Link
-          href="/teacher/tickets"
-          className="flex items-center justify-center gap-3 rounded-2xl border-2 border-[#1a1714]/70 bg-white px-6 py-4 text-[16px] font-bold text-[#1a1714] transition hover:bg-[#f8f1e6]"
-        >
-          <Headphones className="h-6 w-6" /> Contact Support
-        </Link>
+        <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#1a1714]/70 bg-white px-6 py-3 text-[16px] font-bold text-[#1a1714]" data-testid="contact-support">
+          <Link href="/teacher/tickets" className="flex items-center gap-3 underline-offset-2 hover:underline">
+            <Headphones className="h-6 w-6" /> Contact Support
+          </Link>
+          <EmailLink email={SUPPORT_EMAIL} className="mt-1 text-[14px]" />
+        </div>
       </div>
 
       {/* Puzzles and tournaments */}
@@ -190,12 +192,13 @@ export function CoachDashboardView({
       </div>
 
       {/* Quick actions */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <DashboardNotifyDialog classes={formattedClasses} />
+        <StudentFeedbackCard />
         {[
           { href: "/teacher/attendance", icon: CheckCircle2, title: "Take Attendance", text: "Mark today's class attendance" },
           { href: "/teacher/availability", icon: Clock, title: "Mark Availability", text: "Set your free slots for upcoming classes" },
-          { href: "/teacher/chocolate", icon: null, title: "Chocolate Challenge", text: "Award +5 / −2 marks for class answers" },
+          { href: "/teacher/chocolate", icon: null, title: "Chocolate Points", text: "Award +5 / −2 marks for class answers" },
         ].map((a) => (
           <Link key={a.href} href={a.href} className="smc-card group flex flex-col justify-between !rounded-2xl p-5 transition hover:-translate-y-0.5">
             <div>

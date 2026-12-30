@@ -1,11 +1,14 @@
-import { ArrowRight, ArrowUp, ArrowDown, BarChart3, CalendarDays, Puzzle, Target, Trophy, Crown } from "lucide-react";
+import { ArrowRight, ArrowUp, ArrowDown, BarChart3, CalendarDays, Headphones, Puzzle, Target, Trophy, Crown } from "lucide-react";
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import { StudentDashboardClasses } from "@/components/student/dashboard-classes";
 import { StudentChocolateCard } from "@/components/student/chocolate-card";
 import type { LeaderboardRow } from "@/actions/leaderboard/leaderboard-actions";
 import { DashboardPuzzleCard } from "@/components/student/dashboard-puzzle-card";
 import type { PuzzleView } from "@/lib/puzzles/service";
+import type { MyRating } from "@/lib/tournaments/my-rating";
+import { shownPoints } from "@/lib/leaderboard-score";
+import { EmailLink, HEAD_COACH_EMAIL, SUPPORT_EMAIL } from "@/components/support/contact-emails";
 
 export type AssignmentProgress = {
   total: number;
@@ -25,17 +28,17 @@ export function StudentDashboardView({
   progress,
   chocolateStatus,
   leaderboardEntries,
-  myEntry,
+  rating,
   puzzleCard,
 }: {
   progress: AssignmentProgress;
   chocolateStatus: Parameters<typeof StudentChocolateCard>[0]["status"] | null;
   leaderboardEntries: LeaderboardRow[];
-  myEntry: LeaderboardRow | null;
+  /** Their SMC Rapid rating (null when it could not be loaded). */
+  rating: MyRating | null;
   puzzleCard: { levels: { key: string; label: string; enabled: boolean }[]; puzzle: PuzzleView | null; enabled: boolean } | null;
 }) {
-  const rating = myEntry?.rawStats.ratingEnd ?? 0;
-  const ratingDelta = rating > 0 ? rating - (myEntry?.rawStats.ratingStart ?? rating) : 0;
+  const ratingDelta = rating?.change ?? 0;
   const topThree = leaderboardEntries.filter((e) => !e.isDisqualified).slice(0, 3);
 
   const pct = progress.total > 0 ? Math.round(progress.percentage) : 0;
@@ -66,19 +69,20 @@ export function StudentDashboardView({
           <div className="flex items-center gap-4">
             <CalendarDays className="h-8 w-8 shrink-0 text-[#1a1714] dark:text-slate-300" strokeWidth={1.6} />
             <div>
-              <p className="text-[17px] font-bold text-[#1a1714] dark:text-white">{format(new Date(), "EEE, d MMM yyyy")}</p>
+              <p className="text-[17px] font-bold text-[#1a1714] dark:text-white">{formatInTimeZone(new Date(), "Asia/Kolkata", "EEE, d MMM yyyy")}</p>
               <p className="text-[14px] text-[#4a4038] dark:text-slate-400">Plan. Practice. Improve.</p>
             </div>
           </div>
-          {rating > 0 && (
+          {rating && (
             <>
               <div className="hidden h-11 w-px bg-[#e3d8c9] sm:block dark:bg-white/10" />
-              <div className="flex items-center gap-4 border-t border-[#efe5d7] pt-4 sm:border-0 sm:pt-0 dark:border-white/10">
+              <Link href="/student/tournaments#ratings" data-testid="rapid-rating" className="flex items-center gap-4 border-t border-[#efe5d7] pt-4 sm:border-0 sm:pt-0 dark:border-white/10">
                 <BarChart3 className="h-8 w-8 shrink-0 text-[#a87412]" strokeWidth={2.2} />
                 <div>
                   <p className="text-[17px] text-[#1a1714] dark:text-white">
-                    Rating: <span className="font-bold">{rating}</span>
+                    SMC Rapid: <span className="font-bold">{rating.rating}</span>
                   </p>
+                  {rating.kind === null && <p className="text-[14px] text-[#4a4038]">Play a Rapid to change it</p>}
                   {ratingDelta !== 0 && (
                     <p className={`flex items-center gap-1 text-[15px] font-bold ${ratingDelta > 0 ? "text-[#16a34a]" : "text-[#dc2626]"}`}>
                       {ratingDelta > 0 ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
@@ -86,7 +90,7 @@ export function StudentDashboardView({
                     </p>
                   )}
                 </div>
-              </div>
+              </Link>
             </>
           )}
         </div>
@@ -246,12 +250,29 @@ export function StudentDashboardView({
                       </span>
                     </div>
                     <p className="mt-4 line-clamp-2 w-full break-words text-[13px] font-semibold leading-tight text-[#1a1714] dark:text-white sm:text-[15px]">{s.studentName}</p>
-                    <p className="text-[13px] text-[#1a1714] dark:text-slate-300 sm:text-[14px]">{Math.round(s.totalScore)} pts</p>
+                    <p className="text-[13px] text-[#1a1714] dark:text-slate-300 sm:text-[14px]">{shownPoints(s.totalScore)} pts</p>
                   </div>
                 );
               })}
             </div>
           )}
+        </div>
+      </div>
+
+      {/* ── Contact support ─────────────────────────────────────── */}
+      <div className="smc-card flex flex-col gap-4 !rounded-[22px] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" data-testid="contact-support">
+        <div className="flex items-center gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#fbe8c4] text-[#3a2210]">
+            <Headphones className="h-6 w-6" />
+          </span>
+          <div>
+            <h2 className="text-[19px] font-bold text-[#1a1714] sm:text-[21px]">Contact Support</h2>
+            <p className="text-[14px] text-[#4a4038]">Questions about chess or the website? Write to us.</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2.5 text-[15px]">
+          <span><span className="text-[#4a4038]">Head coach: </span><EmailLink email={HEAD_COACH_EMAIL} /></span>
+          <span><span className="text-[#4a4038]">Support: </span><EmailLink email={SUPPORT_EMAIL} /></span>
         </div>
       </div>
     </div>

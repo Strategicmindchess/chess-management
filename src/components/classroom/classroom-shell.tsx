@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, ClipboardList, Grid2x2, LogOut, Puzzle, Swords, Upload, Users, Video, WifiOff, Zap } from "lucide-react";
+import { ArrowLeft, ChevronDown, ClipboardList, CircleDot, Grid2x2, LogOut, Puzzle, Swords, Upload, Users, Video, WifiOff, Zap } from "lucide-react";
 import { getClassroomStateAction } from "@/actions/classroom-actions";
 import { formatClassTiming } from "@/lib/timezone";
 import { LiveBoardCoach, LiveBoardStudent, type ImportRequest } from "./live-board";
@@ -151,7 +151,7 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
     { key: "tournament", label: "Tournament", icon: Swords, badge: state.swiss?.status === "SCHEDULED" || state.swiss?.status === "RUNNING" },
     { key: "assignments", label: "Assignment Report", icon: ClipboardList },
   ];
-  const openImport = (kind: "pgn" | "fen") => {
+  const openImport = (kind: "pgn" | "fen" | "record") => {
     setTab("practice");
     setImportReq((r) => ({ kind, n: (r?.n ?? 0) + 1 }));
   };
@@ -227,12 +227,15 @@ export function ClassroomShell({ initial, backHref }: { initial: State; backHref
           ))}
         </div>
         {manage && !ended && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => openImport("pgn")} className="inline-flex h-10 items-center gap-2 rounded-2xl border border-[#efe5d7] bg-white px-3 text-[14px] font-semibold text-[#1a1714] hover:bg-[#f8f1e6] sm:h-11 sm:px-4 sm:text-[15px]">
               <Upload className="h-5 w-5" /> Upload PGN
             </button>
             <button type="button" onClick={() => openImport("fen")} className="inline-flex h-10 items-center gap-2 rounded-2xl border border-[#efe5d7] bg-white px-3 text-[14px] font-semibold text-[#1a1714] hover:bg-[#f8f1e6] sm:h-11 sm:px-4 sm:text-[15px]">
               <Grid2x2 className="h-5 w-5" /> FEN
+            </button>
+            <button type="button" onClick={() => openImport("record")} className="inline-flex h-10 items-center gap-2 rounded-2xl border border-[#efe5d7] bg-white px-3 text-[14px] font-semibold text-[#1a1714] hover:bg-[#f8f1e6] sm:h-11 sm:px-4 sm:text-[15px]">
+              <CircleDot className="h-5 w-5 text-[#b3261e]" /> Record Answer
             </button>
           </div>
         )}

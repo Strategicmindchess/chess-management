@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import type { LeaderboardRow } from '@/actions/leaderboard/leaderboard-actions';
+import { SHOWN_MAX, shownPoints } from '@/lib/leaderboard-score';
 import { Trophy, Medal, Star, ChevronDown, ChevronUp, Shield, ExternalLink, Crown } from 'lucide-react';
 
 interface LeaderboardTableProps {
@@ -57,10 +58,10 @@ function BreakdownPanel({ row }: { row: LeaderboardRow }) {
     { label: 'Puzzle Accuracy', value: b.puzzleAccuracyBonus, max: 50, color: b.puzzleAccuracyBonus >= 0 ? 'bg-teal-500' : 'bg-red-400', subtext: `${(raw.puzzleAccuracy * 100).toFixed(1)}% acc` },
     { label: 'Rating Improvement', value: b.ratingBonus, max: 100, color: 'bg-cyan-500', subtext: raw.ratingStart > 0 ? `${raw.ratingStart} → ${raw.ratingEnd}` : 'No games yet' },
     { label: 'Consistency Streak', value: b.consistencyBonus, max: 25, color: 'bg-indigo-400', subtext: `${raw.streakDays} days` },
-    { label: 'Coach Feedback', value: b.coachFeedback, max: 50, color: 'bg-fuchsia-500', subtext: '0/50' },
+    { label: 'Coach Feedback', value: b.coachFeedback, max: 50, color: 'bg-fuchsia-500', subtext: `${b.coachFeedback}/50 marks` },
     { label: 'Attendance', value: b.attendance, max: 50, color: 'bg-amber-500', subtext: b.attendance > 0 ? '≥ 75%' : '< 75%' },
     { label: 'Assignments', value: b.assignment, max: 100, color: 'bg-orange-500', subtext: b.assignment === 100 ? 'All done' : b.assignment === 50 ? 'Half done' : 'None' },
-    { label: 'Tournament', value: b.tournament, max: 100, color: 'bg-rose-500', subtext: '0/100' },
+    { label: 'Tournament', value: b.tournament, max: 100, color: 'bg-rose-500', subtext: 'SMC + coach' },
   ];
 
   return (
@@ -77,7 +78,7 @@ function BreakdownPanel({ row }: { row: LeaderboardRow }) {
                 {item.value === 0 && <span className="text-[9px] bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-1 py-0.5 rounded uppercase font-bold">No Score</span>}
               </span>
               <span className={`text-xs font-bold ${item.value < 0 ? 'text-red-500' : 'text-slate-700 dark:text-slate-300'}`}>
-                {item.value > 0 ? '+' : ''}{item.value}
+                {item.value > 0 ? '+' : ''}{shownPoints(item.value)} <span className="font-normal text-slate-400">/ {shownPoints(item.max)}</span>
               </span>
             </div>
             <ScoreBar value={Math.max(0, item.value)} max={item.max} color={item.color} />
@@ -86,14 +87,14 @@ function BreakdownPanel({ row }: { row: LeaderboardRow }) {
         {b.bulletPenalty < 0 && (
           <div className="mt-2 p-2 bg-red-50 rounded-lg border border-red-200">
             <span className="text-xs text-red-600 font-semibold">
-              ⚠ Bullet Game Penalty: {b.bulletPenalty} pts (exceeded 50 bullet games)
+              ⚠ Bullet Game Penalty: {shownPoints(b.bulletPenalty)} pts (exceeded 50 bullet games)
             </span>
           </div>
         )}
       </div>
       <div className="mt-3 pt-3 border-t border-slate-200 flex justify-between items-center">
         <span className="text-sm font-bold text-slate-700">Total Score</span>
-        <span className="text-lg font-black text-brand-600">{row.totalScore} / 1000</span>
+        <span className="text-lg font-black text-brand-600">{shownPoints(row.totalScore)} / {SHOWN_MAX}</span>
       </div>
     </div>
   );
@@ -236,10 +237,17 @@ export function LeaderboardTable({ entries, currentStudentId, highlightStudentId
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <div className="text-right">
                     <p className={`text-xl font-black ${row.isDisqualified ? 'text-red-400 line-through' : rankStyle.text}`}>
-                      {row.totalScore}
+                      {shownPoints(row.totalScore)}
                     </p>
-                    <p className="text-[10px] text-slate-400">/ 1000 pts</p>
-                    
+                    <p className="text-[10px] text-slate-400">/ {SHOWN_MAX} pts</p>
+
+                    {row.breakdown.consistencyBonus > 0 && (
+                      <div className="mt-1 flex items-center justify-end">
+                        <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-700" title={`${row.rawStats.streakDays}-day streak`}>
+                          🔥 {row.rawStats.streakDays} days · +{shownPoints(row.breakdown.consistencyBonus)}
+                        </span>
+                      </div>
+                    )}
                     {row.chocolatePoints > 0 && (
                       <div className="mt-1 flex items-center justify-end gap-1">
                         <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded flex items-center gap-0.5">

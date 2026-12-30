@@ -87,6 +87,7 @@ model SwissTournament {
   games        SwissGame[]
   chat         SwissChatMessage[]
   scores       TournamentScore[]
+  chocolate    ChocolateTournamentPoint[]
 
   @@index([status, startsAt])
   @@index([classSessionId])

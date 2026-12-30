@@ -13,6 +13,7 @@ import {
   getTournamentUsername,
   join,
   listBanned,
+  removeByCoach,
   ratingList,
   setTournamentUsername,
   listTournaments,
@@ -41,6 +42,8 @@ async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
 
 const anyone = () => requireRole([Role.ADMIN, Role.TEACHER, Role.STUDENT]);
 const admin = () => requireRole([Role.ADMIN]);
+/** Admins, and coaches as tournament moderators. */
+const moderator = () => requireRole([Role.ADMIN, Role.TEACHER]);
 
 /** The viewer's tournament username (null until they choose one). */
 export async function getTournamentUsernameAction() {
@@ -139,6 +142,14 @@ export async function disqualifyPlayerAction(playerId: string, disqualified: boo
   });
 }
 
+/** Coach (or admin): take a player out of an open or running tournament. */
+export async function removePlayerAction(playerId: string) {
+  return wrap(async () => {
+    await moderator();
+    await removeByCoach(String(playerId));
+  });
+}
+
 /** Admin: ban a player from all SMC tournaments for cheating. */
 export async function banPlayerAction(playerId: string, reason: string) {
   return wrap(async () => {
@@ -190,10 +201,10 @@ export async function postTournamentChatAction(id: string, text: string) {
   });
 }
 
-/** Admin: hide a chat message. */
+/** Admin or coach: hide a chat message. */
 export async function deleteTournamentChatAction(messageId: string) {
   return wrap(async () => {
-    await admin();
-    await deleteChat(messageId);
+    await moderator();
+    await deleteChat(String(messageId));
   });
 }

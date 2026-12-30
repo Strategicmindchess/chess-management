@@ -2,6 +2,7 @@ import { getCoachTickets } from "@/actions/tickets/coach-actions";
 import { TeacherTicketsClient } from "./tickets-client";
 import { requireRole } from "@/lib/dal";
 import { Role } from "@/lib/enums";
+import { EmailLink, SUPPORT_EMAIL } from "@/components/support/contact-emails";
 
 export const metadata = { title: "Support Tickets | Coach" };
 
@@ -28,7 +29,8 @@ export default async function TeacherTicketsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Support Tickets</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">Raise and track your support requests.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">Raise and track your support requests, or write to us:</p>
+        <EmailLink email={SUPPORT_EMAIL} className="mt-1 text-[14px]" />
       </div>
       <TeacherTicketsClient initialTickets={tickets} />
     </div>

@@ -11,8 +11,8 @@ export function RuleBook() {
           Leaderboard Rule Book & Point System
         </h2>
         <p className="text-slate-500 dark:text-slate-400 text-xs">
-          All scores are calculated automatically from your Chess.com and Lichess activity. 
-          The leaderboard refreshes daily. Maximum possible score: <strong className="text-slate-700 dark:text-slate-200">1000 Points</strong>.
+          Scores are calculated automatically from your SMC puzzles and tournaments, classes, Chess.com and Lichess.
+          The leaderboard refreshes daily. Maximum possible score: <strong className="text-slate-700 dark:text-slate-200">100 Points</strong>.
         </p>
       </div>
 
@@ -30,18 +30,18 @@ export function RuleBook() {
             </thead>
             <tbody>
               {[
-                { cat: 'Rapid + Classical Games', max: '174', rule: '2 pts/game • Max 87 games counted' },
-                { cat: 'Blitz Games', max: '51', rule: '1 pt/game • Max 51 games counted' },
-                { cat: 'Puzzle Solving', max: '225', rule: '0.5 pts/puzzle • Max 450 puzzles • SMC website + Lichess' },
-                { cat: 'Win Rate Bonus', max: '+75 / −50', rule: 'Win% > 50% → +75 | Win% < 50% → −50' },
-                { cat: 'Puzzle Accuracy Bonus', max: '+50 / −25', rule: 'Success% > 70% → +50 | < 70% → −25' },
-                { cat: 'Rating Improvement', max: '100', rule: '+25 pts per +50 rating gained (resets monthly)' },
-                { cat: 'Consistency Streak', max: '25', rule: '7d=+5 | 14d=+10 | 21d=+15 | 30d=+25' },
-                { cat: 'Coach Feedback', max: '50', rule: 'Coach awards 0–10 each for 5 categories' },
-                { cat: 'Attendance', max: '50', rule: '≥75% attendance = 50 pts | <75% = 0 pts' },
-                { cat: 'Assignments', max: '100', rule: 'All done=100 | ~Half=50 | None=0' },
-                { cat: 'Weekly Tournament', max: '100', rule: 'Coach awards 0–100 based on performance' },
-                { cat: 'TOTAL', max: '1000', rule: 'Score is capped at 1000 and cannot go above' },
+                { cat: 'Rapid + Classical Games', max: '17.4', rule: '0.2 pts/game • Max 87 games counted' },
+                { cat: 'Blitz Games', max: '5.1', rule: '0.1 pt/game • Max 51 games counted' },
+                { cat: 'Puzzle Solving', max: '22.5', rule: '0.05 pts/puzzle • Max 450 puzzles • SMC website + Lichess' },
+                { cat: 'Win Rate Bonus', max: '+7.5 / −5', rule: 'Win% > 50% → +7.5 | Win% < 50% → −5' },
+                { cat: 'Puzzle Accuracy Bonus', max: '+5 / −2.5', rule: 'Success% > 70% → +5 | < 70% → −2.5 • SMC website + Lichess' },
+                { cat: 'Rating Improvement', max: '10', rule: '+2.5 pts per +50 rating gained (resets monthly)' },
+                { cat: 'Consistency Streak', max: '2.5', rule: '7d=+0.5 | 14d=+1 | 21d=+1.5 | 30d=+2.5' },
+                { cat: 'Coach Feedback', max: '5', rule: 'Coach gives 0–10 marks in 5 categories (50 marks = 5 pts)' },
+                { cat: 'Attendance', max: '5', rule: '≥75% attendance = 5 pts | <75% = 0 pts' },
+                { cat: 'Assignments', max: '10', rule: 'All done=10 | ~Half=5 | None=0' },
+                { cat: 'Weekly Tournament', max: '10', rule: 'SMC tournaments: up to 1.5 per Rapid, 1 per Blitz • Coach can add points' },
+                { cat: 'TOTAL', max: '100', rule: 'Score is capped at 100 and cannot go above' },
               ].map((row, i) => (
                 <tr key={i} className={i % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/50 dark:bg-slate-800/50'}>
                   <td className="p-2 border border-slate-200 dark:border-slate-700 font-medium">{row.cat}</td>
@@ -59,10 +59,10 @@ export function RuleBook() {
         <h3 className="font-bold text-slate-800 dark:text-slate-200 mb-2">🔥 Consistency Streak Details</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { days: '7 Days', pts: '+5' },
-            { days: '14 Days', pts: '+10' },
-            { days: '21 Days', pts: '+15' },
-            { days: '30 Days', pts: '+25' },
+            { days: '7 Days', pts: '+0.5' },
+            { days: '14 Days', pts: '+1' },
+            { days: '21 Days', pts: '+1.5' },
+            { days: '30 Days', pts: '+2.5' },
           ].map((s) => (
             <div key={s.days} className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 text-center">
               <p className="text-emerald-700 dark:text-emerald-400 font-bold text-base">{s.pts}</p>
@@ -70,7 +70,7 @@ export function RuleBook() {
             </div>
           ))}
         </div>
-        <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">Activity on Chess.com + Lichess combined counts for streak.</p>
+        <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">A day counts when you solve at least 5 puzzles on the SMC website that day (from January 2027; before that, Chess.com and Lichess activity counted).</p>
       </div>
 
       {/* Rating Improvement */}
@@ -78,10 +78,10 @@ export function RuleBook() {
         <h3 className="font-bold text-slate-800 dark:text-slate-200 mb-2">📈 Rating Improvement Bonus</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { gain: '+50 Rating', pts: '+25' },
-            { gain: '+100 Rating', pts: '+50' },
-            { gain: '+150 Rating', pts: '+75' },
-            { gain: '+200+ Rating', pts: '+100' },
+            { gain: '+50 Rating', pts: '+2.5' },
+            { gain: '+100 Rating', pts: '+5' },
+            { gain: '+150 Rating', pts: '+7.5' },
+            { gain: '+200+ Rating', pts: '+10' },
           ].map((r) => (
             <div key={r.gain} className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 text-center">
               <p className="text-blue-700 dark:text-blue-400 font-bold text-base">{r.pts}</p>
@@ -90,7 +90,7 @@ export function RuleBook() {
           ))}
         </div>
         <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-          Based on Rapid Rating. Resets at the start of each month. Maximum +100 pts.
+          Based on Rapid Rating. Resets at the start of each month. Maximum +10 pts.
         </p>
       </div>
 
@@ -112,6 +112,15 @@ export function RuleBook() {
         </div>
       </div>
 
+      {/* Chocolate Points in tournaments */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <h3 className="mb-1 font-bold text-amber-900">🍫 Chocolate Points in SMC tournaments</h3>
+        <p className="text-amber-800">
+          Finish <strong>1st</strong>, or be the <strong>Best SMC</strong> player (the highest placed student of an active batch; Advanced level is not included), and you get
+          1 Chocolate Point. One student gets at most 1 point per tournament.
+        </p>
+      </div>
+
       {/* Special Award */}
       <div className="p-4 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/20 dark:to-purple-900/20 rounded-xl border border-violet-200 dark:border-violet-800">
         <h3 className="font-bold text-violet-800 dark:text-violet-300 mb-1">⭐ Special Monthly Award</h3>
@@ -131,11 +140,11 @@ export function RuleBook() {
         <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
           <li className="flex gap-2">
             <span className="text-red-500 font-bold flex-shrink-0">⚠</span>
-            <span><strong>Bullet/Ultra-Bullet Penalty:</strong> Playing more than 50 bullet or ultra-bullet games in a month results in a −200 point penalty. These games score 0 points.</span>
+            <span><strong>Bullet/Ultra-Bullet Penalty:</strong> Playing more than 50 bullet or ultra-bullet games in a month results in a −20 point penalty. These games score 0 points.</span>
           </li>
           <li className="flex gap-2">
             <span className="text-amber-500 font-bold flex-shrink-0">⚠</span>
-            <span><strong>Score Caps:</strong> Once the maximum for a category is reached, no additional points are awarded. Total score is capped at 1000.</span>
+            <span><strong>Score Caps:</strong> Once the maximum for a category is reached, no additional points are awarded. Total score is capped at 100.</span>
           </li>
           <li className="flex gap-2">
             <span className="text-blue-500 font-bold flex-shrink-0">ℹ</span>

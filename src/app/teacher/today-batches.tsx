@@ -70,9 +70,9 @@ export async function TodayBatches({ coachUserId }: { coachUserId: string }) {
             return (
               <div
                 key={cls.id}
-                className={`flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center ${isLive ? "bg-[#f8eedd]" : "bg-transparent"}`}
+                className={`flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:flex-wrap sm:items-center ${isLive ? "bg-[#f8eedd]" : "bg-transparent"}`}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-4">
+                <div className="flex min-w-0 flex-1 items-center gap-4 sm:min-w-[250px]">
                   <span
                     className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-bold ${
                       isLive

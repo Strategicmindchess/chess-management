@@ -80,6 +80,8 @@ model ChessActivitySnapshot {
   /// Puzzles done on the SMC website (the two above are the Lichess ones)
   smcPuzzleAttempts Int              @default(0)
   smcPuzzleSolved  Int               @default(0)
+  /// Days in a row with at least 5 puzzles solved on the SMC website
+  smcStreakDays    Int               @default(0)
   rapidRatingStart Int?
   rapidRatingEnd   Int?
   streakDays       Int               @default(0)
@@ -304,6 +306,26 @@ model ChocolateQuestionRecord {
   @@index([studentProfileId, month])
   @@index([coachId, month])
   @@map("chocolate_question_records")
+}
+
+/// A Chocolate Point won in an SMC tournament: 1 point for finishing 1st or
+/// for being the Best SMC player (once per student and tournament).
+model ChocolateTournamentPoint {
+  id                String          @id @default(cuid())
+  studentProfileId  String
+  swissTournamentId String
+  /// Calendar month (IST) of the tournament, e.g. "2026-12"
+  month             String
+  points            Int             @default(1)
+  firstPlace        Boolean         @default(false)
+  bestSmc           Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  student           StudentProfile  @relation("StudentChocolateTournament", fields: [studentProfileId], references: [id], onDelete: Cascade)
+  tournament        SwissTournament @relation(fields: [swissTournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([swissTournamentId, studentProfileId])
+  @@index([studentProfileId, month])
+  @@map("chocolate_tournament_points")
 }
 
 /// Tracks a student's total chocolate points for a month and reward eligibility.

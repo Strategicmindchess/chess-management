@@ -6,6 +6,7 @@ import { RuleBook } from '@/components/leaderboard/RuleBook';
 import { RefreshStatusBadge } from '@/components/leaderboard/RefreshStatusBadge';
 import { LinkChessAccountForm } from '@/components/leaderboard/LinkChessAccountForm';
 import { Trophy, Calendar, Flame, Star, BookOpen, Link2, MessageSquareQuote, Loader2 } from 'lucide-react';
+import { shownPoints } from '@/lib/leaderboard-score';
 import { useStudentLeaderboard } from '@/hooks/use-student-leaderboard';
 
 export function StudentLeaderboardClient() {
@@ -44,7 +45,7 @@ export function StudentLeaderboardClient() {
             Leaderboard
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Compete with fellow students across Chess.com & Lichess activity.
+            Compete with fellow students across SMC puzzles and tournaments, Chess.com and Lichess.
           </p>
         </div>
 
@@ -167,9 +168,9 @@ export function StudentLeaderboardClient() {
               <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3">My Current Score</h3>
               <div className="text-center">
                 <p className="text-4xl font-black text-brand-600">
-                  {studentProfile.leaderboardEntries[0].totalScore}
+                  {shownPoints(studentProfile.leaderboardEntries[0].totalScore)}
                 </p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">/ 1000 points</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">/ 100 points</p>
               </div>
               <div className="mt-3 text-center">
                   <p className="text-xs text-slate-500 dark:text-slate-400">

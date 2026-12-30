@@ -392,7 +392,7 @@ export function ChocolateChallengeClient({
             <Gift className="w-3.5 h-3.5" /> Monthly Challenge
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            🍫 Chocolate Challenge
+            🍫 Chocolate Points
           </h1>
           <p className="text-slate-600 dark:text-slate-400 mt-2 text-sm">
             Award marks to students for correct question answers.

@@ -369,8 +369,8 @@ export const TournamentGame = memo(function TournamentGame({
   const [copied, setCopied] = useState(false);
   /** The board was turned round with Flip: the players swap places with it. */
   const [flipped, setFlipped] = useState(false);
-  /** Finished games: how many moves are shown (null = all). */
-  const [ply, setPly] = useState<number | null>(null);
+  /** Looking back: how many moves are shown, and how many there were then (null = the latest position). */
+  const [look, setLook] = useState<{ ply: number; total: number } | null>(null);
   /** Bumped to draw the real position again (a promotion was cancelled). */
   const [redraw, setRedraw] = useState(0);
   const board = useRef<PuzzleBoardHandle>(null);
@@ -389,7 +389,10 @@ export const TournamentGame = memo(function TournamentGame({
   const turn = toMove(allMoves.length);
   const myTurn = playing && side === turn;
   const total = allMoves.length;
-  const shownPly = playing || ply === null ? total : Math.min(ply, total);
+  // A player who looks back during their own game returns to it as soon as a move is played.
+  const shownPly = !look || (side && look.total !== total) ? total : Math.min(look.ply, total);
+  const lookingBack = playing && shownPly < total;
+  const goTo = useCallback((n: number) => setLook(n >= total ? null : { ply: Math.max(0, n), total }), [total]);
 
   // Only changes with the moves themselves: clock updates don't touch the board.
   const now = useMemo(() => {
@@ -422,14 +425,14 @@ export const TournamentGame = memo(function TournamentGame({
       fen: now.fen,
       orientation: side ?? "white",
       turnColor: shownTurn,
-      movableColor: myTurn ? side! : undefined,
-      premoveColor: playing && side && !myTurn ? side : undefined,
+      movableColor: myTurn && !lookingBack ? side! : undefined,
+      premoveColor: playing && side && !myTurn && !lookingBack ? side : undefined,
       dests: now.dests,
       lastMove: now.last ? [now.last.slice(0, 2) as Key, now.last.slice(2, 4) as Key] : undefined,
       check: now.check,
     });
     applying.current = false;
-  }, [ready, now, side, playing, myTurn, shownPly, redraw]);
+  }, [ready, now, side, playing, myTurn, shownPly, lookingBack, redraw]);
 
   const onMove = useCallback(
     (from: Key, to: Key, premove?: boolean) => {
@@ -451,20 +454,21 @@ export const TournamentGame = memo(function TournamentGame({
 
   const flag = useCallback(() => void command("flag"), [command]);
 
-  // ← and → step through a finished game.
+  // ← and → step through the moves, in a game being played and in a finished one.
   useEffect(() => {
-    if (status !== "FINISHED") return;
+    if (!status) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
-      if (e.key === "ArrowLeft") setPly((p) => Math.max(0, (p ?? total) - 1));
-      else if (e.key === "ArrowRight") setPly((p) => Math.min(total, (p ?? total) + 1));
+      if (e.ctrlKey || e.metaKey || e.altKey || (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (e.key === "ArrowLeft") goTo(shownPly - 1);
+      else if (e.key === "ArrowRight") goTo(shownPly + 1);
       else return;
+      setPromo(null);
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [status, total]);
+  }, [status, shownPly, goTo]);
 
   if (!view || !st) {
     return <div className="smc-card p-6 text-sm text-[#7a6e62]">{error ?? "Loading the game…"}</div>;
@@ -518,7 +522,12 @@ export const TournamentGame = memo(function TournamentGame({
         <div className="smc-card px-3 py-1.5">{playerBar(top)}</div>
         <div className="smc-card relative p-1.5 sm:p-2">
           <PuzzleBoard ref={board} onMove={onMove} onFlipped={setFlipped} premoves />
-          {promo && playing && (
+          {lookingBack && (
+            <button type="button" onClick={() => setLook(null)} className="absolute left-1/2 top-3 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#1a1714]/85 px-4 py-1.5 text-xs font-bold text-white shadow-lg hover:bg-[#1a1714]" data-testid="back-to-live">
+              Move {shownPly} of {total} · Back to the live game
+            </button>
+          )}
+          {promo && playing && !lookingBack && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40" data-testid="promotion">
               <div className="rounded-xl bg-[#fff8ed] p-3 shadow-xl">
                 <p className="mb-2 text-center text-sm font-semibold">Promote to</p>
@@ -554,7 +563,7 @@ export const TournamentGame = memo(function TournamentGame({
             </div>
           )}
         </div>
-        {replay && <BoardNav index={shownPly} total={total} onGo={setPly} />}
+        {replay && <BoardNav index={shownPly} total={total} onGo={goTo} />}
         <div className="smc-card px-3 py-1.5">{playerBar(bottom)}</div>
       </div>
 
@@ -627,7 +636,8 @@ export const TournamentGame = memo(function TournamentGame({
 
         <div className="smc-card p-4">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#7a6e62]">Moves</p>
-          <Moves san={now.san} shown={shownPly} follow={playing} onPick={playing ? null : setPly} />
+          <Moves san={now.san} shown={shownPly} follow={playing && !lookingBack} onPick={goTo} />
+          {playing && total > 0 && <BoardNav index={shownPly} total={total} onGo={goTo} className="mt-3" />}
           {view.pgn && (
             <button
               type="button"

@@ -15,7 +15,7 @@ export function TournamentChat({
   tournamentId,
   messages,
   canChat,
-  isAdmin,
+  canDelete,
   closed,
   onChange,
   onPlayer,
@@ -23,7 +23,8 @@ export function TournamentChat({
   tournamentId: string;
   messages: ChatMessage[];
   canChat: boolean;
-  isAdmin: boolean;
+  /** Admins and coaches may delete messages. */
+  canDelete: boolean;
   /** Cancelled tournaments take no new messages. */
   closed: boolean;
   onChange: () => void;
@@ -101,7 +102,7 @@ export function TournamentChat({
                 <span className="text-[#2a211b]">{m.text}</span>
               </p>
               <span className="shrink-0 pt-0.5 text-[10px] text-[#9a8f84]">{timeIST(m.at)}</span>
-              {isAdmin && (
+              {canDelete && (
                 <button type="button" onClick={() => remove(m.id)} className="shrink-0 pt-0.5 text-[#b3261e] opacity-60 hover:opacity-100" aria-label="Delete message" title="Delete message">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

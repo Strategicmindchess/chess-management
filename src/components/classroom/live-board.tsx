@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Chess } from "chess.js";
 import type { Key, Piece, Role as PieceRole } from "chessground/types";
 import {
-  CheckCircle2, Clock, Eraser, Eye, HelpCircle, Lightbulb, Lock, Plus, Puzzle, RotateCcw, Send,
+  CheckCircle2, CircleDot, Clock, Eraser, Eye, HelpCircle, Lightbulb, Lock, Plus, Puzzle, RotateCcw, Send,
   Settings2, Trash2, Undo2, Upload, X, XCircle,
 } from "lucide-react";
 import { PuzzleBoard, type PuzzleBoardHandle } from "@/components/puzzles/puzzle-board";
@@ -17,7 +17,7 @@ import { Btn, Card, Notice, PointsChip, TimerChip, destsOf, inputCls, tryMove, t
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const THEMES = ["Calculation", "Tactics", "Checkmate", "Fork", "Pin", "Skewer", "Discovered attack", "Sacrifice", "Defence", "Endgame", "Opening", "Middlegame", "Promotion"];
 
-export type ImportRequest = { kind: "pgn" | "fen"; n: number } | null;
+export type ImportRequest = { kind: "pgn" | "fen" | "record"; n: number } | null;
 
 const timeLabel = (s: number) => (s === 0 ? "No timer" : s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`);
 
@@ -400,10 +400,13 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     if (api) setPlacement(api.getFen());
   }, []);
 
-  const openSetup = useCallback((focus?: "pgn" | "fen") => {
+  const recordNow = useRef<() => void>(() => undefined);
+  const openSetup = useCallback((focus?: "pgn" | "fen" | "record") => {
     setComposing(true);
     setMode("edit");
-    if (focus) setTimeout(() => (focus === "pgn" ? pgnRef.current : fenRef.current)?.focus({ preventScroll: true }), 80);
+    // The setup board appears first; then recording starts from the position on it.
+    if (focus === "record") setTimeout(() => recordNow.current(), 120);
+    else if (focus) setTimeout(() => (focus === "pgn" ? pgnRef.current : fenRef.current)?.focus({ preventScroll: true }), 80);
   }, []);
 
   // "Upload PGN" / "FEN" in the classroom header open the setup window.
@@ -515,6 +518,9 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
     setMode("record");
     drawRecorder();
   };
+  useEffect(() => {
+    recordNow.current = startRecording;
+  });
   const onMove = (from: Key, to: Key) => {
     if (!composing || mode !== "record" || !recorder.current) return;
     const uci = tryMove(recorder.current, from, to);
@@ -670,6 +676,9 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
       </button>
       <button type="button" className={bigWhite} onClick={() => openSetup("pgn")} disabled={!isOpen}>
         <Upload className="h-5 w-5" /> Upload PGN / FEN
+      </button>
+      <button type="button" className={bigWhite} onClick={() => openSetup("record")} disabled={!isOpen} data-testid="record-answer">
+        <CircleDot className="h-5 w-5 text-[#b3261e]" /> Record Answer
       </button>
       {live?.hasHint && !live.hintShown && liveOpen && (
         <button type="button" className={bigWhite} onClick={() => act("hint")} disabled={pending} title="Shows the hint to every student, free of charge">
@@ -841,6 +850,7 @@ export function LiveBoardCoach({ state, refresh, importRequest }: { state: State
                 <div className="flex flex-wrap items-center gap-2">
                   <Btn onClick={() => importPgn(pgnInput)} disabled={!pgnInput.trim()}>Import PGN</Btn>
                   <Btn tone="ghost" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> PGN file</Btn>
+                  <Btn onClick={startRecording} disabled={mode === "record"}><CircleDot className="h-4 w-4 text-[#b3261e]" /> Record answer</Btn>
                   <input ref={fileRef} type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" className="hidden" onChange={(e) => { void onPgnFile(e.target.files?.[0]); e.target.value = ""; }} />
                 </div>
                 <p className="break-all font-mono text-[10px] text-[#7a6e62]">{fullFen}</p>

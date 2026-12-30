@@ -90,12 +90,12 @@ export function DashboardPuzzleCard({
               <p className="mt-1 text-[12.5px] leading-snug text-[#4a4038] sm:text-[14px]">{subtitle}</p>
             </div>
           ) : (
-            <h2 className="smc-serif whitespace-nowrap text-[21px] font-bold leading-tight text-[#1a1714] sm:text-[24px] 2xl:text-[26px]">Solve Puzzles</h2>
+            <h2 className="smc-serif min-w-0 sm:max-lg:whitespace-nowrap 2xl:whitespace-nowrap text-[21px] font-bold leading-tight text-[#1a1714] sm:text-[24px] lg:max-xl:text-[21px] 2xl:text-[26px]">Solve Puzzles</h2>
           )}
         </div>
 
         {enabled ? (
-          <div className="mt-3 flex flex-col items-start gap-2.5 sm:pl-[68px]">
+          <div className="mt-3 flex flex-col items-start gap-2.5 sm:pl-[68px] lg:max-xl:pl-0">
             {puzzle && (
               <span className="inline-flex items-center gap-2 rounded-full bg-[#f8f1e6] px-3 py-1.5 text-[14px] font-semibold text-[#1a1714]">
                 <BarChart3 className="h-4 w-4 text-[#a87412]" /> Rating: {puzzle.rating}
@@ -136,7 +136,7 @@ export function DashboardPuzzleCard({
           type="button"
           onClick={open}
           aria-label="Open this puzzle"
-          className={`w-[128px] shrink-0 transition sm:w-[170px] xl:w-[190px] 2xl:w-[210px] ${pending ? "opacity-60" : ""}`}
+          className={`w-[128px] shrink-0 transition sm:w-[170px] lg:max-xl:w-[128px] xl:w-[190px] 2xl:w-[210px] ${pending ? "opacity-60" : ""}`}
         >
           <PuzzleBoard ref={board} viewOnly className="pointer-events-none shadow-[0_8px_20px_-10px_rgba(60,35,15,0.5)]" />
         </button>
@@ -145,7 +145,7 @@ export function DashboardPuzzleCard({
       <Link
         href={`${base}/puzzles`}
         aria-label="Go to Puzzles"
-        className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5 ${subtitle ? "" : "sm:flex"}`}
+        className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbd892] text-[#1a1714] transition group-hover:translate-x-0.5 ${subtitle ? "" : "sm:flex lg:max-xl:hidden"}`}
       >
         <ArrowRight className="h-5 w-5" />
       </Link>

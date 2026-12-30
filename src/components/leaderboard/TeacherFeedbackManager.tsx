@@ -15,6 +15,8 @@ interface TeacherFeedbackManagerProps {
   periodType: 'WEEKLY' | 'MONTHLY';
   periodStart: string;
   existingFeedbacks: Record<string, any>;
+  /** Opened from somewhere else (the coach dashboard): no button of its own, open at once. */
+  onClose?: () => void;
 }
 
 export function TeacherFeedbackManager({
@@ -22,8 +24,9 @@ export function TeacherFeedbackManager({
   periodType,
   periodStart,
   existingFeedbacks,
+  onClose,
 }: TeacherFeedbackManagerProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!onClose);
   const [search, setSearch] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   
@@ -38,7 +41,7 @@ export function TeacherFeedbackManager({
 
   return (
     <>
-      <button
+      {!onClose && <button
         onClick={() => {
           setSearch('');
           setSelectedStudentId(null);
@@ -48,11 +51,11 @@ export function TeacherFeedbackManager({
       >
         <MessageSquarePlus className="w-4 h-4" />
         Feedback
-      </button>
+      </button>}
 
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => (onClose ? onClose() : setOpen(false))}
         title={selectedStudent ? "Submit Feedback" : "Student Feedback"}
         description={selectedStudent ? undefined : "Select a student to submit their weekly/monthly feedback"}
       >

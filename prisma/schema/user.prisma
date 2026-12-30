@@ -103,6 +103,7 @@ model StudentProfile {
   puzzleAdjustments     PuzzleScoreAdjustment[]
   chocolateEligibility  ChocolateEligibility[]    @relation("StudentChocolateEligibility")
   chocolateQuestions    ChocolateQuestionRecord[] @relation("StudentChocolateQuestions")
+  chocolateTournaments  ChocolateTournamentPoint[] @relation("StudentChocolateTournament")
   classFeedbacks        ClassFeedback[]
   leaderboardAttendance LeaderboardAttendance[]
   assignments           StudentAssignment[]

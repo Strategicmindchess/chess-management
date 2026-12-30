@@ -85,7 +85,7 @@ export function Topbar({
         {/* SMC logo: light artwork on a transparent background for the dark header. */}
         <Image src="/smc-logo.png" alt="SMC — Let's Chessmate" width={456} height={220} className="h-[46px] w-auto shrink-0 object-contain sm:h-[64px]" priority />
         <div className="hidden h-12 w-[2px] rounded-full bg-[#d9a441] sm:block" />
-        <p className="smc-serif hidden truncate text-[26px] font-medium tracking-wide text-[#fff8ed] sm:block">Strategic Mind Chess Pvt Ltd</p>
+        <p className="smc-serif hidden truncate text-[26px] font-medium tracking-wide text-[#fff8ed] sm:block">Strategic Mind Chess</p>
       </div>
 
       {/* Mobile menu */}

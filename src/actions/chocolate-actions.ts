@@ -5,54 +5,16 @@ import { requireRole } from "@/lib/dal";
 import { Role } from "@/lib/enums";
 import { format, startOfDay } from "date-fns";
 import { createNotification } from "@/lib/notifications";
+import { MAX_POINTS, REWARD_THRESHOLD, notifyChocolateWon, recalcEligibility } from "@/lib/chocolate";
 import { revalidatePath, unstable_cache } from "next/cache";
 
 const CORRECT_POINTS = 5;
 const WRONG_POINTS = -2;
-const MAX_POINTS = 40;
-const REWARD_THRESHOLD = 38;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function currentMonth() {
   return format(new Date(), "yyyy-MM");
-}
-
-/** Upsert the monthly eligibility row and update totalPoints atomically */
-async function recalcEligibility(studentProfileId: string, month: string) {
-  // Sum all points for this student in this month
-  const agg = await prisma.chocolateQuestionRecord.aggregate({
-    where: { studentProfileId, month },
-    _sum: { points: true },
-  });
-
-  const total = Math.min(Math.max(agg._sum.points ?? 0, 0), MAX_POINTS);
-  const isEligible = total >= REWARD_THRESHOLD;
-
-  const existing = await prisma.chocolateEligibility.findUnique({
-    where: { studentProfileId_month: { studentProfileId, month } },
-  });
-
-  if (existing) {
-    return prisma.chocolateEligibility.update({
-      where: { id: existing.id },
-      data: {
-        totalPoints: total,
-        isEligible,
-        eligibleAt: isEligible && !existing.isEligible ? new Date() : existing.eligibleAt,
-      },
-    });
-  } else {
-    return prisma.chocolateEligibility.create({
-      data: {
-        studentProfileId,
-        month,
-        totalPoints: total,
-        isEligible,
-        eligibleAt: isEligible ? new Date() : null,
-      },
-    });
-  }
 }
 
 // ── Coach: Award Marks ────────────────────────────────────────────────────────
@@ -133,31 +95,9 @@ export async function awardChocolateMarks(
       href: "/student",
     });
 
-    // Notify if newly eligible
-    if (eligibility.isEligible && eligibility.totalPoints === REWARD_THRESHOLD) {
-      await createNotification({
-        recipientId: studentUser.userId,
-        type: "CHOCOLATE_ELIGIBLE",
-        title: "🎉 Chocolate Reward Unlocked!",
-        message: `Congratulations! You've earned ${eligibility.totalPoints} marks this month. Claim your chocolate reward!`,
-        eventKey: `CHOCOLATE_ELIGIBLE:${studentProfileId}:${month}`,
-        href: "/student",
-      });
-
-      // Notify admins
-      const admins = await prisma.user.findMany({ where: { role: Role.ADMIN } });
-      await Promise.all(
-        admins.map((admin) =>
-          createNotification({
-            recipientId: admin.id,
-            type: "CHOCOLATE_ELIGIBLE",
-            title: "🍫 Student Eligible for Chocolate",
-            message: `${studentUser.user.name} has reached ${eligibility.totalPoints} marks and is eligible for the chocolate reward.`,
-            eventKey: `CHOCOLATE_ELIGIBLE_ADMIN:${studentProfileId}:${month}:${admin.id}`,
-            href: "/admin/chocolate",
-          })
-        )
-      );
+    // Reached the threshold (each person is told once a month).
+    if (eligibility.isEligible) {
+      await notifyChocolateWon({ studentProfileId, userId: studentUser.userId, name: studentUser.user.name }, month, eligibility.totalPoints);
     }
   }
 

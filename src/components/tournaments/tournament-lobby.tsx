@@ -180,7 +180,7 @@ export function TournamentLobby({ base, isAdmin, initial }: { base: string; isAd
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-[#7a6e62]">
             Swiss tournaments played here on the SMC board, open to everyone. Every Tuesday (Rapid 8+0) and Wednesday (Blitz 3+1) at 9:00 PM. Students in a batch earn leaderboard points in
-            proportion to their score: up to 15 for a Rapid and 10 for a Blitz.
+            proportion to their score: up to 1.5 for a Rapid and 1 for a Blitz (of 100). The winner and the Best SMC player also get a Chocolate Point.
           </p>
         </div>
         {isAdmin && (
@@ -369,11 +369,11 @@ function SettingsPanel({ settings, onClose, onSaved }: { settings: Settings; onC
       </button>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm">
-          Rapid: leaderboard points for a perfect score
+          Rapid: points for a perfect score (15 = 1.5 on the 100-point leaderboard)
           <input type="number" min={0} max={100} value={s.rapidPoints} onChange={(e) => setS({ ...s, rapidPoints: Number(e.target.value) })} className="smc-control mt-1 h-10 w-full rounded-lg px-3" />
         </label>
         <label className="text-sm">
-          Blitz: leaderboard points for a perfect score
+          Blitz: points for a perfect score (10 = 1 on the 100-point leaderboard)
           <input type="number" min={0} max={100} value={s.blitzPoints} onChange={(e) => setS({ ...s, blitzPoints: Number(e.target.value) })} className="smc-control mt-1 h-10 w-full rounded-lg px-3" />
         </label>
         <label className="text-sm">

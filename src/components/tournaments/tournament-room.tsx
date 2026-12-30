@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban, Eye, Swords, Users } from "lucide-react";
+import { ArrowLeft, Ban, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Eye, Medal, Swords, Users } from "lucide-react";
 import { TournamentChat } from "@/components/tournaments/tournament-chat";
 import { Celebration } from "@/components/tournaments/celebration";
 import { Trophy } from "@/components/tournaments/trophy";
 import { RatingChange, TournamentGame } from "@/components/tournaments/tournament-game";
 import { CompletedGames, LivePairings } from "@/components/tournaments/live-games";
 import { PlayerGames } from "@/components/tournaments/player-games";
+import { GamePeek } from "@/components/tournaments/game-peek";
+import { RoundTimer } from "@/components/tournaments/round-timer";
+import { shownPoints } from "@/lib/leaderboard-score";
 import { fmtCountdown, fmtIST } from "@/components/tournaments/tournament-lobby";
-import { banPlayerAction, disqualifyPlayerAction, joinTournamentAction, setGameResultAction, withdrawTournamentAction } from "@/actions/tournament-actions";
+import { banPlayerAction, disqualifyPlayerAction, joinTournamentAction, removePlayerAction, setGameResultAction, withdrawTournamentAction } from "@/actions/tournament-actions";
 import type { TournamentView } from "@/lib/tournaments/service";
 import { SoundButton } from "@/components/chess/board-theme";
 import { playTournamentSound } from "@/lib/chess-sound";
@@ -36,6 +39,8 @@ const MEDALS = [
   { label: "Silver", disc: "from-[#eeeeee] to-[#9fa3a8]", text: "text-[#7b8088]", dot: "bg-[#aeb2b8]" },
   { label: "Bronze", disc: "from-[#eab48a] to-[#a5622f]", text: "text-[#9a5a2a]", dot: "bg-[#b9773f]" },
 ];
+
+const PAGE = 10;
 
 /** The line under the title: the countdown runs here, so the rest of the page isn't redrawn every second. */
 function StatusLine({ t, inClass, offset }: { t: TournamentView["tournament"]; inClass: boolean; offset: number }) {
@@ -89,6 +94,39 @@ function WaitingNote({ me, t, left }: { me: NonNullable<TournamentView["me"]>; t
   );
 }
 
+function ChocolatePoint() {
+  return <span className="mt-1.5 inline-block shrink-0 rounded-full bg-[#4a2a16] px-2.5 py-1 text-[10px] font-bold text-[#f8d98a] sm:text-xs">🍫 +1 Chocolate Point</span>;
+}
+
+/** ⏮ ◀ 1–10 / 48 ▶ ⏭ above the standings, as on Lichess; "Me" goes to the page you are on. */
+function Pager({ page, pages, total, mine, onPage }: { page: number; pages: number; total: number; mine: number | null; onPage: (page: number) => void }) {
+  const steps = [
+    { icon: ChevronFirst, label: "First page", to: 0, off: page === 0 },
+    { icon: ChevronLeft, label: "Previous page", to: page - 1, off: page === 0 },
+    { icon: ChevronRight, label: "Next page", to: page + 1, off: page >= pages - 1 },
+    { icon: ChevronLast, label: "Last page", to: pages - 1, off: page >= pages - 1 },
+  ];
+  const button = (s: (typeof steps)[number]) => (
+    <button key={s.label} type="button" aria-label={s.label} title={s.label} disabled={s.off} onClick={() => onPage(s.to)} className="flex h-9 w-9 items-center justify-center rounded-lg text-[#3a2210] hover:bg-[#fbe8c4] disabled:opacity-30">
+      <s.icon className="h-5 w-5" />
+    </button>
+  );
+  return (
+    <div className="mb-2 flex items-center justify-center gap-1 rounded-xl bg-[#f7f0e5] px-1" data-testid="pager">
+      {steps.slice(0, 2).map(button)}
+      <span className="min-w-[96px] text-center text-sm font-semibold tabular-nums text-[#4a4038]" data-testid="pager-range">
+        {page * PAGE + 1}–{Math.min(total, (page + 1) * PAGE)} / {total}
+      </span>
+      {steps.slice(2).map(button)}
+      {mine !== null && (
+        <button type="button" onClick={() => onPage(mine)} disabled={mine === page} className="ml-1 rounded-full bg-[#3a2210] px-3 py-1 text-xs font-semibold text-white disabled:opacity-40" data-testid="pager-me">
+          Me
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: string; isAdmin: boolean; cls?: ClassControls }) {
   const gate = useUsernameGate();
   /** Coach in their class, or an admin: may set results and disqualify. */
@@ -99,6 +137,11 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
   const [watch, setWatch] = useState<string | null>(null);
   /** Whose games are open (a name was clicked). */
   const [player, setPlayer] = useState<string | null>(null);
+  /** The game shown in the small pop-up board (a result in the standings was clicked). */
+  const [peek, setPeek] = useState<string | null>(null);
+  /** Standings: ten players a page (null = the page you are on), and everyone or the Best SMC category. */
+  const [page, setPage] = useState<number | null>(null);
+  const [category, setCategory] = useState<"all" | "smc">("all");
   const [pending, start] = useTransition();
   // The winners' confetti plays once per visit for each tournament.
   const celebrateKey = `smc-celebrated-${id}`;
@@ -190,6 +233,12 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
   const setResult = (gameId: string, r: "1-0" | "0-1" | "1/2-1/2") => act(() => (cls ? cls.setResult(gameId, r) : setGameResultAction(gameId, r)));
   const disqualify = (playerId: string, dq: boolean) => act(() => (cls ? cls.disqualify(playerId, dq) : disqualifyPlayerAction(playerId, dq)));
 
+  /** A coach takes a player out of the tournament (admins disqualify, and can undo it). */
+  const remove = (playerId: string) => {
+    const name = view?.standings.find((x) => x.id === playerId)?.name ?? "this player";
+    if (window.confirm(`Remove ${name} from this tournament?\n\nThey lose a game they are playing, get no points here and can't join again. Only an admin can bring them back.`)) act(() => removePlayerAction(playerId));
+  };
+
   const ban = (playerId: string) => {
     const name = view?.standings.find((x) => x.id === playerId)?.name ?? "this player";
     const why = window.prompt(`Ban ${name} from all SMC tournaments for cheating?\n\nThey are disqualified here, lose the game they are playing, and can't join or chat until you unban them.\n\nReason (only admins see it):`, "Cheating");
@@ -198,9 +247,11 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
   const reload = useCallback(() => void load(), [load]);
   const openGame = useCallback((gameId: string) => {
     setPlayer(null);
+    setPeek(null);
     setWatch(gameId);
   }, []);
   const closePlayer = useCallback(() => setPlayer(null), []);
+  const closePeek = useCallback(() => setPeek(null), []);
 
   if (!view) return <div className="smc-card mx-auto max-w-5xl p-6 text-sm text-[#7a6e62]">{loadError ?? "Loading the tournament…"}</div>;
 
@@ -224,6 +275,17 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
     if (t.status === "SCHEDULED" || window.confirm(text)) act(() => withdrawTournamentAction(id));
   };
   const ranked = view.standings.filter((s) => s.rank > 0);
+  const bestSmc = view.standings.find((s) => s.bestSmc);
+  // The class coach and admins disqualify; other coaches can remove students while the tournament is on.
+  const coachRemoves = view.canModerate && !manage && (t.status === "SCHEDULED" || t.status === "RUNNING");
+  // Best SMC: students of an active batch who aren't Advanced, ranked among themselves.
+  const smcOnly = category === "smc" && !cls;
+  const listed = smcOnly ? view.standings.filter((s) => s.smc).map((s, i) => ({ ...s, place: i + 1 })) : view.standings.map((s) => ({ ...s, place: s.rank }));
+  const pages = Math.max(1, Math.ceil(listed.length / PAGE));
+  const mine = listed.findIndex((s) => s.isMe);
+  const onPage = Math.min(page ?? (mine >= 0 ? Math.floor(mine / PAGE) : 0), pages - 1);
+  const shownRows = listed.slice(onPage * PAGE, (onPage + 1) * PAGE);
+  const peekGame = peek ? view.games.find((g) => g.id === peek) : undefined;
   const podium = t.status === "FINISHED" ? ranked.slice(0, 3) : [];
   // Confetti once per visit, while the results are fresh (first 2 hours).
   const celebrate = t.status === "FINISHED" && !!t.finishedAt && now - Date.parse(t.finishedAt) < 2 * 3600_000 && !celebrated;
@@ -237,8 +299,9 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
         </Link>
       )}
 
-      <div className="smc-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="smc-card relative p-5">
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <h1 className="smc-serif flex items-center gap-2 text-2xl font-bold text-[#1a1714] sm:text-3xl">
             <Swords className="h-6 w-6 text-[#a0692a]" /> {t.name}
           </h1>
@@ -247,7 +310,9 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
           </p>
           <StatusLine t={t} inClass={!!cls} offset={offset} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <RoundTimer t={t} inClass={!!cls} offset={offset} />
+      </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
           {/* (While a board is open its own sound button is there.) */}
           {!showMine && !watching && (t.status === "SCHEDULED" || t.status === "RUNNING") && <SoundButton />}
           {(t.status === "SCHEDULED" || t.status === "RUNNING") &&
@@ -348,6 +413,7 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
         </div>
       )}
 
+      {peekGame && <GamePeek key={peekGame.id} g={peekGame} onOpen={openGame} onClose={closePeek} />}
       {player && (
         <PlayerGames
           playerId={player}
@@ -358,6 +424,7 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
           onOpen={openGame}
           onClose={closePlayer}
           onDisqualify={disqualify}
+          onRemove={coachRemoves ? remove : undefined}
           onBan={ban}
         />
       )}
@@ -407,21 +474,59 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
                   </dl>
                   {p.points !== null && (
                     <p className={`mt-2 rounded-full bg-gradient-to-b ${m.disc} px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm sm:text-xs`} title="Leaderboard points won">
-                      +{p.points} LB points
+                      +{shownPoints(p.points)} LB points
                     </p>
                   )}
+                  {first && p.chocolate && <ChocolatePoint />}
                 </div>
               );
             })}
           </div>
+          {bestSmc && (
+            <div className="mx-auto mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-[#e0a43a] bg-[#fff8ea] px-4 py-3" data-testid="best-smc">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#8a5230] to-[#4a2a16] text-[#f8d98a]">
+                <Medal className="h-6 w-6" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#a77a1c]">Best SMC</p>
+                <button type="button" onClick={() => setPlayer(bestSmc.id)} className="block max-w-full truncate text-left text-lg font-bold leading-tight text-[#1a1714] underline-offset-2 hover:underline">
+                  {bestSmc.name}
+                </button>
+                <p className="text-xs text-[#7a6e62]">#{bestSmc.rank} · {scoreText(bestSmc.score)}/{t.rounds}</p>
+              </div>
+              <ChocolatePoint />
+            </div>
+          )}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="smc-card overflow-hidden px-2 py-4 sm:p-5">
-          <h2 className="smc-serif mb-2 px-2 text-xl font-bold sm:px-0">Standings</h2>
-          {view.standings.length === 0 ? (
-            <p className="px-2 text-sm text-[#7a6e62] sm:px-0">Nobody has joined yet.</p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-2 sm:px-0">
+            <h2 className="smc-serif text-xl font-bold">Standings</h2>
+            {!cls && (
+              <div className="flex gap-1" role="group" aria-label="Which players">
+                {([["all", "All players"], ["smc", "Best SMC"]] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={category === k}
+                    onClick={() => {
+                      setCategory(k);
+                      setPage(null);
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${category === k ? "bg-[#3a2210] text-white" : "smc-control"}`}
+                    data-testid={`category-${k}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {pages > 1 && <Pager page={onPage} pages={pages} total={listed.length} mine={mine >= 0 ? Math.floor(mine / PAGE) : null} onPage={setPage} />}
+          {listed.length === 0 ? (
+            <p className="px-2 text-sm text-[#7a6e62] sm:px-0">{smcOnly && view.standings.length ? "No students of an SMC batch (below Advanced) have joined yet." : "Nobody has joined yet."}</p>
           ) : (
             // One compact line per player, like Lichess: rank, name + rating, a cell per round, points, tie-break.
             <table className="w-full table-fixed border-collapse text-[13px] sm:text-sm" data-testid="standings">
@@ -435,7 +540,7 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
                 <col className="w-9 sm:w-12" />
                 <col className="hidden w-12 sm:table-column" />
                 {t.status === "FINISHED" && <col className="hidden w-10 sm:table-column" />}
-                {manage && <col className={isAdmin ? "w-8 sm:w-[74px]" : "w-8"} />}
+                {(manage || coachRemoves) && <col className={isAdmin ? "w-8 sm:w-[74px]" : coachRemoves ? "w-[52px]" : "w-8"} />}
               </colgroup>
               <thead className="text-[10px] uppercase tracking-wide text-[#9a8f84]">
                 <tr>
@@ -454,19 +559,19 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
                       LB
                     </th>
                   )}
-                  {manage && <th />}
+                  {(manage || coachRemoves) && <th />}
                 </tr>
               </thead>
               <tbody>
-                {view.standings.map((s, idx) => {
-                  const medal = t.status === "FINISHED" && s.rank >= 1 && s.rank <= 3 ? MEDALS[s.rank - 1] : null;
+                {shownRows.map((s, idx) => {
+                  const medal = t.status === "FINISHED" && s.place >= 1 && s.place <= 3 ? MEDALS[s.place - 1] : null;
                   return (
                     <tr
                       key={s.id}
                       className={`${s.isMe ? "bg-[#fbe8c4]/70" : idx % 2 ? "bg-[#faf5ef]" : ""} ${s.withdrawn || s.disqualified ? "text-[#9a8f84]" : "text-[#1a1714]"}`}
                     >
                       <td className="py-1.5 pl-1 text-xs font-bold text-[#7a6e62]">
-                        {medal ? <span className={`inline-block h-4 w-4 rounded-full text-center text-[10px] leading-4 text-white ${medal.dot}`}>{s.rank}</span> : s.rank || "–"}
+                        {medal ? <span className={`inline-block h-4 w-4 rounded-full text-center text-[10px] leading-4 text-white ${medal.dot}`}>{s.place}</span> : s.place || "–"}
                       </td>
                       <td className="truncate py-1.5 pr-1" title={`${s.name} · ${s.rating}${s.performance !== null ? ` · performance ${s.performance}` : ""}`}>
                         <button type="button" onClick={() => setPlayer(s.id)} className="font-semibold underline-offset-2 hover:underline" data-testid="player-name">
@@ -475,6 +580,7 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
                         <span className="ml-1 text-[11px] text-[#7a6e62]" data-testid="player-rating">
                           {s.rating} <RatingChange diff={s.ratingDiff} />
                         </span>
+                        {s.bestSmc && <span className="ml-1 rounded-full bg-[#fbe8c4] px-1.5 py-px align-middle text-[9px] font-bold text-[#7a4a12]" title="Best SMC player">🏅 Best SMC</span>}
                         {s.role === "TEACHER" && <span className="ml-1 rounded-full bg-[#2a1d14] px-1 py-px align-middle text-[8px] font-bold uppercase text-white">Coach</span>}
                         {s.banned ? (
                           <span className="ml-1 text-[10px] font-bold uppercase text-[#b3261e]">Banned</span>
@@ -487,16 +593,33 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
                         const r = s.rounds.find((x) => x.round === i + 1);
                         const txt = !r ? "–" : r.result === "W" ? "1" : r.result === "L" ? "0" : r.result === "D" ? "½" : r.result === "BYE" ? "1" : r.result === "HALF" ? "½" : "*";
                         const colour = r?.result === "W" || r?.result === "BYE" ? "text-[#3d7a1e]" : r?.result === "L" ? "text-[#b3261e]" : r?.result === "D" || r?.result === "HALF" ? "text-[#b07a1a]" : "text-[#9a8f84]";
+                        // A game (not a bye): a click shows its board.
+                        const game = r?.opponent ? view.games.find((g) => g.round === i + 1 && g.black && (g.whiteId === s.id || g.blackId === s.id)) : undefined;
                         return (
-                          <td key={i} className={`py-1.5 text-center font-bold ${colour}`} title={r?.opponent ? `vs ${r.opponent}` : r?.result === "BYE" ? "Bye" : r?.result === "HALF" ? "Late join" : ""}>
-                            {txt}
+                          <td key={i} className={`p-0 text-center font-bold ${colour}`} title={r?.opponent ? `vs ${r.opponent}` : r?.result === "BYE" ? "Bye" : r?.result === "HALF" ? "Late join" : ""}>
+                            {game ? (
+                              <button type="button" onClick={() => setPeek(game.id)} className={`block w-full rounded py-1.5 hover:bg-[#fbe8c4] ${txt === "*" ? "text-[#b3261e]" : ""}`} aria-label={`Round ${i + 1}: show ${s.name}'s board against ${r!.opponent}`} data-testid="round-cell">
+                                {txt}
+                              </button>
+                            ) : (
+                              txt
+                            )}
                           </td>
                         );
                       })}
                       <td className="py-1.5 text-right font-black">{scoreText(s.score)}</td>
                       <td className="py-1.5 pr-1 text-right text-xs text-[#7a6e62]">{s.buchholzCut1}</td>
                       <td className="hidden py-1.5 text-right text-xs text-[#7a6e62] sm:table-cell">{s.performance ?? "–"}</td>
-                      {t.status === "FINISHED" && <td className="hidden py-1.5 text-right font-semibold text-[#7a4a12] sm:table-cell">{s.points ?? ""}</td>}
+                      {t.status === "FINISHED" && <td className="hidden py-1.5 text-right font-semibold text-[#7a4a12] sm:table-cell">{s.points === null ? "" : shownPoints(s.points)}</td>}
+                      {coachRemoves && (
+                        <td className="whitespace-nowrap py-1.5 pr-1 text-right">
+                          {s.role === "STUDENT" && !s.disqualified && (
+                            <button type="button" disabled={pending} onClick={() => remove(s.id)} className="text-[10px] font-semibold uppercase text-[#b3261e]" data-testid="coach-remove">
+                              Remove
+                            </button>
+                          )}
+                        </td>
+                      )}
                       {manage && (
                         <td className="whitespace-nowrap py-1.5 pr-1 text-right">
                           {isAdmin && !s.banned && s.role !== "ADMIN" && (
@@ -522,8 +645,8 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
             </table>
           )}
           <p className="mt-3 px-2 text-xs text-[#7a6e62] sm:px-0">
-            Click a name to see that player&apos;s games. The number after a name is the SMC {t.kind === "BLITZ" ? "Blitz" : "Rapid"} rating and what this tournament changed. TB = tie-break (Buchholz Cut 1: opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins. Perf = performance rating.{" "}
-            {cls ? "Class tournament: points count in the class leaderboard." : `Students in a batch earn up to ${t.maxPoints} leaderboard points in proportion to their score.`}
+            Click a name to see that player&apos;s games, or a result to see that board. The number after a name is the SMC {t.kind === "BLITZ" ? "Blitz" : "Rapid"} rating and what this tournament changed. TB = tie-break (Buchholz Cut 1: opponents&apos; scores minus the lowest), then Buchholz, Sonneborn-Berger and wins. Perf = performance rating.{" "}
+            {cls ? "Class tournament: points count in the class leaderboard." : `Students in a batch earn up to ${shownPoints(t.maxPoints)} leaderboard points in proportion to their score. The winner (if a student of a batch) and the Best SMC player (the highest placed student of an active batch, Advanced level not included) each get 1 Chocolate Point.`}
           </p>
         </div>
 
@@ -533,7 +656,7 @@ export function TournamentRoom({ id, base, isAdmin, cls }: { id: string; base: s
           tournamentId={t.id}
           messages={view.chat}
           canChat={view.canChat}
-          isAdmin={isAdmin}
+          canDelete={view.canModerate || manage}
           closed={t.status === "CANCELLED"}
           onChange={reload}
           onPlayer={setPlayer}
