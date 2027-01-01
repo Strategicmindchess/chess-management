@@ -1,5 +1,11 @@
 import { SessionBoard, type Filters } from "@/components/sessions/board";
+import { StudentSpotlight } from "@/components/spotlight/student-spotlight";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Filters> }) {
-  return <SessionBoard demo={true} filters={await searchParams} />;
+  return (
+    <>
+      <StudentSpotlight />
+      <SessionBoard demo={true} filters={await searchParams} />
+    </>
+  );
 }

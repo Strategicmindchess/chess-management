@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCachedStudentChocolateStatus } from "@/actions/chocolate-actions";
 import { getLeaderboard } from "@/actions/leaderboard/leaderboard-actions";
 import { StudentDashboardView } from "@/components/student/dashboard-view";
+import { StudentSpotlight } from "@/components/spotlight/student-spotlight";
 import { MemberDashboard, type NextTournaments } from "@/components/student/member-dashboard";
 import { dashboardPuzzle } from "@/lib/puzzles/dashboard";
 import { solverFor } from "@/lib/puzzles/service";
@@ -47,7 +48,12 @@ export default async function StudentDashboardPage() {
         null,
       ),
     ]);
-    return <MemberDashboard firstName={user.name.split(" ")[0]} tournaments={tournaments} rating={rating} puzzleCard={puzzleCard} />;
+    return (
+      <>
+        <StudentSpotlight />
+        <MemberDashboard firstName={user.name.split(" ")[0]} tournaments={tournaments} rating={rating} puzzleCard={puzzleCard} />
+      </>
+    );
   }
 
   const studentProfile = await prisma.studentProfile.findUnique({
@@ -68,12 +74,15 @@ export default async function StudentDashboardPage() {
   ]);
 
   return (
-    <StudentDashboardView
-      progress={progress}
-      chocolateStatus={chocolateStatus ?? null}
-      leaderboardEntries={leaderboard?.entries ?? []}
-      rating={rating}
-      puzzleCard={puzzleCard}
-    />
+    <>
+      <StudentSpotlight />
+      <StudentDashboardView
+        progress={progress}
+        chocolateStatus={chocolateStatus ?? null}
+        leaderboardEntries={leaderboard?.entries ?? []}
+        rating={rating}
+        puzzleCard={puzzleCard}
+      />
+    </>
   );
 }

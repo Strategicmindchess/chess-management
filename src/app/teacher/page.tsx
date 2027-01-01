@@ -6,6 +6,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { TodayBatches, TodayBatchesSkeleton } from "./today-batches";
 import type { PodiumCoach } from "@/components/coach/coach-leaderboard-podium";
 import { CoachDashboardView } from "@/components/coach/coach-dashboard-view";
+import { StudentSpotlight } from "@/components/spotlight/student-spotlight";
 import { prisma } from "@/lib/prisma";
 import { dashboardPuzzle } from "@/lib/puzzles/dashboard";
 import { getISTDayBounds, getISTCurrentMinutes, TIME_ZONE } from "@/lib/timezone";
@@ -113,22 +114,25 @@ export default async function TeacherDashboardPage() {
   const penaltyTotal = penalties?._sum?.penaltyAmount ?? 0;
 
   return (
-    <CoachDashboardView
-      greeting={greeting()}
-      firstName={firstName}
-      dateLabel={formatInTimeZone(now, TIME_ZONE, "EEE, d MMM yyyy")}
-      summary={summary}
-      podium={podium}
-      quality={quality}
-      penaltyCount={penaltyCount}
-      penaltyTotal={penaltyTotal}
-      formattedClasses={formattedClasses}
-      puzzleCard={puzzleCard}
-      classesSlot={
-        <Suspense fallback={<TodayBatchesSkeleton />}>
-          <TodayBatches coachUserId={user.id} />
-        </Suspense>
-      }
-    />
+    <>
+      <StudentSpotlight />
+      <CoachDashboardView
+        greeting={greeting()}
+        firstName={firstName}
+        dateLabel={formatInTimeZone(now, TIME_ZONE, "EEE, d MMM yyyy")}
+        summary={summary}
+        podium={podium}
+        quality={quality}
+        penaltyCount={penaltyCount}
+        penaltyTotal={penaltyTotal}
+        formattedClasses={formattedClasses}
+        puzzleCard={puzzleCard}
+        classesSlot={
+          <Suspense fallback={<TodayBatchesSkeleton />}>
+            <TodayBatches coachUserId={user.id} />
+          </Suspense>
+        }
+      />
+    </>
   );
 }
