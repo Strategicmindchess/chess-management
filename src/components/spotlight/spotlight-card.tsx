@@ -33,43 +33,35 @@ export function SpotlightCard({ spotlight: s }: { spotlight: Spotlight }) {
     <section
       data-testid="spotlight"
       aria-label={`${s.title}: ${s.name}`}
-      className="relative mb-6 overflow-hidden rounded-[22px] border border-[#e0a43a]/60 bg-gradient-to-br from-[#2a170b] via-[#3a2210] to-[#4f2f16] text-white shadow-[0_18px_40px_-22px_rgba(40,20,5,0.8)]"
+      className="relative mb-5 overflow-hidden rounded-[18px] border border-[#e0a43a]/60 bg-gradient-to-br from-[#2a170b] via-[#3a2210] to-[#4f2f16] text-white shadow-[0_18px_40px_-22px_rgba(40,20,5,0.8)]"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={CHECKS} />
-      <div className="relative grid grid-cols-[112px_minmax(0,1fr)] gap-x-4 gap-y-4 p-4 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-x-6 sm:p-5 xl:grid-cols-[230px_minmax(0,1fr)]">
+      <div className="relative flex items-center gap-3 p-3 sm:gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element -- private picture, needs the viewer's login */}
         <img
           src={photo}
           alt={`${s.name} with trophies and medals`}
-          width={230}
-          height={230}
-          className="h-[140px] w-full rounded-2xl border-2 border-[#e0a43a] object-cover object-[50%_20%] sm:row-span-2 sm:h-full sm:min-h-[200px]"
+          width={88}
+          height={88}
+          className="h-[76px] w-[76px] shrink-0 rounded-xl border-2 border-[#e0a43a] object-cover object-[50%_20%] sm:h-[88px] sm:w-[88px]"
         />
-        <div className="min-w-0 self-center">
-          <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#f3c669] sm:text-[13px]">
-            <Trophy className="hidden h-4 w-4 shrink-0 sm:block" /> {s.title}
-          </p>
-          <h2 className="smc-serif mt-1 break-words text-[26px] font-bold leading-tight !text-white sm:text-[36px]">{s.name}</h2>
-          {s.tagline && <p className="mt-1 text-[13px] leading-snug text-[#f1e3cf] sm:text-[15px]">{s.tagline}</p>}
-        </div>
-        <div className="col-span-2 flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2 xl:flex-row xl:items-stretch">
-          <dl className="grid min-w-0 flex-1 grid-cols-2 gap-2 lg:grid-cols-4">
-            {s.stats.map((x) => (
-              <div key={x.label} className="flex min-w-0 flex-col-reverse justify-end rounded-xl border border-[#e0a43a]/35 bg-white/[0.07] px-3 py-2">
-                <dt className="text-[11.5px] leading-snug text-[#e9d8bf]">{x.label}</dt>
-                <dd className="text-[16px] font-bold leading-snug text-[#f8d98a] sm:text-[18px]">{x.value}</dd>
-              </div>
-            ))}
-          </dl>
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#f3c669] sm:text-[12px] sm:tracking-[0.14em]">
+              <Trophy className="h-3.5 w-3.5 shrink-0" /> {s.title}
+            </p>
+            <h2 className="smc-serif break-words text-[20px] font-bold leading-tight !text-white sm:text-[26px]">{s.name}</h2>
+            {s.tagline && <p className="hidden text-[13px] leading-snug text-[#f1e3cf] sm:block">{s.tagline}</p>}
+          </div>
           {s.results.length > 0 && (
             <button
               ref={button}
               type="button"
               onClick={() => setOpen(true)}
               data-testid="spotlight-open"
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-stretch rounded-full bg-[#f3c669] px-5 text-[14px] font-bold text-[#2a170b] transition hover:bg-[#f8d98a] sm:self-start xl:self-center"
+              className="inline-flex min-h-8 shrink-0 items-center gap-1.5 self-start rounded-full bg-[#f3c669] px-3.5 text-[12.5px] font-bold text-[#2a170b] transition hover:bg-[#f8d98a] sm:min-h-9 sm:self-center sm:px-4 sm:text-[13px]"
             >
-              All achievements <ArrowRight className="h-4 w-4" />
+              All achievements <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
